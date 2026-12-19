@@ -147,6 +147,23 @@ def background_loops(settings, sf) -> list:
                 await asyncio.sleep(max(5.0, sig_minutes) * 60)
         loops.append(signals_loop)
 
+    if settings.section("clients").get("monthly_reports", True):
+        async def monthly_loop():
+            await asyncio.sleep(300)
+            done_for = None
+            while True:
+                try:
+                    from datetime import datetime as _dt
+                    today = _dt.now()
+                    key = today.strftime("%Y-%m")
+                    if today.day == 1 and done_for != key:
+                        queue_once("client_reports")
+                        done_for = key
+                except Exception:
+                    pass
+                await asyncio.sleep(3600)
+        loops.append(monthly_loop)
+
     learn_hours = float(settings.section("learning").get("refresh_hours", 24))
     if learn_hours > 0:
         async def learn_loop():

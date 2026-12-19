@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Client reports{% endblock %}{% block body %}
+<div class="row" style="justify-content:space-between;align-items:center"><div><h1>🏆 Clients & monthly reports</h1>
+<p class="sub">Every client (leads marked Won) gets a clean monthly page: rating, reviews, map ranking and website score - now vs last month - plus what you did. Send them the link. Built on the 1st of each month, or press the button.</p></div>
+<form method="post" action="/clients/build"><button class="btn">Build all reports now</button></form></div>
+{% if ok %}<p class="ok">✓ {{ ok }}{% if request.query_params.get('job') %} · <a href="/jobs/{{ request.query_params.get('job') }}">progress</a>{% endif %}</p>{% endif %}
+{% if not rows %}<div class="card"><p class="muted">No clients yet. When a lead says yes, open it and press “🏆 Won”.</p></div>{% endif %}
+{% for b in rows %}{% set r = reports.get(b.id) %}<div class="card" style="margin-bottom:12px"><div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap">
+<div><b><a href="/my-leads/{{ b.id }}">{{ b.name }}</a></b> · {{ b.city or '' }}
+<div class="small muted">{% if r %}Last report: {{ r.month }} · {% if r.url %}<a href="{{ r.url }}" target="_blank">client link ↗</a>{% elif media_url(r.path) %}<a href="{{ media_url(r.path) }}" target="_blank">open ↗</a>{% endif %}{% else %}No report yet{% endif %}</div></div>
+<form method="post" action="/clients/build"><input type="hidden" name="bid" value="{{ b.id }}"><button class="btn ghost small">Build this report</button></form></div>
+<form method="post" action="/clients/{{ b.id }}/note" class="row" style="gap:6px;margin-top:8px"><input name="note" placeholder="What did you do for them this month? e.g. Answered 6 reviews, added 12 photos" style="flex:1"><button class="btn ghost small">Add</button></form></div>{% endfor %}
+{% endblock %}

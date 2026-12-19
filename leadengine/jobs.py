@@ -119,7 +119,7 @@ def recover_stale(sf: sessionmaker[Session], stale_after: timedelta = timedelta(
 # or MailWizz syncs (and a slow, throttled send never blocks scanning). Google-facing work stays one at a
 # time in the "browser" lane - parallel Google traffic only brings captchas.
 NETWORK_KINDS = frozenset({"send", "outreach", "preview", "audit", "replies", "mailwizz", "signals", "owners",
-                           "ai_visibility", "video", "client_reports", "learn", "keywords",
+                           "ai_visibility", "video", "learn", "keywords",
                            "deliverability", "rescore"})
 
 

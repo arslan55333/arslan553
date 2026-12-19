@@ -134,3 +134,30 @@ def register(app, ctx: dict[str, Any]) -> None:
         store.reload_into(settings)
         jobs.enqueue(sf, "rescore", {})
         return RedirectResponse("/learn?ok=" + quote("New weights saved - all leads are being re-scored"), status_code=303)
+
+    # ── Client reports ───────────────────────────────────────────────
+    @app.get("/clients", response_class=HTMLResponse)
+    def clients_page(request: Request, ok: str | None = None):
+        from leadengine.db.models import LeadStatus
+        from leadengine.db.repo import Repository
+
+        with sf() as s:
+            ids = list(s.scalars(select(LeadStatus.business_id).where(LeadStatus.status == "Won")))
+            rows = list(s.scalars(select(Business).where(Business.id.in_(ids)).order_by(Business.name))) if ids else []
+            reports = {bid: e.payload for bid, e in Repository(s).latest_enrichments(ids, "client_report").items()}
+        return render(request, "clients.html", rows=rows, reports=reports, ok=ok)
+
+    @app.post("/clients/build")
+    def clients_build(bid: int = Form(0)):
+        jid = jobs.enqueue(sf, "client_reports", {"ids": [bid] if bid else None})
+        return RedirectResponse(f"/clients?ok={quote('Building the report(s)')}&job={jid}", status_code=303)
+
+    @app.post("/clients/{bid}/note")
+    def clients_note(bid: int, note: str = Form(...)):
+        from leadengine import crm
+
+        if note.strip():
+            with sf() as s:
+                crm.add_note(s, bid, note.strip()[:500])
+                s.commit()
+        return RedirectResponse(f"/clients?ok={quote('Added to this month')}", status_code=303)

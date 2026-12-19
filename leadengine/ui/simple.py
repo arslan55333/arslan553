@@ -367,6 +367,11 @@ def register(app, ctx: dict[str, Any]) -> None:
         if status:
             with sf() as s:
                 crm.set_status(s, bid, status, note or None, force=True)
+                if status == "Won":                      # baseline for the monthly client report
+                    from leadengine.report.monthly import take_snapshot
+                    b = s.get(Business, bid)
+                    if b is not None:
+                        Repository(s).set_enrichment(bid, "client_snapshot", take_snapshot(s, b))
                 s.commit()
         return RedirectResponse(f"/my-leads/{bid}", status_code=303)
 
