@@ -161,3 +161,44 @@ def register(app, ctx: dict[str, Any]) -> None:
                 crm.add_note(s, bid, note.strip()[:500])
                 s.commit()
         return RedirectResponse(f"/clients?ok={quote('Added to this month')}", status_code=303)
+
+    # ── Keyword numbers + money assumptions ──────────────────────────
+    @app.get("/keywords", response_class=HTMLResponse)
+    def keywords_page(request: Request, ok: str | None = None, error: str | None = None):
+        from leadengine.db.models import KeywordMetric
+        from leadengine.enrich.keywords import DEFAULTS
+
+        with sf() as s:
+            rows = list(s.scalars(select(KeywordMetric).order_by(KeywordMetric.keyword, KeywordMetric.location).limit(500)))
+        return render(request, "keywords.html", rows=rows, ok=ok, error=error,
+                      money={**DEFAULTS, **settings.section("money")},
+                      has_dfs=bool(settings.env("DATAFORSEO_LOGIN") and settings.env("DATAFORSEO_PASSWORD")))
+
+    @app.post("/keywords/upload")
+    async def keywords_upload(file: UploadFile = File(...), location: str = Form("United States")):
+        from leadengine.enrich.keywords import import_keyword_planner
+
+        raw = await file.read()
+        try:
+            n = import_keyword_planner(sf, raw, location.strip() or "United States")
+        except ValueError as exc:
+            return RedirectResponse("/keywords?error=" + quote(str(exc)), status_code=303)
+        return RedirectResponse("/keywords?ok=" + quote(f"Saved {n} keyword(s) for {location}"), status_code=303)
+
+    @app.post("/keywords/fetch")
+    def keywords_fetch(keywords: str = Form(...), location: str = Form("United States")):
+        kws = [k.strip() for k in keywords.replace(",", "\n").splitlines() if k.strip()]
+        jid = jobs.enqueue(sf, "keywords", {"keywords": kws, "location": location.strip() or "United States"})
+        return RedirectResponse(f"/keywords?ok={quote(f'Fetching {len(kws)} keyword(s) (paid)')}&job={jid}",
+                                status_code=303)
+
+    @app.post("/keywords/money")
+    def keywords_money(call_rate: float = Form(0.25), close_rate: float = Form(0.3), job_value: float = Form(300),
+                       people_per_household: float = Form(2.5)):
+        from leadengine import settings_store as store
+
+        vals = {"call_rate": max(0.0, min(1.0, call_rate)), "close_rate": max(0.0, min(1.0, close_rate)),
+                "job_value": max(0.0, job_value), "people_per_household": max(1.0, people_per_household)}
+        store.write_overrides(settings.root, {"money": vals})
+        store.reload_into(settings)
+        return RedirectResponse("/keywords?ok=" + quote("Saved your numbers"), status_code=303)

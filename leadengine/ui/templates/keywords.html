@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% block title %}Keyword numbers{% endblock %}{% block body %}
+<h1>💰 Keyword numbers & money</h1>
+<p class="sub">How many people search for a service each month, and what Google charges advertisers per click. With the Rank map this turns into “money on the table” for each lead.</p>
+{% if ok %}<p class="ok">✓ {{ ok }}{% if request.query_params.get('job') %} · <a href="/jobs/{{ request.query_params.get('job') }}">progress</a>{% endif %}</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<div class="grid g2">
+<div class="card"><h2>Free: upload from Keyword Planner</h2>
+<p class="small">In Google Ads → Tools → Keyword Planner → “Get search volume and forecasts”, paste your services, pick the city (or the US), then Download keyword ideas (CSV). Upload that file here.</p>
+<form method="post" action="/keywords/upload" enctype="multipart/form-data" class="grid" style="gap:8px">
+<input type="file" name="file" accept=".csv,.tsv,.txt" required>
+<label class="small">Location of that file <input name="location" value="United States" placeholder="e.g. Dallas, Texas"></label>
+<button class="btn">Upload</button></form></div>
+<div class="card"><h2>Paid: DataForSEO</h2>
+{% if has_dfs %}<form method="post" action="/keywords/fetch" class="grid" style="gap:8px">
+<textarea name="keywords" rows="4" placeholder="plumber&#10;emergency plumber&#10;water heater repair" required></textarea>
+<label class="small">Location <input name="location" value="United States" placeholder="Dallas,Texas,United States"></label>
+<button class="btn ghost">Fetch (uses DataForSEO credit)</button></form>
+{% else %}<p class="small muted">Add a DataForSEO login + password in Settings to fetch numbers without Keyword Planner. Off until then.</p>{% endif %}</div></div>
+<div class="card" style="margin-top:16px"><h2>Your numbers (assumptions)</h2>
+<p class="small">Used only for the “estimated jobs / revenue” line - change them to your client's real numbers. The ad-price line uses Google's own bid data.</p>
+<form method="post" action="/keywords/money" class="grid g2" style="gap:8px">
+<label>Share of clicks that call <input type="number" step="0.01" min="0" max="1" name="call_rate" value="{{ money.call_rate }}"></label>
+<label>Share of calls that become a job <input type="number" step="0.01" min="0" max="1" name="close_rate" value="{{ money.close_rate }}"></label>
+<label>Average job value ($) <input type="number" step="1" min="0" name="job_value" value="{{ money.job_value }}"></label>
+<label>People per household <input type="number" step="0.1" min="1" name="people_per_household" value="{{ money.people_per_household }}"></label>
+<div><button class="btn ghost">Save</button></div></form></div>
+<div class="card" style="margin-top:16px"><h2>Saved keywords</h2>{% if not rows %}<p class="muted">None yet.</p>{% endif %}
+<table class="small"><tr><th>Keyword</th><th>Location</th><th>Searches / month</th><th>Top-of-page bid</th><th>Competition</th><th>Source</th></tr>
+{% for r in rows %}<tr><td><b>{{ r.keyword }}</b></td><td>{{ r.location }}</td><td class="num">{{ '{:,}'.format(r.volume) if r.volume is not none else '—' }}</td>
+<td class="num">{% if r.cpc_low or r.cpc_high %}${{ '%.2f'|format(r.cpc_low or 0) }} - ${{ '%.2f'|format(r.cpc_high or 0) }}{% else %}—{% endif %}</td><td>{{ r.competition or '' }}</td><td class="muted">{{ r.source }}</td></tr>{% endfor %}</table></div>
+{% endblock %}

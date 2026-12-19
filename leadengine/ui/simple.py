@@ -316,6 +316,8 @@ def register(app, ctx: dict[str, Any]) -> None:
             from leadengine.db.models import User
             team_users = list(s.scalars(select(User.username).where(User.active.is_(True)))) \
                 if settings.section("team").get("enabled") else []
+            from leadengine.enrich.keywords import money_for
+            money = money_for(s, settings, b)
             from leadengine.accuracy import cross_check, stale_leads
             checks = cross_check(b, enr["website"])
             if stale_leads(s, [bid], int(settings.section("accuracy").get("max_age_days", 30))):
@@ -325,7 +327,7 @@ def register(app, ctx: dict[str, Any]) -> None:
         best = next((v for v in variants if v.get("angle") == drafts.get("recommended")), variants[0] if variants else None)
         return render(request, "simple_lead.html", b=b, c=c, enr=enr, status=status, replies=replies, emails=emails,
                       running=running, seen=seen, views=views, best=best, drafts=drafts, ok=ok, error=error,
-                      checks=checks, team_users=team_users,
+                      checks=checks, team_users=team_users, money=money,
                       reasons=SKIP_REASONS, reply_words=REPLY_WORDS)
 
     @app.get("/x/lead/{bid}/running", response_class=HTMLResponse)
