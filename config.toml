@@ -266,3 +266,18 @@ endpoint = "https://nominatim.openstreetmap.org/search"
 [providers.selenium]
 cost_per_call_usd = 0.0
 headless = true
+
+# MailWizz Bridge: push leads (with their personal email) into MailWizz, pull back sent / unsubscribes / bounces.
+# Keys: MAILWIZZ_API_URL + MAILWIZZ_API_KEY in .env (Settings page). Pushing never sends anything.
+[mailwizz]
+list_uid = ""             # empty = a NEW list per push (recommended: one campaign = exactly those leads)
+max_per_push = 200
+delay_minutes = 60        # a campaign you create starts this many minutes later (time to pause it in MailWizz)
+auto_sync_minutes = 30    # while the dashboard is open: pull sent / unsubscribes / bounces back (0 = off)
+
+# Reply Brain (reads the inboxes of your sending mailboxes)
+[replies]
+auto_check_minutes = 15   # while the dashboard is open (0 = off)
+auto_reply_delay_days = 3 # out-of-office reply: follow-ups wait this many extra days
+auto_send_link = false    # true = when a lead says yes, the answer with the preview link goes out without your OK
+ai_answers = false        # true = AI writes the answer to interested replies (needs an AI key; small cost per reply)

@@ -665,6 +665,8 @@ def create_app(settings: Settings | None = None, *, start_runner: bool = True, h
         value = env.get(key["env"], "")
         if name == "porkbun" and value:
             value = f"{value}|{env.get('PORKBUN_SECRET_KEY', '')}"
+        if name == "mailwizz" and value:
+            value = f"{env.get('MAILWIZZ_API_URL', '')}|{value}"
         ok, msg = await ss.test_key(name, value)
         cls = "ok" if ok else "warn"
         return HTMLResponse(f'<span class="{cls}">{"✓" if ok else "✗"} {msg}</span>')

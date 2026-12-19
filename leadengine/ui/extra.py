@@ -75,6 +75,24 @@ def background_loops(settings, sf) -> list:
                 await asyncio.sleep(max(1.0, minutes) * 60)
         loops.append(replies_loop)
 
+    mw_minutes = float(settings.section("mailwizz").get("auto_sync_minutes", 30))
+    if mw_minutes > 0:
+        async def mailwizz_loop():
+            await asyncio.sleep(60)
+            while True:
+                try:
+                    if settings.env("MAILWIZZ_API_KEY") and settings.env("MAILWIZZ_API_URL"):
+                        from leadengine.db.models import Enrichment
+                        with sf() as s:
+                            pushed = s.scalar(select(func.count()).select_from(Enrichment)
+                                              .where(Enrichment.kind == "mailwizz")) or 0
+                        if pushed:
+                            queue_once("mailwizz", {"action": "sync"})
+                except Exception:
+                    pass
+                await asyncio.sleep(max(5.0, mw_minutes) * 60)
+        loops.append(mailwizz_loop)
+
     sig_minutes = float(settings.section("signals").get("refresh_minutes", 60))
     if sig_minutes > 0:
         async def signals_loop():

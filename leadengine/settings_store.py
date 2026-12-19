@@ -229,6 +229,17 @@ async def test_key(name: str, value: str, client: httpx.AsyncClient | None = Non
             r = await client.get("https://openpagerank.com/api/v1.0/getPageRank", params={"domains[]": "google.com"},
                                  headers={"API-OPR": value})
             return (r.status_code == 200), ("key works" if r.status_code == 200 else f"HTTP {r.status_code}")
+        if name == "mailwizz":
+            url, _, key = value.partition("|")
+            r = await client.get(url.rstrip("/") + "/lists", params={"page": 1, "per_page": 1},
+                                 headers={"X-API-KEY": key, "Accept": "application/json"})
+            try:
+                d = r.json()
+            except ValueError:
+                return False, f"HTTP {r.status_code}: not the MailWizz API - the URL usually ends with /api or /api/index.php"
+            if r.status_code == 200 and d.get("status") == "success":
+                return True, f"connected - {(d.get('data') or {}).get('count', 'some')} list(s)"
+            return False, f"HTTP {r.status_code}: {str(d.get('error') or d)[:140]}"
         if name == "netlify":
             r = await client.get("https://api.netlify.com/api/v1/user", headers={"Authorization": f"Bearer {value}"})
             return (r.status_code == 200), (f"signed in as {r.json().get('email')}" if r.status_code == 200 else f"HTTP {r.status_code}")
