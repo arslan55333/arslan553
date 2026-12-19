@@ -672,7 +672,9 @@ class LeadService:
             if source == "serpapi":
                 return await paid()
             prov = self._ready("playwright")
-            snap = await serp_browser(prov, query, city, state, prov.base_url, add_city=add_city, zip_code=zip_code)
+            shots = self.settings.root / "data" / "screenshots" / "ads" if cfg.get("ad_screenshots", True) else None
+            snap = await serp_browser(prov, query, city, state, prov.base_url, add_city=add_city, zip_code=zip_code,
+                                      shots_dir=shots)
             if snap.error and source == "auto" and paid_ok:
                 try:
                     alt = await paid()
@@ -809,7 +811,13 @@ class LeadService:
                                      transparency=transparency, today=today)
                     payload = {**verdict.as_dict(), "keyword": plan[0] if plan else None,
                                "serp_error": snap.error if snap else None,
-                               "serp_ads_seen": len(snap.ads) if snap else None}
+                               "serp_ads_seen": len(snap.ads) if snap else None,
+                               "ad_screenshot": next((h.screenshot for h in hits if getattr(h, "screenshot", None)),
+                                                     None)}
+                    if snap and not snap.error and plan:
+                        from leadengine.db.models import AdObservation
+                        session.add(AdObservation(business_id=biz.id, keyword=plan[0], location=snap.location,
+                                                  seen=bool(hits), source=snap.provider))
                     if snap and not snap.error and (snap.organic or snap.local_pack):
                         from leadengine.enrich.page1 import page1
                         names = [m.get("name") for m in snap.local_pack if m.get("name")]
@@ -1138,7 +1146,8 @@ class LeadService:
                 payload = {"status": "Active", "lsa": "lsa" in adv.kinds or bool(biz.lsa), "confidence": 95,
                            "evidence": evidence + [e for e in old_ev if e not in evidence][:4],
                            "meta_ads": bool(biz.meta_ads), "google_ads_ids": [], "keyword": keyword,
-                           "sweep": adv.as_dict()}
+                           "sweep": adv.as_dict(), "ad_screenshot": adv.screenshot,
+                           "seen_ratio": [adv.hits, max(1, searches - failed)]}
                 repo.set_enrichment(biz.id, "ads", payload, ttl_days=ttl, source="sweep")
                 biz.ads_status, biz.ads_confidence = "Active", 95
                 biz.lsa = payload["lsa"]

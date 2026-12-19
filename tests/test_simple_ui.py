@@ -1,0 +1,134 @@
+"""Round 6: Simple mode (Find leads -> My leads -> Emails -> Settings)."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from leadengine.db import Business, Job, OutboundEmail
+from leadengine.db.models import AdObservation, InboundReply, Signal, utcnow
+from leadengine.geo.areas import resolve_area
+from leadengine.ui.app import create_app
+from tests.test_outreach import draft, seed
+
+
+@pytest.fixture
+def simple_settings(settings):
+    sections = dict(settings.sections)
+    sections["ui"] = {**settings.section("ui"), "simple": True}
+    sections["outreach"] = {**settings.section("outreach"), "first_email": "ask",
+                            "physical_address": "1 Main St, Dallas, TX 75201", "agency": "Aun SEO"}
+    return replace(settings, sections=sections)
+
+
+@pytest.fixture
+def client(simple_settings, session_factory):
+    with TestClient(create_app(simple_settings, start_runner=False)) as c:
+        yield c
+
+
+def test_area_box_understands_zips_cities_counties_states():
+    assert resolve_area("75201, 75204").zips == ["75201", "75204"]
+    assert resolve_area("Dallas, TX").label == "Dallas, TX" and len(resolve_area("Dallas, TX").zips) > 10
+    county = resolve_area("Dallas County, TX", max_zips=300)
+    assert county.label == "Dallas County, TX" and "75201" in county.zips and len(county.zips) > 40
+    assert len(resolve_area("TX", max_zips=30).zips) == 30
+    near = resolve_area("near 75201 5 mi")
+    assert "75201" in near.zips and 5 < len(near.zips) < 60
+    assert resolve_area("Nowhere, ZZ").zips == [] and resolve_area("Nowhere, ZZ").notes
+
+
+def test_home_goes_to_find_when_empty_then_my_leads(client, session_factory):
+    r = client.get("/")
+    assert r.url.path == "/find" and "Find new leads" in r.text
+    assert "My leads" in r.text and "More tools" in r.text and "Dashboard</a>" not in r.text.split("More tools")[0]
+    assert "Dallas County, TX" in client.get("/find/area", params={"area": "Dallas County, TX"}).text
+    seed(session_factory)
+    assert client.get("/").url.path == "/my-leads"
+    assert "Dashboard" in client.get("/?classic=1").text
+
+
+def test_find_queues_one_scan_for_the_whole_area(client, session_factory):
+    r = client.post("/find", data={"service": "Plumber", "area": "Dallas, TX", "depth": "full", "max_zips": "5"})
+    assert r.status_code == 200 and "job=" in str(r.url)
+    with session_factory() as s:
+        job = s.scalars(select(Job)).one()
+    assert job.kind == "discover" and job.params["keyword"] == "plumber" and len(job.params["zips"]) == 5
+    assert job.params["options"]["ads"] is True and job.params["label"] == "Dallas, TX"
+    card = client.get(f"/x/job/{job.id}")
+    assert card.status_code == 200 and "Waiting to start" in card.text
+    with session_factory() as s:
+        s.get(Job, job.id).status = "done"
+        s.commit()
+    assert client.get(f"/x/job/{job.id}").status_code == 286          # htmx stops polling
+    bad = client.post("/find", data={"service": "plumber", "area": "Nowhere, ZZ"})
+    assert "couldn" in bad.text
+
+
+def test_my_leads_cards_decisions_and_contact_now(client, session_factory):
+    bob, rival, weak = seed(session_factory)
+    with session_factory() as s:
+        s.get(Business, bob).lead_label = "Hot"
+        s.get(Business, weak).lead_label = "Warm"
+        s.commit()
+    page = client.get("/my-leads").text
+    assert "Bob&#39;s Septic" in page and "Runs Google Ads" in page and "Website 22/100" in page
+    assert "Rival Septic" not in page                                   # not Hot/Warm -> not in Best leads
+    client.post(f"/my-leads/{weak}/decide", data={"choice": "skip", "reason": "Too big / chain"})
+    assert "Weak Co" not in client.get("/my-leads").text
+    assert "Weak Co" in client.get("/my-leads?show=skipped").text
+    r = client.post(f"/my-leads/{bob}/decide", data={"choice": "contact"})
+    assert r.url.path == f"/my-leads/{bob}" and "Working on it" in r.text
+    with session_factory() as s:
+        kinds = [j.kind for j in s.scalars(select(Job).order_by(Job.id))]
+        assert s.get(Business, bob).decision == "contact"
+    assert kinds == ["outreach"]                                          # preview exists already -> only drafts
+
+
+def test_lead_view_proof_strip_and_approve(client, simple_settings, session_factory):
+    bob, *_ = seed(session_factory)
+    with session_factory() as s:
+        s.add_all([AdObservation(business_id=bob, keyword="septic", location="Dallas", seen=True, source="browser"),
+                   AdObservation(business_id=bob, keyword="septic", location="Dallas", seen=False, source="browser")])
+        s.commit()
+    draft(simple_settings, session_factory, bob, first_email="ask")
+    page = client.get(f"/my-leads/{bob}").text
+    assert "Their Google ad" in page and "seen in 1 of 2 Google checks" in page
+    assert "Your free new design" in page and "permission-first" in page and "Want me to send you the link?" in page
+    r = client.post(f"/my-leads/{bob}/approve", data={"followups": "1"})
+    assert "Approved" in r.text
+    with session_factory() as s:
+        rows = list(s.scalars(select(OutboundEmail).where(OutboundEmail.business_id == bob)))
+    assert rows and rows[0].angle == "ask" and "http" not in rows[0].body.split("--")[0]
+
+
+def test_emails_page_answers_a_reply(client, session_factory):
+    bob, *_ = seed(session_factory)
+    with session_factory() as s:
+        r = InboundReply(business_id=bob, message_id="<r1@x>", mailbox="me@aunseo.com", from_email="bob@bobseptic.com",
+                         subject="Re: Question", text="Sure, send it over", category="interested", matched_by="thread",
+                         handled=False, received_at=utcnow())
+        s.add(r)
+        s.add(OutboundEmail(business_id=bob, to_email="bob@bobseptic.com", step=0, angle="reply",
+                            subject="Re: Question", body="Here it is: https://x", status="draft", in_reply_to="<r1@x>"))
+        s.add(Signal(key="view|1", business_id=bob, kind="view", title="opened your preview", priority=95, seen=False))
+        s.commit()
+        rid = r.id
+    page = client.get("/emails").text
+    assert "Sure, send it over" in page and "Suggested answer" in page and "MailWizz" in page
+    home = client.get("/my-leads").text
+    assert "Do this now" in home and "replied" in home and "opened your preview" in home
+    client.post(f"/emails/reply/{rid}/send", data={"body": "Here it is: https://x\nThanks!", "subject": "Re: Question"})
+    with session_factory() as s:
+        row = s.scalar(select(OutboundEmail).where(OutboundEmail.angle == "reply"))
+        assert row.status == "approved" and row.body.endswith("Thanks!") and s.get(InboundReply, rid).handled
+    assert "Do this now" in client.get("/my-leads").text                   # the view signal is still unseen
+    client.post("/my-leads/seen")
+    assert "Do this now" not in client.get("/my-leads").text
+
+
+def test_help_page(client):
+    assert "first client in 5 steps" in client.get("/help").text

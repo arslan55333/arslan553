@@ -100,6 +100,8 @@ class Business(Base):
     # Round 6 (10x): where the owner name came from, team assignment
     owner_source: Mapped[str | None] = mapped_column(String(160))         # e.g. "Florida license board (CGC123)"
     assigned_to: Mapped[str | None] = mapped_column(String(80), index=True)  # team member username
+    decision: Mapped[str | None] = mapped_column(String(10), index=True)     # Simple mode: contact | maybe | skip
+    decision_reason: Mapped[str | None] = mapped_column(String(200))
 
     first_seen: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     last_seen: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

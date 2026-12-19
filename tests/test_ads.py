@@ -1,4 +1,5 @@
 import asyncio
+from pathlib import Path
 from dataclasses import replace
 from datetime import date
 
@@ -201,3 +202,23 @@ def test_detect_ads_service(ads_settings, session_factory, make_http, fake_googl
     assert [r["status"] for r in second] == [r["status"] for r in first]
     with session_factory() as db:
         assert db.get(Business, ids[1]).lsa is True and db.get(Business, ids[0]).ads_status == "Active"
+
+
+def test_serp_browser_takes_ad_proof_screenshots(ads_settings, make_http, fake_google, tmp_path):
+    """Round 6: a picture of each search ad (and of the results page) to show in the lead page and pitch."""
+    async def go():
+        async with make_http(lambda r: httpx.Response(404)) as http:
+            p = PlaywrightMapsProvider(ads_settings, http)
+            try:
+                return await serp_browser(p, "dumpster rental", "Dallas", "TX", p.base_url, shots_dir=tmp_path / "ads")
+            finally:
+                await p.aclose()
+
+    snap = run(go())
+    search = [a for a in snap.ads if a.kind == "search"]
+    assert snap.screenshot and Path(snap.screenshot).stat().st_size > 1000
+    assert search[0].screenshot and Path(search[0].screenshot).exists() and "ad-" in search[0].screenshot
+    lsa = [a for a in snap.ads if a.kind == "lsa"]
+    assert lsa[0].screenshot == snap.screenshot                     # LSA shown on the page picture
+    again = type(snap).from_dict(snap.as_dict())
+    assert again.screenshot == snap.screenshot and again.ads[0].screenshot == search[0].screenshot

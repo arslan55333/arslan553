@@ -66,3 +66,31 @@ button.area.added{background:#ecfdf5;border-color:#10b981}
 @media(max-width:760px){.keyrow{grid-template-columns:1fr}.keyrow input[type=password]{width:100%!important}}
 @media(max-width:900px){header.top{height:auto;flex-wrap:wrap;gap:4px 16px;padding:10px 16px}
  header.top nav{display:flex;overflow-x:auto;white-space:nowrap;max-width:100%;padding-bottom:6px;-webkit-overflow-scrolling:touch}}
+/* Round 6: Simple mode */
+details.more{position:relative;display:inline-block}details.more summary{cursor:pointer;list-style:none;color:#c7d2fe;padding:6px 10px;border-radius:8px}
+details.more summary::-webkit-details-marker{display:none}details.more[open] summary{background:rgba(255,255,255,.12)}
+details.more .menu{position:absolute;right:0;top:110%;z-index:50;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.18);padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:2px;min-width:360px}
+details.more .menu a{color:var(--ink);padding:7px 10px;border-radius:8px;font-size:14px}details.more .menu a:hover{background:#eef2ff;text-decoration:none}
+.navuser{margin-left:8px;color:#c7d2fe}.navuser a{color:#fff}
+.hero{background:linear-gradient(135deg,#eef2ff,#fff);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:18px}
+.bigform{display:grid;grid-template-columns:2fr 2fr 1fr auto;gap:12px;align-items:end}@media(max-width:800px){.bigform{grid-template-columns:1fr}}
+.bigform input,.bigform select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px}
+.bigbtn{font-size:16px;padding:13px 22px}
+.leadcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.leadcard{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.leadcard:hover{border-color:var(--brand)}.leadcard .thumb{height:150px;background:#f3f4f6 center top/cover no-repeat;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
+.leadcard .in{padding:12px 14px;display:flex;flex-direction:column;gap:6px}.leadcard h3{margin:0;font-size:16px}
+.light{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;padding:3px 10px;border-radius:999px}
+.light.hot{background:var(--hot-bg);color:var(--hot)}.light.warm{background:var(--warm-bg);color:var(--warm)}.light.cold,.light.skip{background:var(--skip-bg);color:var(--skip)}
+.tags{display:flex;flex-wrap:wrap;gap:5px}.tag{font-size:12px;background:#f3f4f6;border-radius:999px;padding:2px 8px;color:#374151}
+.tag.good{background:#dcfce7;color:#166534}.tag.bad{background:#fee2e2;color:#991b1b}
+.help{display:inline-flex;width:17px;height:17px;border-radius:50%;background:#e0e7ff;color:#3730a3;font-size:11px;font-weight:700;align-items:center;justify-content:center;cursor:help;vertical-align:middle;margin-left:3px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}.filters a{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:14px}
+.filters a.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.actnow{border-left:4px solid var(--hot);background:#fff7f7;border-radius:10px;padding:10px 14px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.proof{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0}@media(max-width:800px){.proof{grid-template-columns:1fr}}
+.proof .p{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}.proof .p img{width:100%;border-radius:8px;border:1px solid var(--line);max-height:320px;object-fit:cover;object-position:top}
+.proof .p h4{margin:0 0 8px;font-size:14px}.arrow{font-size:22px;color:var(--muted)}
+.nextsteps{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}@media(max-width:800px){.steps{grid-template-columns:1fr}}
+.steps div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}.steps b{display:block;margin-bottom:4px}

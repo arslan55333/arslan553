@@ -1,0 +1,9 @@
+{% if not job %}<p class="error">That search is gone.</p>{% else %}{% set info = job_info(job) %}
+{% if job.status in ('queued', 'running') %}<h2>⏳ {{ 'Waiting to start' if job.status == 'queued' else 'Searching…' }} <span class="small muted">{{ info.title }}</span></h2>
+ {% if info.total %}<div class="bar"><i style="width:{{ (100 * info.done / info.total)|round|int }}%"></i></div>
+ <p class="small">{{ info.done }} of {{ info.total }} {{ info.unit }} done · <b>{{ found }}</b> businesses found so far</p>{% else %}<p class="small"><b>{{ found }}</b> businesses found so far</p>{% endif %}
+ {% set last = (job.progress or [])[-1:] %}{% if last %}<p class="small muted">{{ last[0] }}</p>{% endif %}
+ <p class="small muted">You can close this page - the search keeps running. Results appear in <a href="/my-leads">My leads</a>.</p>
+{% elif job.status == 'done' %}<h2>✓ Done!</h2><p><b>{{ found }}</b> businesses checked{% if keyword %} · <b>{{ good }}</b> good leads for “{{ keyword }}”{% endif %}.</p>
+ <a class="btn bigbtn" href="/my-leads{% if keyword %}?keyword={{ keyword|urlencode }}{% endif %}">See my leads →</a>
+{% else %}<h2>✗ The search stopped</h2><p class="error">{{ job.error or job.status }}</p><p class="small">Try again, or open <a href="/jobs/{{ job.id }}">the technical log</a>.</p>{% endif %}{% endif %}

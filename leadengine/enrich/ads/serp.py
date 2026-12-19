@@ -45,6 +45,7 @@ class SerpAd:
     position: int | None = None
     landing_url: str | None = None   # where the ad sends people (search ads)
     text: str | None = None          # ad copy (description), for message-match checks
+    screenshot: str | None = None    # picture of this ad on Google (proof for the pitch)
 
 
 @dataclass
@@ -56,16 +57,19 @@ class SerpSnapshot:
     error: str | None = None
     organic: list[dict[str, Any]] = field(default_factory=list)     # [{position, title, url, domain}]
     local_pack: list[dict[str, Any]] = field(default_factory=list)  # [{position, name, rating, reviews, domain}]
+    screenshot: str | None = None    # top of the results page (ads block), when taken in the browser
 
     def as_dict(self) -> dict[str, Any]:
         return {"keyword": self.keyword, "location": self.location, "provider": self.provider,
                 "error": self.error, "ads": [asdict(a) for a in self.ads], "organic": self.organic,
-                "local_pack": self.local_pack}
+                "local_pack": self.local_pack, "screenshot": self.screenshot}
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "SerpSnapshot":
-        return cls(d["keyword"], d["location"], d["provider"], [SerpAd(**a) for a in d.get("ads", [])], d.get("error"),
-                   list(d.get("organic") or []), list(d.get("local_pack") or []))
+        known = SerpAd.__dataclass_fields__
+        return cls(d["keyword"], d["location"], d["provider"],
+                   [SerpAd(**{k: v for k, v in a.items() if k in known}) for a in d.get("ads", [])], d.get("error"),
+                   list(d.get("organic") or []), list(d.get("local_pack") or []), d.get("screenshot"))
 
 
 def canonical_location(city: str, state: str, zip_code: str | None = None) -> str:
@@ -252,8 +256,41 @@ def ads_from_dom(raw: list[dict[str, Any]]) -> list[SerpAd]:
     return out
 
 
+async def _ad_screenshots(page, snap: SerpSnapshot, shots_dir) -> None:
+    """Proof pictures: the top of the results page + each search ad on its own (best effort, never fails)."""
+    import hashlib
+    from pathlib import Path
+
+    folder = Path(shots_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    tag = hashlib.sha1(f"{snap.keyword}|{snap.location}".encode()).hexdigest()[:10]
+    try:
+        top = folder / f"serp-{tag}.jpg"
+        await page.screenshot(path=str(top), type="jpeg", quality=70,
+                              clip={"x": 0, "y": 0, "width": 1280, "height": 1600}, full_page=True)
+        snap.screenshot = str(top)
+    except Exception:
+        pass
+    try:
+        boxes = page.locator('div[data-text-ad], [data-text-ad="1"]')
+        n = await boxes.count()
+        by_pos = {a.position: a for a in snap.ads if a.kind == "search"}
+        for i in range(min(n, 8)):
+            ad = by_pos.get(i + 1)
+            if ad is None:
+                continue
+            out = folder / f"ad-{tag}-{i + 1}.jpg"
+            await boxes.nth(i).screenshot(path=str(out), type="jpeg", quality=80, timeout=4000)
+            ad.screenshot = str(out)
+    except Exception:
+        pass
+    for a in snap.ads:                     # LSA / map ads: the page picture shows them
+        if not a.screenshot and snap.screenshot:
+            a.screenshot = snap.screenshot
+
+
 async def serp_browser(provider, keyword: str, city: str, state: str, base_url: str = "https://www.google.com",
-                       *, add_city: bool = True, zip_code: str | None = None) -> SerpSnapshot:
+                       *, add_city: bool = True, zip_code: str | None = None, shots_dir=None) -> SerpSnapshot:
     """Google results page in the Playwright provider's browser (same proxies / stealth / blocking).
     ``add_city=False`` searches the keyword as typed ("dumpster rental near me") from that location."""
     loc = canonical_location(city, state, zip_code)
@@ -273,6 +310,8 @@ async def serp_browser(provider, keyword: str, city: str, state: str, base_url: 
             snap.organic, snap.local_pack = page1_from_dom(await page.evaluate(PAGE1_JS))
         except Exception:
             pass
+        if shots_dir and snap.ads:
+            await _ad_screenshots(page, snap, shots_dir)
         provider.proxies.report(proxy, True)
     except ProviderBlocked:
         provider.proxies.ban(proxy, "captcha")

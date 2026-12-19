@@ -84,7 +84,7 @@ def register(app: FastAPI, ctx: dict[str, Any]) -> None:
 
 
 # feature page modules, each with register(app, ctx)
-FEATURE_PAGES: list[str] = []
+FEATURE_PAGES: list[str] = ["leadengine.ui.simple"]
 
 
 def background_loops(settings, sf) -> list:

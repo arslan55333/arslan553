@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% block title %}My leads{% endblock %}{% block body %}
+<div class="row" style="justify-content:space-between;align-items:center"><div><h1>⭐ My leads</h1>
+<p class="sub">{{ counts.best }} best leads · {{ counts.replied }} replied · {{ counts.all }} businesses in total</p></div>
+<a class="btn" href="/find">+ Find more leads</a></div>
+{% if todo %}<div class="card" style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><h2>Do this now</h2>
+<form method="post" action="/my-leads/seen"><button class="btn ghost small">Mark all as seen</button></form></div>
+{% for t in todo %}<div class="actnow"><div><b>{{ t.icon }} {{ t.text }}</b>{% if t.detail %}<div class="small muted">{{ t.detail }}</div>{% endif %}</div>
+<a class="btn" href="{{ t.href }}">{{ t.button }}</a></div>{% endfor %}</div>{% endif %}
+<form class="row" method="get" action="/my-leads" style="gap:8px;flex-wrap:wrap">
+ <input type="hidden" name="show" value="{{ show }}">
+ <input name="q" value="{{ q }}" placeholder="Search name, city, ZIP, phone…" style="flex:1;min-width:200px;padding:9px;border:1px solid var(--line);border-radius:8px">
+ {% if keywords %}<select name="keyword" onchange="this.form.submit()"><option value="">All services</option>{% for k in keywords %}<option value="{{ k }}" {{ 'selected' if k == keyword }}>{{ k }}</option>{% endfor %}</select>{% endif %}
+ <button class="btn ghost">Search</button></form>
+<div class="filters">{% for key, label in shows %}<a class="{{ 'on' if key == show }}" href="/my-leads?show={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if keyword %}&keyword={{ keyword|urlencode }}{% endif %}">{{ label }}</a>{% endfor %}
+<span class="help" title="Best leads = Hot or Warm, not skipped, not won/lost. Running ads + weak site = they already pay Google but their website is poor - the easiest people to sell to.">?</span></div>
+<p class="small muted">{{ count }} lead(s){% if pages > 1 %} · page {{ page }} of {{ pages }}{% endif %}</p>
+{% if not cards %}<div class="card"><p>No leads here yet. Try another filter, or <a href="/find">find new leads</a>.</p></div>{% endif %}
+<div class="leadcards">{% for c in cards %}{% set b = c.b %}
+<div class="leadcard">
+ <a href="/my-leads/{{ b.id }}" class="thumb" {% if media_url(c.thumb) %}style="background-image:url('{{ media_url(c.thumb) }}')"{% endif %}>{% if not media_url(c.thumb) %}{{ 'No website' if c.no_site else 'No picture yet' }}{% endif %}</a>
+ <div class="in"><span class="light {{ c.light }}">{{ c.light_text }}{% if b.opportunity_score is not none %} · {{ b.opportunity_score }}{% endif %}</span>
+  <h3><a href="/my-leads/{{ b.id }}">{{ b.name }}</a></h3>
+  <div class="small muted">{{ b.city or '' }}{{ ', ' ~ b.state if b.state }} {{ b.zip_code or '' }}{% if b.decision %} · <b>{{ {'contact': 'Contacting', 'maybe': 'Maybe later', 'skip': 'Skipped'}[b.decision] }}</b>{% endif %}</div>
+  <div class="tags">{% for cls, t in c.tags %}<span class="tag {{ cls }}">{{ t }}</span>{% endfor %}</div>
+  {% if b.lead_reason %}<div class="small" style="color:#374151">{{ b.lead_reason[:120] }}</div>{% endif %}
+  <div class="row" style="gap:6px;margin-top:4px">
+   <form method="post" action="/my-leads/{{ b.id }}/decide"><input type="hidden" name="choice" value="contact"><button class="btn small">Contact now</button></form>
+   <form method="post" action="/my-leads/{{ b.id }}/decide"><input type="hidden" name="choice" value="maybe"><input type="hidden" name="back" value="{{ request.url.path }}?{{ request.url.query }}"><button class="btn ghost small">Maybe</button></form>
+   <details><summary class="btn ghost small">Skip</summary><form method="post" action="/my-leads/{{ b.id }}/decide" style="margin-top:6px">
+    <input type="hidden" name="choice" value="skip"><input type="hidden" name="back" value="{{ request.url.path }}?{{ request.url.query }}">
+    <select name="reason">{% for r in reasons %}<option>{{ r }}</option>{% endfor %}</select> <button class="btn small">Skip</button></form></details>
+  </div></div></div>{% endfor %}</div>
+{% if pages > 1 %}<div class="row" style="margin-top:16px;gap:8px">{% if page > 1 %}<a class="btn ghost" href="/my-leads?show={{ show }}&q={{ q|urlencode }}&keyword={{ keyword|urlencode }}&page={{ page - 1 }}">← Back</a>{% endif %}
+{% if page < pages %}<a class="btn ghost" href="/my-leads?show={{ show }}&q={{ q|urlencode }}&keyword={{ keyword|urlencode }}&page={{ page + 1 }}">More →</a>{% endif %}</div>{% endif %}
+{% endblock %}

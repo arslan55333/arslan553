@@ -47,6 +47,7 @@ class Advertiser:
     titles: list[str] = field(default_factory=list)
     landing_urls: list[str] = field(default_factory=list)
     badge: str | None = None
+    screenshot: str | None = None        # their ad on Google (proof)
 
     def as_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -92,6 +93,8 @@ def aggregate(snapshots: list[SerpSnapshot]) -> list[Advertiser]:
                 a.titles.append(ad.title)
             if ad.landing_url and ad.landing_url not in a.landing_urls and len(a.landing_urls) < 5:
                 a.landing_urls.append(ad.landing_url)
+            if not a.screenshot or (ad.kind == "search" and "serp-" in (a.screenshot or "")):
+                a.screenshot = getattr(ad, "screenshot", None) or a.screenshot or getattr(snap, "screenshot", None)
     return sorted(found.values(), key=lambda a: (-a.hits, a.best_position or 99, a.name))
 
 

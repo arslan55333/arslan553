@@ -9,6 +9,12 @@
 <button class="btn ghost" title="7x7 Google Maps rank grid around this business">Rank map around this business</button></form>{% endif %}
 <a class="btn ghost" href="/leads">← All leads</a></div></div>
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% set _ad = (enr.ads or {}).ad_screenshot %}{% set _web = b.screenshot_path or (enr.website or {}).screenshot %}{% set _pv = (enr.preview or {}).screenshot %}
+{% if media_url(_ad) or media_url(_web) or media_url(_pv) %}<div class="proof">
+ <div class="p"><h4>Their Google ad</h4>{% if media_url(_ad) %}<a href="{{ media_url(_ad) }}" target="_blank"><img src="{{ media_url(_ad) }}" alt="ad"></a>{% else %}<span class="small muted">no ad picture</span>{% endif %}</div>
+ <div class="p"><h4>→ Their website</h4>{% if media_url(_web) %}<a href="{{ media_url(_web) }}" target="_blank"><img src="{{ media_url(_web) }}" alt="website"></a>{% else %}<span class="small muted">no website picture</span>{% endif %}</div>
+ <div class="p"><h4>→ Your preview</h4>{% if media_url(_pv) %}<a href="{{ (enr.preview or {}).url or media_url(_pv) }}" target="_blank"><img src="{{ media_url(_pv) }}" alt="preview"></a>{% else %}<span class="small muted">not built yet</span>{% endif %}</div>
+</div>{% endif %}
 <div class="grid g3">
  <div class="card"><h2>Business</h2><div class="kv small">
   <div>Rating</div><div>{{ b.rating or '–' }} ★ · {{ b.review_count or 0 }} reviews</div>

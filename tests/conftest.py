@@ -26,7 +26,10 @@ def settings(tmp_path: Path) -> Settings:
         root=tmp_path,
         env={"SERPAPI_API_KEY": "test-serp-key", "GOOGLE_PLACES_API_KEY": "test-places-key"},
     )
-    return replace(s, http=HttpSettings(timeout_seconds=5, max_retries=2, backoff_base_seconds=0, concurrency=3))
+    sections = dict(s.sections)
+    sections["ui"] = {**s.section("ui"), "simple": False}     # classic screens; Simple mode has its own tests
+    return replace(s, sections=sections,
+                   http=HttpSettings(timeout_seconds=5, max_retries=2, backoff_base_seconds=0, concurrency=3))
 
 
 @pytest.fixture
