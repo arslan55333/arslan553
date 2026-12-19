@@ -36,6 +36,48 @@ def register(app: FastAPI, ctx: dict[str, Any]) -> None:
         return FileResponse(target, headers={"X-Robots-Tag": "noindex, nofollow, noarchive",
                                              "Referrer-Policy": "no-referrer"})
 
+    # one-click unsubscribe (RFC 8058): POST from the mailbox provider, or the person clicks the link
+    def _unsubscribe(token: str) -> str | None:
+        from sqlalchemy import select as _select
+
+        from leadengine import crm as _crm
+        from leadengine.db.models import Business as _B
+        from leadengine.outreach.deliverability import email_from_token
+        from leadengine.outreach.mail import stop_followups, suppress
+
+        email = email_from_token(settings, token)
+        if not email:
+            return None
+        with sf() as ses:
+            suppress(ses, email, "unsubscribed (one-click link)")
+            for b in ses.scalars(_select(_B).where(_B.best_email == email)):
+                stop_followups(ses, b.id, "unsubscribed")
+                if _crm.current_status(ses, b.id) != "Won":
+                    _crm.set_status(ses, b.id, "Lost", "unsubscribed (link)", force=True)
+            ses.commit()
+        return email
+
+    from fastapi.responses import HTMLResponse as _HTML
+
+    @app.get("/u/{token}")
+    def unsubscribe_page(token: str):
+        from leadengine.outreach.deliverability import email_from_token
+        if not email_from_token(settings, token):
+            raise HTTPException(404)
+        return _HTML('<!doctype html><meta name=viewport content="width=device-width"><meta name=robots content=noindex>'
+                     '<body style="font-family:Arial;max-width:520px;margin:40px auto;padding:0 16px">'
+                     '<h2>Unsubscribe</h2><p>Click the button and you will not get another email from us.</p>'
+                     f'<form method=post action="/u/{token}"><button style="padding:10px 18px">Unsubscribe</button>'
+                     '</form></body>')
+
+    @app.post("/u/{token}")
+    def unsubscribe_post(token: str):
+        if not _unsubscribe(token):
+            raise HTTPException(404)
+        return _HTML('<!doctype html><meta name=viewport content="width=device-width"><body style="font-family:Arial;'
+                     'max-width:520px;margin:40px auto;padding:0 16px"><h2>Done</h2><p>You are unsubscribed. '
+                     'Sorry for the bother.</p></body>')
+
     import importlib
     for name in FEATURE_PAGES:
         importlib.import_module(name).register(app, ctx)

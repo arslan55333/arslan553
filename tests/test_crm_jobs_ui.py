@@ -195,7 +195,7 @@ def test_discover_job_handler_skips_finished_zips(settings, session_factory, mon
     ctx = jobs.JobContext(session_factory, job_id, params)
     ctx.step_done("75201")                                      # pretend the first ZIP finished before a crash
     out = run(handler(ctx))
-    assert [z for z, _ in seen] == ["75204"] and seen[0][1] == {"emails": False}
+    assert [z for z, _ in seen] == ["75204"] and seen[0][1] == {"emails": False, "grid": "global"}
     assert out == [{"zip": "75204", "businesses": 0, "hot": 0, "warm": 0, "sponsored": 1, "from_cache": False}]
 
 

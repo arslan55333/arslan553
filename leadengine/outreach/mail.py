@@ -127,8 +127,9 @@ def _guard_first_contact(session: Session, biz: Business, force: bool) -> None:
 
 # ── message building ─────────────────────────────────────────────────
 def build_message(row: OutboundEmail, cfg: dict[str, Any], *, preview_url: str | None, thread_id: str | None = None,
-                  attach: bool = False, draft: bool = False) -> EmailMessage:
-    sender = (cfg.get("sender_email") or "").strip()
+                  attach: bool = False, draft: bool = False, from_email: str | None = None,
+                  one_click_url: str | None = None) -> EmailMessage:
+    sender = (from_email or cfg.get("sender_email") or "").strip()
     msg = EmailMessage()
     msg["From"] = f"{cfg.get('sender_name') or cfg.get('agency') or ''} <{sender}>".strip() if sender else ""
     msg["To"] = row.to_email
@@ -139,7 +140,10 @@ def build_message(row: OutboundEmail, cfg: dict[str, Any], *, preview_url: str |
     if cfg.get("reply_to"):
         msg["Reply-To"] = cfg["reply_to"]
     unsub_to = cfg.get("reply_to") or sender
-    if unsub_to:
+    if one_click_url:                     # RFC 8058 one-click (Gmail / Yahoo bulk sender rule) + mailto fallback
+        msg["List-Unsubscribe"] = f"<{one_click_url}>" + (f", <mailto:{unsub_to}?subject=unsubscribe>" if unsub_to else "")
+        msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
+    elif unsub_to:
         msg["List-Unsubscribe"] = f"<mailto:{unsub_to}?subject=unsubscribe>"
     if thread_id:
         msg["In-Reply-To"] = thread_id
@@ -156,7 +160,7 @@ def build_message(row: OutboundEmail, cfg: dict[str, Any], *, preview_url: str |
 
 
 # ── readiness / compliance checks ────────────────────────────────────
-def compliance_problems(cfg: dict[str, Any]) -> list[str]:
+def compliance_problems(cfg: dict[str, Any], boxes: list | None = None) -> list[str]:
     send = cfg.get("sending") or {}
     problems = []
     if not send.get("enabled"):
@@ -171,8 +175,12 @@ def compliance_problems(cfg: dict[str, Any]) -> list[str]:
     allowed = [d.lower().lstrip("@") for d in send.get("allowed_from_domains") or []]
     if allowed and "@" in sender and sender.rsplit("@", 1)[1] not in allowed:
         problems.append(f"sender_email domain is not in allowed_from_domains {allowed}")
-    if not send.get("smtp_host"):
+    if not send.get("smtp_host") and not any(getattr(b, "can_send", False) for b in boxes or []):
         problems.append("smtp_host is empty in [outreach.sending]")
+    for b in boxes or []:
+        dom = b.email.rsplit("@", 1)[-1].lower() if "@" in b.email else ""
+        if allowed and dom and dom not in allowed:
+            problems.append(f"mailbox {b.email} is not on an allowed_from_domains domain {allowed}")
     return problems
 
 
@@ -245,41 +253,92 @@ class SendReport:
 
 
 class Sender:
+    """Sends approved emails: rotates over your mailboxes (each with its own daily cap and warm-up ramp),
+    pauses itself when bounces / opt-outs / spam reports get too high (Deliverability Guard)."""
+
     def __init__(self, settings: Settings, sf: sessionmaker[Session], *, send_fn: SendFn | None = None,
-                 sleep: Callable[[float], Any] = asyncio.sleep) -> None:
+                 sleep: Callable[[float], Any] = asyncio.sleep, boxes: list | None = None,
+                 send_fns: dict[str, SendFn] | None = None) -> None:
+        from leadengine.outreach.mailboxes import Mailbox, all_mailboxes, smtp_send_fn
+
         self.settings = settings
         self.sf = sf
         self.cfg = outreach_cfg(settings)
         self.send_cfg = self.cfg.get("sending") or {}
-        keys = settings.outreach_keys
-        self.send_fn = send_fn or smtp_sender(self.cfg, keys.get("smtp_user", ""), keys.get("smtp_password", ""))
         self.sleep = sleep
+        if boxes is None:
+            boxes = all_mailboxes(settings)
+            if send_fn is not None:                      # tests / custom transport: one mailbox, given function
+                sender = (self.cfg.get("sender_email") or "").strip()
+                boxes = [Mailbox(email=sender or "outreach@localhost", smtp_host="custom", user="custom",
+                                 password="custom", daily_cap=int(self.send_cfg.get("max_per_day", 30)))]
+        self.boxes = [b for b in boxes if b.can_send]
+        self.send_fns = dict(send_fns or {})
+        for b in self.boxes:
+            self.send_fns.setdefault(b.key, send_fn or smtp_send_fn(b))
+
+    def _cap(self, session: Session, box) -> int:
+        from leadengine.outreach.deliverability import ramp_cap
+        return ramp_cap(session, box.key, box.daily_cap, self.settings, default=box is self.boxes[0])
+
+    def _pick(self, session: Session, row: OutboundEmail):
+        from leadengine.outreach.mailboxes import pick_mailbox, sent_today
+
+        capped = []
+        for b in self.boxes:
+            cap = self._cap(session, b)
+            capped.append((b, cap, sent_today(session, b, self.boxes[0].key)))
+        if row.step > 0 or row.angle == "reply":
+            box = pick_mailbox(session, self.boxes, row)
+            if box is not None:
+                cap = next(c for b, c, _ in capped if b is box)
+                used = next(u for b, _, u in capped if b is box)
+                return box if used < cap else None
+            return None
+        room = [(cap - used, i, b) for i, (b, cap, used) in enumerate(capped) if cap - used > 0]
+        if not room:
+            return None
+        room.sort(key=lambda r: (-r[0], r[1]))
+        return room[0][2]
 
     async def run(self, *, limit: int | None = None, on_progress: Callable[[str], None] | None = None) -> SendReport:
+        from leadengine.outreach.deliverability import guard_problems, unsubscribe_url
+
         say = on_progress or (lambda _m: None)
         report = SendReport()
-        problems = compliance_problems(self.cfg)
+        problems = compliance_problems(self.cfg, self.boxes)
+        if not self.boxes:
+            problems.append("no mailbox can send: set smtp_host + OUTREACH_SMTP_USER / OUTREACH_SMTP_PASSWORD")
         if problems:
             report.stopped = "; ".join(problems)
             return report
-        max_day = int(self.send_cfg.get("max_per_day", 30))
         delay = float(self.send_cfg.get("min_delay_seconds", 120))
         first = True
         with self.sf() as session:
+            if guard := guard_problems(session, self.settings):
+                report.stopped = "; ".join(guard)
+                return report
             for row in due_rows(session):
-                budget = max_day - sent_last_24h(session)
-                if budget <= 0 or (limit is not None and len(report.sent) >= limit):
-                    report.stopped = f"daily limit reached ({max_day}/24h)" if budget <= 0 else "limit reached"
+                if limit is not None and len(report.sent) >= limit:
+                    report.stopped = "limit reached"
                     break
                 if problem := row_problem(session, row):
                     row.status, row.error = "cancelled", problem
                     report.skipped.append(f"{row.to_email} step {row.step}: {problem}")
-                    if row.step == 0:
+                    if row.step == 0 and row.angle != "reply":
                         for later in session.scalars(select(OutboundEmail).where(
                                 OutboundEmail.business_id == row.business_id, OutboundEmail.status == "scheduled")):
                             later.status, later.error = "cancelled", "first email not sent"
                     session.commit()
                     continue
+                box = self._pick(session, row)
+                if box is None:
+                    if row.step > 0 or row.angle == "reply":
+                        report.skipped.append(f"{row.to_email} step {row.step}: its mailbox is full today, tomorrow")
+                        continue
+                    caps = ", ".join(f"{b.email} {self._cap(session, b)}" for b in self.boxes)
+                    report.stopped = f"daily limit reached on every mailbox ({caps}/24h)"
+                    break
                 if not first and delay > 0:
                     await self.sleep(delay + random.uniform(0, delay / 2))
                 first = False
@@ -293,9 +352,10 @@ class Sender:
                 url = (prev.payload or {}).get("url") if prev else None
                 attach = row.step == 0 and row.angle != "reply" and (bool(self.send_cfg.get("attach_screenshot"))
                                                                     or "attached" in row.body.lower())
-                msg = build_message(row, self.cfg, preview_url=url, thread_id=thread, attach=attach)
+                msg = build_message(row, self.cfg, preview_url=url, thread_id=thread, attach=attach,
+                                    from_email=box.email, one_click_url=unsubscribe_url(self.settings, row.to_email))
                 try:
-                    await asyncio.to_thread(self.send_fn, msg)
+                    await asyncio.to_thread(self.send_fns[box.key], msg)
                 except Exception as exc:          # SMTP errors: record and move on
                     row.status, row.error = "failed", f"{type(exc).__name__}: {exc}"[:300]
                     report.failed.append(f"{row.to_email}: {row.error}")
@@ -303,6 +363,7 @@ class Sender:
                     say(f"  failed {row.to_email}: {row.error}")
                     continue
                 row.status, row.sent_at, row.message_id, row.error = "sent", utcnow(), msg["Message-ID"], None
+                row.mailbox = box.key
                 if row.angle == "reply":
                     crm.add_note(session, row.business_id, f"sent answer to their reply: {row.subject}")
                 elif row.step == 0:
@@ -315,7 +376,7 @@ class Sender:
                     crm.add_note(session, row.business_id, f"sent follow-up {row.step}")
                 session.commit()
                 report.sent.append(f"{row.to_email} step {row.step}")
-                say(f"  sent {row.to_email} (step {row.step})")
+                say(f"  sent {row.to_email} (step {row.step}) from {box.email}")
         return report
 
 

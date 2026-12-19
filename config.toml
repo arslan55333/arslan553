@@ -281,3 +281,16 @@ auto_check_minutes = 15   # while the dashboard is open (0 = off)
 auto_reply_delay_days = 3 # out-of-office reply: follow-ups wait this many extra days
 auto_send_link = false    # true = when a lead says yes, the answer with the preview link goes out without your OK
 ai_answers = false        # true = AI writes the answer to interested replies (needs an AI key; small cost per reply)
+
+# Deliverability Guard: DNS checks of your sending domains, auto-pause, warm-up ramp
+[deliverability]
+auto_pause = true
+window_days = 7
+min_sent_for_rates = 20   # rates are only judged after this many emails in the window
+max_bounce_rate = 0.03    # more than 3% bounced -> sending pauses (verify emails first)
+max_unsubscribe_rate = 0.05
+max_spam_reports = 2      # replies that call it spam
+require_dns = true        # pause when a sending domain has no SPF or no DMARC
+ramp_start = 10           # warm-up: a new mailbox sends 10/day on day 1 ...
+ramp_step = 5             # ... +5 per day, up to its daily cap (0 = off)
+dkim_selectors = []       # your DKIM selector if it isn't a common one, e.g. ["s2024"]
