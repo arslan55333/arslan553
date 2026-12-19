@@ -165,6 +165,9 @@ reply_to = ""
 physical_address = ""     # REQUIRED by CAN-SPAM before anything can be sent (street or PO box)
 unsubscribe_line = "Not interested? Reply \"unsubscribe\" and I won't email you again."
 offer = ""                # one line about what you do, e.g. "I build fast, mobile-first sites for local trades."
+first_email = "ask"       # ask = permission-first: no link/attachment in the first email, it asks "want the link?"
+                          # (the link goes out only after a yes) | link = old style, link in the first email
+booking_link = ""         # optional: your Calendly / Cal.com link, used in answers to interested replies
 use_ai = true             # AI-written drafts via [llm]; false = template drafts
 name_competitors = false  # true = mention the stronger competitor by name
 followup_days = [3, 7, 14]

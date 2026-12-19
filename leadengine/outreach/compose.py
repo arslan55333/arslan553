@@ -15,7 +15,7 @@ from leadengine.outreach.facts import OutreachFacts
 
 log = get_logger("outreach")
 
-ANGLES = ("short", "detailed", "competitor")
+ANGLES = ("short", "detailed", "competitor", "ask")
 LINK = "[PREVIEW_LINK]"
 ADDRESS_MISSING = "[ADD YOUR MAILING ADDRESS: config.toml [outreach] physical_address]"
 # claims we never let into an email unless they come from you (offer line)
@@ -67,6 +67,22 @@ def _preview_sentence(f: OutreachFacts, attach: bool) -> str:
     return f"I'd be happy to mock up a free concept of a modern homepage for {f.name} so you can see the difference."
 
 
+def ask_mode(cfg: dict[str, Any]) -> bool:
+    """Permission-first: the first email carries no link and no attachment - it asks if they want the concept.
+    The link goes out only after a "yes" (Reply Brain prepares that answer)."""
+    return str(cfg.get("first_email", "ask")).lower() == "ask"
+
+
+def _ask_sentence(f: OutreachFacts, has_concept: bool) -> str:
+    if f.no_website:
+        made = f"I made a free concept website for {f.name}, built from your Google reviews"
+    else:
+        made = f"I made a free concept of a faster, phone-friendly website for {f.name}"
+    if not has_concept:
+        made = made.replace("I made", "I can make")
+    return f"{made} - no cost, no obligation. Want me to send you the link?"
+
+
 def _comp_phrase(f: OutreachFacts) -> str | None:
     c = f.competitor
     if not c:
@@ -109,10 +125,11 @@ def _ads_line(f: OutreachFacts) -> str | None:
 
 
 # ── template drafts ──────────────────────────────────────────────────
-def template_drafts(f: OutreachFacts, cfg: dict[str, Any], attach: bool = False) -> dict[str, Any]:
+def template_drafts(f: OutreachFacts, cfg: dict[str, Any], attach: bool = False, *, ask: bool = False,
+                    has_concept: bool = True) -> dict[str, Any]:
     issue = f.domain_line or _issue_lines(f, 1)[0]
     rating = _rating_line(f)
-    preview = _preview_sentence(f, attach)
+    preview = _ask_sentence(f, has_concept) if ask else _preview_sentence(f, attach)
     offer = (cfg.get("offer") or "").strip()
     subject_topic = {"mobile": "on phones", "speed": "speed", "security": "\"Not secure\" warning",
                      "outdated": "website", "design": "website"}.get((f.issue_kinds or ["website"])[0], "website")
@@ -162,20 +179,26 @@ def template_drafts(f: OutreachFacts, cfg: dict[str, Any], attach: bool = False)
             preview, "Open to a quick look?"])
         comp_subject = "Your reviews vs. your website"
 
+    ask_mid = (f"{rating} - but {issue}." if rating else f"One thing stood out: {issue}.")
+    ask_body = "\n\n".join([greeting(f), f"{intro} {ask_mid}", _ask_sentence(f, has_concept)])
     variants = [
         {"angle": "short", "subject": f"{f.name} {subject_topic}".strip(), "body": short},
         {"angle": "detailed", "subject": f"A few quick fixes for {f.name}", "body": detailed},
         {"angle": "competitor", "subject": comp_subject, "body": competitor},
+        {"angle": "ask", "subject": f"Question about {f.name}"[:90], "body": ask_body},
     ]
-    return {"variants": variants, "followups": template_followups(f, cfg, attach)}
+    return {"variants": variants, "followups": template_followups(f, cfg, attach, ask=ask)}
 
 
-def template_followups(f: OutreachFacts, cfg: dict[str, Any], attach: bool = False) -> list[dict[str, Any]]:
+def template_followups(f: OutreachFacts, cfg: dict[str, Any], attach: bool = False, *,
+                       ask: bool = False) -> list[dict[str, Any]]:
     days = list(cfg.get("followup_days") or [3, 7, 14])
     kind = (["no_site"] if f.no_website else f.issue_kinds or ["conversion"])[0]
-    link = f" The concept is here: {LINK}" if f.preview_url else ""
+    link = f" The concept is here: {LINK}" if f.preview_url and not ask else ""
+    bump = (" Happy to send the concept link - just reply \"yes\"." if ask else
+            f"{link} Happy to walk you through it in 10 minutes.")
     bodies = [
-        f"{greeting(f)}\n\nJust bumping this in case it got buried.{link} Happy to walk you through it in 10 minutes.",
+        f"{greeting(f)}\n\nJust bumping this in case it got buried.{bump}",
         f"{greeting(f)}\n\nOne quick tip, even if we never work together: {TIPS.get(kind, TIPS['conversion'])}.\n\n"
         "If you'd like a hand with it, just reply.",
         f"{greeting(f)}\n\nI'll stop reaching out after this one. If a refreshed website ever makes the list, "
@@ -194,7 +217,7 @@ FACTS (measured by our tools - the ONLY facts you may use):
 {facts}
 
 Write:
-1. Three first-email variants:
+1. {n_variants} first-email variants:{ask_spec}
    - "short": 50-80 words. One problem, the concept preview, one soft question.
    - "detailed": 90-{max_words} words. Up to 3 problems as a short "- " list, the ads angle if the facts mention ads, the preview.
    - "competitor": compare with the competitor in the facts (if competitor is null, compare their strong reviews with their weak website instead).
@@ -207,7 +230,7 @@ Rules:
 - No other links. No signature, sign-off, name or address at the end (we add those).
 - Subjects: 2-6 words, specific to the business, no "Re:" or "Fwd:", no clickbait, no ALL CAPS, no "free".
 - Sound like one helpful human, not marketing. No hype words (amazing, revolutionary, skyrocket).
-Return JSON: {{"variants": [{{"angle": "short", "subject": "...", "body": "..."}}, {{"angle": "detailed", ...}}, {{"angle": "competitor", ...}}],
+Return JSON: {{"variants": [{ask_json}{{"angle": "short", "subject": "...", "body": "..."}}, {{"angle": "detailed", ...}}, {{"angle": "competitor", ...}}],
 "followups": [{{"body": "..."}}, ...]}}"""
 
 
@@ -220,8 +243,13 @@ def _facts_for_prompt(f: OutreachFacts, attach: bool) -> dict[str, Any]:
     return keep
 
 
-def clean_body(text: str, f: OutreachFacts) -> str:
-    """Drop risky sentences, foreign links and model-added sign-offs; normalise the preview link token."""
+def clean_body(text: str, f: OutreachFacts, *, ask: bool = False) -> str:
+    """Drop risky sentences, foreign links and model-added sign-offs; normalise the preview link token.
+    ``ask``: permission-first email - every link is removed."""
+    if ask:
+        text = text.replace(LINK, "").replace("[preview_link]", "").replace("{PREVIEW_LINK}", "")
+        text = "\n".join(" ".join(x for x in re.split(r"(?<=[.!?])\s+", line) if not URL.search(x))
+                         for line in text.replace("\r\n", "\n").split("\n"))
     text = text.replace("\r\n", "\n").replace("[preview_link]", LINK).replace("{PREVIEW_LINK}", LINK)
     out_lines = []
     for line in text.split("\n"):
@@ -241,6 +269,8 @@ def clean_body(text: str, f: OutreachFacts) -> str:
                          or out_lines[-1].strip() in (f.sender_name, f.agency)):
         out_lines.pop()
     body = re.sub(r"\n{3,}", "\n\n", "\n".join(out_lines)).strip()
+    if ask:
+        return body.replace(LINK, "").strip()
     if f.preview_url and LINK not in body:
         body += f"\n\nHere's the concept: {LINK}"
     if not f.preview_url:
@@ -256,15 +286,25 @@ def clean_subject(text: str, fallback: str) -> str:
     return s[:90]
 
 
-async def ai_drafts(llm: LLM, f: OutreachFacts, cfg: dict[str, Any], attach: bool = False) -> dict[str, Any]:
-    fallback = template_drafts(f, cfg, attach)
+async def ai_drafts(llm: LLM, f: OutreachFacts, cfg: dict[str, Any], attach: bool = False, *, ask: bool = False,
+                    has_concept: bool = True) -> dict[str, Any]:
+    fallback = template_drafts(f, cfg, attach, ask=ask, has_concept=has_concept)
     days = list(cfg.get("followup_days") or [3, 7, 14])[:3]
-    link_rule = (f"Include the token {LINK} exactly once where the concept-site link goes."
-                 if f.preview_url else
-                 "A screenshot of the concept homepage is attached; mention it." if (f.preview_image and attach) else
-                 "No concept site exists yet: offer to mock one up for free.")
+    if ask:
+        link_rule = ("Permission-first: NO links and NO attachments in any email. We already made a concept site; "
+                     "each first email ends by asking if they want the link (e.g. \"Want me to send you the link?\"). "
+                     "Follow-ups may offer to send it too, still without a link.")
+    else:
+        link_rule = (f"Include the token {LINK} exactly once where the concept-site link goes."
+                     if f.preview_url else
+                     "A screenshot of the concept homepage is attached; mention it." if (f.preview_image and attach) else
+                     "No concept site exists yet: offer to mock one up for free.")
+    ask_spec = ('\n   - "ask": 40-70 words. One problem, say we made a free concept site, ask if they want the link.'
+                if ask else "")
     prompt = PROMPT.format(facts=_facts_for_prompt(f, attach), max_words=int(cfg.get("max_words", 150)),
-                           n_followups=len(days), greeting=greeting(f), link_rule=link_rule)
+                           n_followups=len(days), greeting=greeting(f), link_rule=link_rule,
+                           n_variants="Four" if ask else "Three", ask_spec=ask_spec,
+                           ask_json='{{"angle": "ask", "subject": "...", "body": "..."}}, '.replace("{{", "{").replace("}}", "}") if ask else "")
     data = await llm.complete_json(prompt, max_tokens=3000)
     if not isinstance(data, dict):
         raise ValueError("AI reply was not a JSON object")
@@ -272,14 +312,14 @@ async def ai_drafts(llm: LLM, f: OutreachFacts, cfg: dict[str, Any], attach: boo
     variants = []
     for fb in fallback["variants"]:
         v = by_angle.get(fb["angle"])
-        body = clean_body(str(v.get("body") or ""), f) if v else ""
-        ok = len(body.split()) >= 25
+        body = clean_body(str(v.get("body") or ""), f, ask=ask) if v else ""
+        ok = len(body.split()) >= (20 if fb["angle"] == "ask" else 25)
         variants.append({"angle": fb["angle"], "subject": clean_subject(v.get("subject"), fb["subject"]) if ok else fb["subject"],
                          "body": body if ok else fb["body"], "source": "ai" if ok else "template"})
     followups = []
     ai_fu = [x for x in data.get("followups") or [] if isinstance(x, dict)]
     for i, fb in enumerate(fallback["followups"]):
-        body = clean_body(str(ai_fu[i].get("body") or ""), f) if i < len(ai_fu) else ""
+        body = clean_body(str(ai_fu[i].get("body") or ""), f, ask=ask) if i < len(ai_fu) else ""
         ok = len(body.split()) >= 12
         followups.append({"day": fb["day"], "subject": "", "body": body if ok else fb["body"],
                           "source": "ai" if ok else "template"})
@@ -302,21 +342,27 @@ def add_extras(body: str, f: OutreachFacts) -> str:
 
 
 async def make_drafts(f: OutreachFacts, cfg: dict[str, Any], llm: LLM | None, attach: bool = False) -> dict[str, Any]:
+    from dataclasses import replace as _replace
+
     source = "template"
     drafts = None
+    ask = ask_mode(cfg)
+    has_concept = bool(f.preview_url or f.preview_image)
+    fw = _replace(f, preview_url=None, preview_image=None, audit_url=None) if ask else f
+    attach = attach and not ask
     if llm is not None:
         try:
-            drafts = await ai_drafts(llm, f, cfg, attach)
+            drafts = await ai_drafts(llm, fw, cfg, attach, ask=ask, has_concept=has_concept)
             source = "ai"
         except (LLMError, ValueError, TypeError, AttributeError) as exc:
             log.warning("AI drafts failed, using templates", extra={"data": {"name": f.name, "error": str(exc)[:150]}})
     if drafts is None:
-        drafts = template_drafts(f, cfg, attach)
+        drafts = template_drafts(fw, cfg, attach, ask=ask, has_concept=has_concept)
         for d in drafts["variants"] + drafts["followups"]:
             d["source"] = "template"
     for v in drafts["variants"]:
-        if v["angle"] != "short":
-            v["body"] = add_extras(v["body"], f)
+        if v["angle"] not in ("short", "ask"):
+            v["body"] = add_extras(v["body"], fw)
     warnings = []
     if not f.email:
         warnings.append("no email address found yet - use the contact form or phone, or run `emails` first")
@@ -324,13 +370,16 @@ async def make_drafts(f: OutreachFacts, cfg: dict[str, Any], llm: LLM | None, at
         warnings.append(f"email {f.email} failed verification - do not send")
     elif f.email_status not in ("valid",):
         warnings.append(f"email {f.email} is not verified ({f.email_status or 'unchecked'})")
-    if not f.preview_url:
+    if ask and not f.preview_url:
+        warnings.append("permission-first email: publish the preview before sending, so a \"yes\" can get the link")
+    elif not f.preview_url and not ask:
         warnings.append("preview not published - build/deploy one for a link" if not f.preview_image
                         else "preview not published - the screenshot can be attached instead of a link")
     if not (cfg.get("physical_address") or "").strip():
         warnings.append("set physical_address in [outreach] (required by CAN-SPAM before sending)")
     return {**drafts, "source": source, "to": f.email, "to_status": f.email_status,
-            "preview_url": f.preview_url, "attachment": f.preview_image, "warnings": warnings,
+            "preview_url": f.preview_url, "attachment": None if ask else f.preview_image, "warnings": warnings,
+            "first_email": "ask" if ask else "link", "recommended": "ask" if ask else "short",
             "facts": f.as_dict(), "generated_at": utcnow().isoformat(timespec="seconds")}
 
 

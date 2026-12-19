@@ -51,7 +51,10 @@ def pick_variant(drafts: dict[str, Any], angle: str) -> dict[str, Any] | None:
     variants = drafts.get("variants") or []
     if angle == "best":
         facts = drafts.get("facts") or {}
-        angle = "competitor" if facts.get("competitor") else "short"
+        if drafts.get("first_email") == "ask" and any(v.get("angle") == "ask" for v in variants):
+            angle = "ask"                       # permission-first: no link in the first email
+        else:
+            angle = "competitor" if facts.get("competitor") else "short"
     return next((v for v in variants if v.get("angle") == angle), variants[0] if variants else None)
 
 

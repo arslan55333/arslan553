@@ -57,7 +57,8 @@ def cfg(**kw):
     base = {"sender_name": "Arslan", "agency": "Acme Web", "sender_email": "arslan@getacme-web.com",
             "physical_address": "123 Main St, Austin TX 78701",
             "unsubscribe_line": "Not interested? Reply \"unsubscribe\" and I won't email you again.",
-            "followup_days": [3, 7, 14], "max_words": 150, "offer": "", "name_competitors": False}
+            "followup_days": [3, 7, 14], "max_words": 150, "offer": "", "name_competitors": False,
+            "first_email": "link"}
     base.update(kw)
     return base
 
@@ -87,8 +88,8 @@ def test_template_drafts_are_personal_and_safe(session_factory):
     with session_factory() as s:
         f = ofacts.gather(s, s.get(Business, bob_id), cfg(), {})
     d = compose.template_drafts(f, cfg())
-    assert [v["angle"] for v in d["variants"]] == ["short", "detailed", "competitor"]
-    short, detailed, comp = (v["body"] for v in d["variants"])
+    assert [v["angle"] for v in d["variants"]] == ["short", "detailed", "competitor", "ask"]
+    short, detailed, comp, _ask = (v["body"] for v in d["variants"])
     assert short.startswith("Hi Bob,") and compose.LINK in short and "310 Google reviews" in short
     assert "- it scores 23/100 on Google's mobile speed test" in detailed and "running Google Ads" in detailed
     assert "I noticed another septic system service company nearby has" in comp and "88/100" in comp
@@ -172,7 +173,7 @@ def test_ai_drafts_are_filtered_and_fall_back(session_factory):
     assert [fu["source"] for fu in d["followups"]] == ["ai", "template", "template"]
 
     broken = run(compose.make_drafts(f, cfg(), FakeLLM(error=LLMError("no key"))))
-    assert broken["source"] == "template" and len(broken["variants"]) == 3
+    assert broken["source"] == "template" and len(broken["variants"]) == 4
 
 
 # ── service ──────────────────────────────────────────────────────────
@@ -188,7 +189,7 @@ def test_service_drafts_skip_contacted_and_track_usage(settings, session_factory
     assert any("physical_address" in w for w in rows[0]["warnings"])   # default config has no address yet
     with session_factory() as s:
         payload = Repository(s).latest_enrichment(bob_id, "outreach", fresh_only=False).payload
-    assert len(payload["variants"]) == 3 and payload["facts"]["site_score"] == 22
+    assert len(payload["variants"]) == 4 and payload["facts"]["site_score"] == 22
 
 
 # ── approve + send ───────────────────────────────────────────────────
@@ -199,8 +200,10 @@ def sending_settings(settings, **send):
     return replace(settings, sections=sections)
 
 
-def draft(settings, sf, *ids):
-    run(LeadService(settings, sf, None).draft_outreach(list(ids), use_ai=False))
+def draft(settings, sf, *ids, first_email="link"):
+    sections = dict(settings.sections)
+    sections["outreach"] = {**settings.section("outreach"), "first_email": first_email}
+    run(LeadService(replace(settings, sections=sections), sf, None).draft_outreach(list(ids), use_ai=False))
 
 
 def test_approve_guards(settings, session_factory):
@@ -313,6 +316,8 @@ class FakeIMAP:
         return "OK", [b"1"]
 
     def search(self, charset, criteria):
+        if 'FROM "' not in criteria:                       # "(SINCE dd-Mon-yyyy)": the whole inbox
+            return "OK", [b" ".join(str(i).encode() for i in range(len(self.inbox)))]
         sender = criteria.split('FROM "')[1].split('"')[0]
         ids = [str(i).encode() for i, m in enumerate(self.inbox) if sender in m["From"].lower()]
         return "OK", [b" ".join(ids)]
@@ -348,7 +353,8 @@ def test_check_replies_unsubscribe_and_bounce(settings, session_factory):
     with session_factory() as s:
         out = mail.check_replies(s, conn)
         s.commit()
-    assert out == {"replied": ["bob@bobseptic.com"], "unsubscribed": ["owner@rival.com"], "bounced": ["hi@weak.com"]}
+    assert out == {"replied": ["bob@bobseptic.com"], "unsubscribed": ["owner@rival.com"], "bounced": ["hi@weak.com"],
+                   "auto_replies": [], "interested": ["bob@bobseptic.com"]}
     with session_factory() as s:
         assert crm.current_status(s, bob_id) == "Replied" and crm.current_status(s, rival_id) == "Lost"
         assert s.get(Business, weak_id).email_status == "invalid"
@@ -426,3 +432,22 @@ def test_dashboard_draft_approve_outbox(settings, session_factory):
             assert s.get(OutboundEmail, row_id).status == "cancelled"
             assert s.scalar(select(Suppression.value)) == "spam.com"
         assert "bob@bobseptic.com" in c.get("/outreach/drafts.csv").text
+
+
+# ── Round 6: permission-first first email ────────────────────────────
+def test_permission_first_mode_has_no_links_or_attachments(session_factory):
+    bob_id, *_ = seed(session_factory)
+    with session_factory() as s:
+        f = ofacts.gather(s, s.get(Business, bob_id), cfg(), {})
+    d = run(compose.make_drafts(f, cfg(first_email="ask"), None))
+    assert d["first_email"] == "ask" and d["recommended"] == "ask" and d["attachment"] is None
+    ask = next(v for v in d["variants"] if v["angle"] == "ask")
+    assert ask["body"].startswith("Hi Bob,") and ask["body"].rstrip().endswith("Want me to send you the link?")
+    for text in [v["body"] for v in d["variants"]] + [fu["body"] for fu in d["followups"]]:
+        assert compose.LINK not in text and "http" not in text and "attach" not in text.lower()
+    assert d["preview_url"] == "https://bobs-septic-dallas-1.previews.example.com"   # kept for the answer to a "yes"
+    llm = FakeLLM(AI_REPLY)
+    d2 = run(compose.make_drafts(f, cfg(first_email="ask"), llm))
+    assert "Permission-first" in llm.prompts[0] and "[PREVIEW_LINK]" not in llm.prompts[0]
+    for v in d2["variants"]:
+        assert compose.LINK not in v["body"] and "spam.example.com" not in v["body"]

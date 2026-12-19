@@ -19,6 +19,10 @@ from dotenv import dotenv_values
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
+# .env names (prefixes) loaded into Settings.extra_env for the Round 6 features
+EXTRA_ENV_PREFIXES = ("MAILWIZZ_", "MAILBOX_", "OPENAI_", "PERPLEXITY_", "DATAFORSEO_", "POSTMASTER_", "VPS_",
+                      "TRACK_", "TEAM_", "REPLY_WEBHOOK", "UNSUBSCRIBE_")
+
 DEFAULT_TTL_DAYS: dict[str, float] = {
     "search": 14,
     "website": 30,
@@ -79,6 +83,12 @@ class Settings:
     deploy_keys: dict[str, str] = field(default_factory=dict)
     outreach_keys: dict[str, str] = field(default_factory=dict)
     porkbun_keys: dict[str, str] = field(default_factory=dict)
+    # Round 6: keys for MailWizz, extra mailboxes, AI visibility, DataForSEO, VPS hosting, tracking, team mode ...
+    extra_env: dict[str, str] = field(default_factory=dict)
+
+    def env(self, name: str, default: str = "") -> str:
+        """A secret/extra value from .env (see EXTRA_ENV_PREFIXES)."""
+        return self.extra_env.get(name, default)
 
     def ttl(self, kind: str) -> float:
         """Freshness window in days for a cached data kind."""
@@ -161,6 +171,7 @@ class Settings:
             outreach_keys={"smtp_user": env.get("OUTREACH_SMTP_USER", ""),
                            "smtp_password": env.get("OUTREACH_SMTP_PASSWORD", ""),
                            "webhook_url": env.get("OUTREACH_WEBHOOK_URL", "")},
+            extra_env={k: str(v) for k, v in env.items() if k.startswith(EXTRA_ENV_PREFIXES)},
         )
 
 

@@ -97,6 +97,10 @@ class Business(Base):
     recent_review_dates: Mapped[Any] = mapped_column(JSON, nullable=True)  # newest reviews, ISO dates
     owner_response_rate: Mapped[float | None] = mapped_column(Float)      # share of sampled reviews answered
 
+    # Round 6 (10x): where the owner name came from, team assignment
+    owner_source: Mapped[str | None] = mapped_column(String(160))         # e.g. "Florida license board (CGC123)"
+    assigned_to: Mapped[str | None] = mapped_column(String(80), index=True)  # team member username
+
     first_seen: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     last_seen: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
@@ -320,6 +324,8 @@ class OutboundEmail(Base):
     message_id: Mapped[str | None] = mapped_column(String(255))
     attachment: Mapped[str | None] = mapped_column(Text)
     error: Mapped[str | None] = mapped_column(Text)
+    mailbox: Mapped[str | None] = mapped_column(String(255))        # sending mailbox (rotation); None = default one
+    in_reply_to: Mapped[str | None] = mapped_column(String(255))    # answers to a lead's reply (Reply Brain)
 
 
 class GridCellCache(Base):
@@ -420,4 +426,138 @@ class Registration(Base):
     found: Mapped[Any] = mapped_column(JSON, nullable=True)          # web search: website, phones, listings
     business_id: Mapped[int | None] = mapped_column(Integer)        # once added to leads
     seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+# ── Round 6 (10x) ──────────────────────────────────────────────────────
+class InboundReply(Base):
+    """A message a lead sent back, with what it means (Reply Brain). One row per received message."""
+
+    __tablename__ = "inbound_replies"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int | None] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
+    message_id: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
+    mailbox: Mapped[str | None] = mapped_column(String(255))
+    from_email: Mapped[str | None] = mapped_column(String(255), index=True)
+    subject: Mapped[str | None] = mapped_column(String(300))
+    text: Mapped[str | None] = mapped_column(Text)                  # only the new part (quoted text removed)
+    # interested | question | later | not_interested | unsubscribe | wrong_person | auto_reply | bounce | other
+    category: Mapped[str] = mapped_column(String(20), index=True)
+    matched_by: Mapped[str | None] = mapped_column(String(20))      # thread | address | domain | subject
+    reason: Mapped[str | None] = mapped_column(String(255))
+    handled: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    received_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class Signal(Base):
+    """A trigger worth acting on now (started ads, broken landing page, domain expiring ...)."""
+
+    __tablename__ = "signals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(200), unique=True, index=True)   # dedupe: kind|business|detail
+    business_id: Mapped[int | None] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(40), index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    detail: Mapped[str | None] = mapped_column(Text)
+    angle: Mapped[str | None] = mapped_column(Text)                 # one email sentence for this trigger
+    priority: Mapped[int] = mapped_column(Integer, default=50)      # 0-100, higher = act first
+    seen: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class PageView(Base):
+    """Someone opened a preview / audit page / video (view tracking)."""
+
+    __tablename__ = "page_views"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slug: Mapped[str] = mapped_column(String(200), index=True)
+    business_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    kind: Mapped[str | None] = mapped_column(String(20))            # preview | audit | video
+    visitor: Mapped[str | None] = mapped_column(String(64))         # hashed ip + user agent (no personal data kept)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class LicenseRecord(Base):
+    """One row from a state license board file (owner / qualifier names for Owner Finder)."""
+
+    __tablename__ = "license_records"
+    __table_args__ = (UniqueConstraint("source", "license_no", name="uq_license"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(40), index=True)     # fl_dbpr | generic | ...
+    license_no: Mapped[str] = mapped_column(String(60))
+    person_name: Mapped[str | None] = mapped_column(String(255))
+    business_name: Mapped[str | None] = mapped_column(String(255))
+    name_key: Mapped[str | None] = mapped_column(String(255), index=True)  # normalised business name
+    address: Mapped[str | None] = mapped_column(String(255))
+    city: Mapped[str | None] = mapped_column(String(120))
+    state: Mapped[str | None] = mapped_column(String(2))
+    zip_code: Mapped[str | None] = mapped_column(String(10), index=True)
+    phone: Mapped[str | None] = mapped_column(String(40))
+    email: Mapped[str | None] = mapped_column(String(255))
+    status: Mapped[str | None] = mapped_column(String(40))
+    license_type: Mapped[str | None] = mapped_column(String(80))
+    imported_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class KeywordMetric(Base):
+    """Search volume and cost per click for a keyword in a place (Keyword Planner export or DataForSEO)."""
+
+    __tablename__ = "keyword_metrics"
+    __table_args__ = (UniqueConstraint("keyword", "location", "source", name="uq_keyword_metric"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    keyword: Mapped[str] = mapped_column(String(200), index=True)
+    location: Mapped[str] = mapped_column(String(120), default="US")
+    volume: Mapped[int | None] = mapped_column(Integer)
+    cpc_low: Mapped[float | None] = mapped_column(Float)
+    cpc_high: Mapped[float | None] = mapped_column(Float)
+    competition: Mapped[str | None] = mapped_column(String(20))
+    source: Mapped[str] = mapped_column(String(30), default="keyword_planner")
+    fetched_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class AdObservation(Base):
+    """One live check of whether a business's ad showed (for 'seen in 5 of 6 checks')."""
+
+    __tablename__ = "ad_observations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
+    keyword: Mapped[str | None] = mapped_column(String(200))
+    location: Mapped[str | None] = mapped_column(String(120))
+    seen: Mapped[bool] = mapped_column(Boolean, default=False)
+    source: Mapped[str | None] = mapped_column(String(30))
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class User(Base):
+    """Team mode: a person who can log in to the dashboard."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(80), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(20), default="member")    # admin | member
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class CallLog(Base):
+    """One phone call to a lead and how it went (team call list)."""
+
+    __tablename__ = "call_logs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
+    username: Mapped[str | None] = mapped_column(String(80))
+    # no_answer | voicemail | talked | interested | not_interested | callback | wrong_number
+    outcome: Mapped[str] = mapped_column(String(20))
+    notes: Mapped[str | None] = mapped_column(Text)
+    callback_at: Mapped[datetime | None] = mapped_column(DateTime)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 

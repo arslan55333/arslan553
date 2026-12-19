@@ -676,7 +676,7 @@ def outreach_push(
 @outreach_app.command("approve")
 def outreach_approve(
     business_id: int = typer.Argument(...),
-    angle: str = typer.Option("short", "--angle", help="short | detailed | competitor"),
+    angle: str = typer.Option("best", "--angle", help="best | ask | short | detailed | competitor"),
     to: Optional[str] = typer.Option(None, "--to", help="Override the recipient"),
     followups: bool = typer.Option(True, "--followups/--no-followups"),
     force: bool = typer.Option(False, "--force"),
@@ -745,19 +745,16 @@ def outreach_send(limit: Optional[int] = typer.Option(None, "--limit"),
 @outreach_app.command("replies")
 def outreach_replies(days: int = typer.Option(30, "--days")) -> None:
     """Read your inbox (IMAP): replies stop follow-ups, 'unsubscribe' and bounces go on the do-not-contact list."""
-    from leadengine.outreach.mail import check_replies, imap_connect, outreach_cfg
+    from leadengine.outreach.mailboxes import check_all_replies
 
     settings, sf = _bootstrap()
     try:
-        conn = imap_connect(outreach_cfg(settings), settings)
+        out = asyncio.run(check_all_replies(settings, sf, days=days, say=console.print))
     except LeadEngineError as exc:
         _fail(str(exc))
-    with sf() as s:
-        out = check_replies(s, conn, days=days)
-        s.commit()
-    conn.logout()
     for k, v in out.items():
-        console.print(f"{k:>13}: {len(v)} {', '.join(v)}")
+        if isinstance(v, list):
+            console.print(f"{k:>13}: {len(v)} {', '.join(map(str, v))}")
 
 
 @outreach_app.command("unsubscribe")

@@ -24,7 +24,7 @@ from email.utils import formatdate, make_msgid, parseaddr
 from pathlib import Path
 from typing import Any, Callable
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from leadengine import crm
@@ -82,6 +82,10 @@ def approve(session: Session, business_id: int, angle: str, *, to: str | None = 
     if not enr or not enr.payload:
         raise OutreachError(f"No drafts for {biz.name} yet - run `draft {business_id}` first")
     drafts = enr.payload
+    if angle == "best":
+        from leadengine.outreach.export import pick_variant
+        chosen = pick_variant(drafts, "best")
+        angle = chosen["angle"] if chosen else "short"
     variant = next((v for v in drafts.get("variants") or [] if v.get("angle") == angle), None)
     if variant is None:
         raise OutreachError(f"No '{angle}' draft for {biz.name}")
@@ -199,6 +203,8 @@ def row_problem(session: Session, row: OutboundEmail) -> str | None:
     if ADDRESS_MISSING in row.body:
         return "body contains the address placeholder"
     status = crm.current_status(session, biz.id)
+    if row.angle == "reply":                     # an answer to the lead's own reply (Reply Brain)
+        return "lead is Lost" if status == "Lost" else None
     if row.step == 0:
         if status in crm.CONTACTED:
             return f"already contacted (status: {status})"
@@ -277,15 +283,16 @@ class Sender:
                 if not first and delay > 0:
                     await self.sleep(delay + random.uniform(0, delay / 2))
                 first = False
-                thread = None
-                if row.step > 0:
+                thread = row.in_reply_to if row.angle == "reply" else None
+                if row.step > 0 and row.angle != "reply":
                     head = session.scalar(select(OutboundEmail).where(
                         OutboundEmail.business_id == row.business_id, OutboundEmail.step == 0,
                         OutboundEmail.status == "sent").order_by(OutboundEmail.sent_at.desc()))
                     thread = head.message_id if head else None
                 prev = Repository(session).latest_enrichment(row.business_id, "preview", fresh_only=False)
                 url = (prev.payload or {}).get("url") if prev else None
-                attach = row.step == 0 and (bool(self.send_cfg.get("attach_screenshot")) or "attached" in row.body.lower())
+                attach = row.step == 0 and row.angle != "reply" and (bool(self.send_cfg.get("attach_screenshot"))
+                                                                    or "attached" in row.body.lower())
                 msg = build_message(row, self.cfg, preview_url=url, thread_id=thread, attach=attach)
                 try:
                     await asyncio.to_thread(self.send_fn, msg)
@@ -296,7 +303,9 @@ class Sender:
                     say(f"  failed {row.to_email}: {row.error}")
                     continue
                 row.status, row.sent_at, row.message_id, row.error = "sent", utcnow(), msg["Message-ID"], None
-                if row.step == 0:
+                if row.angle == "reply":
+                    crm.add_note(session, row.business_id, f"sent answer to their reply: {row.subject}")
+                elif row.step == 0:
                     crm.set_status(session, row.business_id, "Emailed", f"sent '{row.angle}' email: {row.subject}",
                                    force=True)
                     for later in session.scalars(select(OutboundEmail).where(
@@ -333,68 +342,174 @@ def push_imap_drafts(conn, messages: list[EmailMessage], folder: str) -> int:
 
 
 def _text_of(raw: bytes) -> tuple[str, str]:
-    m = email.message_from_bytes(raw)
-    sender = parseaddr(m.get("From", ""))[1].lower()
-    parts = []
-    for part in m.walk():
-        if part.get_content_type() == "text/plain" and not part.get_filename():
-            try:
-                parts.append(part.get_payload(decode=True).decode(part.get_content_charset() or "utf-8", "replace"))
-            except Exception:
-                continue
-    return sender, (m.get("Subject", "") + "\n" + "\n".join(parts))
+    """(sender, subject + only the newly typed text) - kept for callers of the old helper."""
+    from leadengine.outreach import replies as rp
+    p = rp.parse(raw)
+    return p.sender, (p.subject + "\n" + p.text)
 
 
-def check_replies(session: Session, conn, *, days: int = 30) -> dict[str, list[str]]:
-    """Mark replies / unsubscribes / bounces from contacted leads. Returns what changed."""
+def _norm_subject(s: str | None) -> str:
+    return re.sub(r"^\s*((re|fwd?|fw|aw|sv|wg)\s*:\s*)+", "", s or "", flags=re.I).strip().lower()
+
+
+def stop_followups(session: Session, business_id: int, why: str) -> int:
+    n = 0
+    for row in session.scalars(select(OutboundEmail).where(OutboundEmail.business_id == business_id,
+                                                           OutboundEmail.status.in_(("scheduled", "approved")),
+                                                           or_(OutboundEmail.angle.is_(None),
+                                                               OutboundEmail.angle != "reply"))):
+        row.status, row.error = "cancelled", why
+        n += 1
+    return n
+
+
+def postpone_followups(session: Session, business_id: int, days: float) -> int:
+    """An out-of-office reply: keep the sequence, just wait a little longer."""
+    n = 0
+    now = utcnow()
+    for row in session.scalars(select(OutboundEmail).where(OutboundEmail.business_id == business_id,
+                                                           OutboundEmail.status == "scheduled")):
+        base = row.scheduled_for if row.scheduled_for and row.scheduled_for > now else now
+        row.scheduled_for = base + timedelta(days=days)
+        n += 1
+    return n
+
+
+def reply_check_kwargs(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Footer lines to ignore in quoted text and our own addresses (never a 'reply')."""
+    footer = [cfg.get("unsubscribe_line") or "", "Reply \"unsubscribe\" and I won't email you again.",
+              (cfg.get("physical_address") or "")]
+    own = {a for a in (cfg.get("sender_email"), cfg.get("reply_to")) if a}
+    for mb in cfg.get("mailboxes") or []:
+        if isinstance(mb, dict) and mb.get("email"):
+            own.add(mb["email"])
+    return {"footer_lines": [f for f in footer if f], "own_addresses": own,
+            "auto_reply_delay_days": float((cfg.get("replies") or {}).get("auto_reply_delay_days", 3))}
+
+
+def check_replies(session: Session, conn, *, days: int = 30, footer_lines: list[str] | None = None,
+                  mailbox: str | None = None, own_addresses: set[str] | None = None, max_messages: int = 400,
+                  auto_reply_delay_days: float = 3) -> dict[str, list[str]]:
+    """Read the inbox once and route every new message to the lead it belongs to.
+
+    * Only the text the person typed is read (the quoted original holds our own "unsubscribe" footer).
+    * A reply is matched by email thread (In-Reply-To / References), then sender address, then the
+      lead's own domain (owner wrote from another mailbox), then the exact subject.
+    * Out-of-office / auto replies never count as a reply: the follow-ups just wait a few days.
+    * Each received message is handled once (``inbound_replies``)."""
+    from leadengine.db.models import InboundReply
+    from leadengine.outreach import replies as rp
+
     since = (utcnow() - timedelta(days=days)).strftime("%d-%b-%Y")
-    out: dict[str, list[str]] = {"replied": [], "unsubscribed": [], "bounced": []}
-    sent = list(session.scalars(select(OutboundEmail).where(OutboundEmail.status == "sent", OutboundEmail.step == 0)))
-    by_addr = {r.to_email.lower(): r for r in sent}
+    out: dict[str, list[str]] = {"replied": [], "unsubscribed": [], "bounced": [], "auto_replies": [], "interested": []}
+    sent = list(session.scalars(select(OutboundEmail).where(OutboundEmail.status == "sent")
+                                .order_by(OutboundEmail.step, OutboundEmail.sent_at)))
+    if not sent:
+        return out
+    by_msgid = {r.message_id.strip(): r for r in sent if r.message_id}
+    by_addr: dict[str, OutboundEmail] = {}
+    by_domain: dict[str, OutboundEmail] = {}
+    by_subject: dict[str, set[int]] = {}
+    first_rows: dict[str, OutboundEmail] = {}
+    for r in sent:
+        addr = r.to_email.lower()
+        by_addr.setdefault(addr, r)
+        first_rows.setdefault(addr, r)
+        d = rp.domain_of(addr)
+        if d and not rp.free_mail(d):
+            by_domain.setdefault(d, r)
+        by_subject.setdefault(_norm_subject(r.subject), set()).add(r.business_id)
+    for r in sent:                                        # the lead's website domain counts too
+        biz = session.get(Business, r.business_id)
+        if biz is not None and biz.domain and not rp.free_mail(biz.domain):
+            by_domain.setdefault(biz.domain.lower(), r)
+    own = {a.lower() for a in (own_addresses or set()) if a}
+
     conn.select("INBOX", readonly=True)
+    typ, data = conn.search(None, f"(SINCE {since})")
+    nums = data[0].split()[-max_messages:] if typ == "OK" and data and data[0] else []
 
-    def fetch(criteria: str) -> list[bytes]:
-        typ, data = conn.search(None, criteria)
-        if typ != "OK" or not data or not data[0]:
-            return []
-        msgs = []
-        for num in data[0].split()[-50:]:
-            typ, parts = conn.fetch(num, "(BODY.PEEK[])")
-            if typ == "OK" and parts and isinstance(parts[0], tuple):
-                msgs.append(parts[0][1])
-        return msgs
+    def match(p) -> tuple[OutboundEmail | None, str | None]:
+        for ref in p.in_reply_to:
+            if ref in by_msgid:
+                return by_msgid[ref], "thread"
+        if p.sender in by_addr:
+            return by_addr[p.sender], "address"
+        d = rp.domain_of(p.sender)
+        if d and d in by_domain:
+            return by_domain[d], "domain"
+        ids = by_subject.get(_norm_subject(p.subject)) or set()
+        if len(ids) == 1 and _norm_subject(p.subject):
+            bid = next(iter(ids))
+            row = next((r for r in sent if r.business_id == bid), None)
+            return row, "subject"
+        return None, None
 
-    def stop_followups(business_id: int, why: str) -> None:
-        for row in session.scalars(select(OutboundEmail).where(OutboundEmail.business_id == business_id,
-                                                               OutboundEmail.status.in_(("scheduled", "approved")))):
-            row.status, row.error = "cancelled", why
-
-    for addr, row in by_addr.items():
-        status = crm.current_status(session, row.business_id)
-        if status != "Emailed":
+    for num in nums:
+        typ, parts = conn.fetch(num, "(BODY.PEEK[])")
+        if typ != "OK" or not parts or not isinstance(parts[0], tuple):
             continue
-        for raw in fetch(f'(FROM "{addr}" SINCE {since})'):
-            _, text = _text_of(raw)
-            if UNSUB_WORDS.search(text):
-                suppress(session, addr, "asked to unsubscribe")
-                crm.set_status(session, row.business_id, "Lost", "asked to unsubscribe")
-                out["unsubscribed"].append(addr)
-            else:
-                crm.set_status(session, row.business_id, "Replied", "reply received")
-                out["replied"].append(addr)
-            stop_followups(row.business_id, "lead replied")
-            break
-    for raw in fetch(f'(FROM "mailer-daemon" SINCE {since})') + fetch(f'(FROM "postmaster" SINCE {since})'):
-        _, text = _text_of(raw)
-        low = text.lower()
-        for addr, row in by_addr.items():
-            if addr in low and addr not in out["bounced"]:
+        p = rp.parse(parts[0][1], footer_lines)
+        if p.sender in own:
+            continue
+        if p.message_id and session.scalar(select(InboundReply.id).where(InboundReply.message_id == p.message_id)):
+            continue                                          # already handled in an earlier run
+        if rp.is_bounce(p):
+            hit = rp.bounced_addresses(p, list(by_addr))
+            for addr in hit:
+                if addr in out["bounced"]:
+                    continue
+                row = by_addr[addr]
                 suppress(session, addr, "bounced")
                 biz = session.get(Business, row.business_id)
                 if biz is not None and biz.best_email and biz.best_email.lower() == addr:
                     biz.email_status = "invalid"
                 crm.add_note(session, row.business_id, f"email bounced: {addr}")
-                stop_followups(row.business_id, "bounced")
+                stop_followups(session, row.business_id, "bounced")
                 out["bounced"].append(addr)
+            if hit:
+                session.add(InboundReply(business_id=by_addr[hit[0]].business_id, message_id=p.message_id,
+                                         mailbox=mailbox, from_email=p.sender, subject=p.subject[:300],
+                                         text=None, category="bounce", matched_by="address",
+                                         reason="bounce for " + ", ".join(hit)[:200], handled=True))
+                session.flush()
+            continue
+        row, how = match(p)
+        if row is None:
+            continue
+        biz_id = row.business_id
+        status = crm.current_status(session, biz_id)
+        if rp.is_auto_reply(p):
+            category, reason = "auto_reply", "automatic reply (out of office or similar)"
+            postpone_followups(session, biz_id, auto_reply_delay_days)
+            crm.add_note(session, biz_id, f"auto-reply from {p.sender} - follow-ups moved {auto_reply_delay_days:g} days later")
+            out["auto_replies"].append(row.to_email)
+        else:
+            category, reason = rp.classify(p.text)
+            if category in ("unsubscribe", "not_interested"):
+                suppress(session, row.to_email, "asked to unsubscribe" if category == "unsubscribe" else "not interested")
+                if p.sender and p.sender != row.to_email.lower():
+                    suppress(session, p.sender, "asked to unsubscribe" if category == "unsubscribe" else "not interested")
+                if status not in ("Won",):
+                    crm.set_status(session, biz_id, "Lost", "asked to unsubscribe" if category == "unsubscribe"
+                                   else "not interested", force=True)
+                stop_followups(session, biz_id, "lead opted out")
+                out["unsubscribed"].append(row.to_email)
+            else:
+                if status == "Emailed":
+                    crm.set_status(session, biz_id, "Replied", f"reply received ({category.replace('_', ' ')})",
+                                   force=True)
+                else:
+                    crm.add_note(session, biz_id, f"new reply ({category.replace('_', ' ')})")
+                stop_followups(session, biz_id, "lead replied")
+                if row.to_email not in out["replied"]:
+                    out["replied"].append(row.to_email)
+                if category == "interested" and row.to_email not in out["interested"]:
+                    out["interested"].append(row.to_email)
+        session.add(InboundReply(business_id=biz_id, message_id=p.message_id, mailbox=mailbox, from_email=p.sender,
+                                 subject=p.subject[:300], text=(p.text or "")[:4000], category=category,
+                                 matched_by=how, reason=reason[:255],
+                                 handled=category in ("auto_reply", "unsubscribe", "not_interested")))
+        session.flush()
     session.flush()
     return out
