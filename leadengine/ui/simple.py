@@ -334,6 +334,11 @@ def register(app, ctx: dict[str, Any]) -> None:
         jobs.enqueue(sf, "preview", {"ids": [bid], "style": None, "deploy": True})
         return RedirectResponse(f"/my-leads/{bid}", status_code=303)
 
+    @app.post("/my-leads/{bid}/video")
+    def lead_simple_video(bid: int):
+        jobs.enqueue(sf, "video", {"ids": [bid]})
+        return RedirectResponse(f"/my-leads/{bid}", status_code=303)
+
     @app.post("/my-leads/{bid}/approve")
     def lead_simple_approve(bid: int, followups: bool = Form(True)):
         from leadengine.errors import LeadEngineError

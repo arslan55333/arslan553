@@ -27,8 +27,9 @@
   <div class="small">{% if prev.url %}<a href="{{ prev.url }}" target="_blank" rel="noopener">Open the preview ↗</a>{% if prev.pending_publish %} <span class="warn">(not online yet)</span>{% endif %}{% if prev.publish_error %}<div class="warn">{{ prev.publish_error }}</div>{% endif %}
   {% elif prev %}Built on this computer only (not online){% else %}<span class="muted">Not built yet</span>{% endif %}
   {% if views %} · 👀 opened {{ views }} time(s){% endif %}
-  {% if (enr.video or {}).url %} · <a href="{{ enr.video.url }}" target="_blank">▶ video audit</a>{% endif %}</div>
-  <form method="post" action="/my-leads/{{ b.id }}/preview" style="margin-top:6px"><button class="btn ghost small">{{ 'Rebuild' if prev else 'Build it now' }}</button></form></div>
+  {% set vid = enr.video or {} %}{% if vid.url or media_url(vid.page) %} · <a href="{{ vid.url or media_url(vid.page) }}" target="_blank">▶ video audit ({{ vid.seconds }} s)</a>{% endif %}</div>
+  <div class="row" style="gap:6px;margin-top:6px"><form method="post" action="/my-leads/{{ b.id }}/preview"><button class="btn ghost small">{{ 'Rebuild' if prev else 'Build it now' }}</button></form>
+  <form method="post" action="/my-leads/{{ b.id }}/video" title="A free 60-second phone recording: their site with captions naming the problems, then your new design"><button class="btn ghost small">🎬 {{ 'Remake video' if vid else 'Make a video audit' }}</button></form></div></div>
 </div>
 
 <div class="grid g2">

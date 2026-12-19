@@ -35,13 +35,15 @@ def first_name(biz: Business, reply_from: str | None) -> str | None:
     return fn(biz.owner_name or "") if biz.owner_name else None
 
 
-def _preview_url(session: Session, business_id: int) -> str | None:
-    e = Repository(session).latest_enrichment(business_id, "preview", fresh_only=False)
+def _preview_url(session: Session, business_id: int, kind: str = "preview") -> str | None:
+    e = Repository(session).latest_enrichment(business_id, kind, fresh_only=False)
     return (e.payload or {}).get("url") if e else None
 
 
-def answer_text(category: str, biz: Business, name: str | None, preview_url: str | None, cfg: dict[str, Any]) -> str:
+def answer_text(category: str, biz: Business, name: str | None, preview_url: str | None, cfg: dict[str, Any],
+                video_url: str | None = None) -> str:
     hi = f"Hi {name}," if name else "Hi,"
+    video = f"\n\nI also recorded a 60-second video of your current site on a phone: {video_url}" if video_url else ""
     book = (cfg.get("booking_link") or "").strip()
     call = (f"If it's easier, grab any time that suits you here: {book}" if book
             else "What's a good time for a quick 10-minute call this week?")
@@ -49,7 +51,7 @@ def answer_text(category: str, biz: Business, name: str | None, preview_url: str
         if preview_url:
             return (f"{hi}\n\nGreat - here's the concept I put together for {biz.name}: {preview_url}\n\n"
                     f"It's built from your real reviews and services, and it's fast on phones. Happy to walk you "
-                    f"through it and change anything you like.\n\n{call}")
+                    f"through it and change anything you like.{video}\n\n{call}")
         return (f"{hi}\n\nGreat - I'm finishing the concept for {biz.name} and will send the link shortly.\n\n{call}")
     if category == "question":
         link = f" You can see the concept here: {preview_url}" if preview_url else ""
@@ -106,7 +108,8 @@ async def process_new_replies(settings: Settings, sf: sessionmaker[Session], *, 
             report["alerts"] += 1
             preview = _preview_url(s, biz.id)
             if r.category in ("interested", "question", "wrong_person", "later", "other"):
-                body = answer_text(r.category, biz, first_name(biz, r.from_email), preview, cfg)
+                body = answer_text(r.category, biz, first_name(biz, r.from_email), preview, cfg,
+                                   video_url=_preview_url(s, biz.id, "video"))
                 if llm is not None and r.category in ("interested", "question"):
                     try:
                         body = await ai_answer(llm, biz, r, preview, cfg) or body
