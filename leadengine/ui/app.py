@@ -647,6 +647,8 @@ def create_app(settings: Settings | None = None, *, start_runner: bool = True, h
                     val: Any = int(float(raw))
                 except ValueError:
                     continue
+            elif kind == "bool":
+                val = raw.lower() in ("true", "1", "on", "yes")
             else:
                 val = raw
             values.setdefault(sec, {})[key] = val

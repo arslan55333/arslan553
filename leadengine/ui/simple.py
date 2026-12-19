@@ -37,6 +37,19 @@ COMMON_SERVICES = ["plumber", "roofing contractor", "hvac contractor", "electric
                    "water damage restoration", "solar installer", "kitchen remodeling"]
 
 
+PLAIN = [(r"sending is off", "Sending is turned off - use the 'Turn sending on' button below when you are ready."),
+         (r"physical_address", "Add your business postal address in Settings (US law requires it in every cold email)."),
+         (r"sender_email", "Add your sending email in Settings (or add a mailbox in Settings → Mailboxes)."),
+         (r"smtp_host", "Add a mailbox in Settings → Mailboxes so emails can be sent."),
+         (r"allowed_from_domains|not allowed to send", "A mailbox uses a domain that is not on your allowed list.")]
+
+
+def plain(problem: str) -> str:
+    import re as _re
+
+    return next((text for pat, text in PLAIN if _re.search(pat, problem, _re.I)), problem)
+
+
 def simple_on(settings) -> bool:
     return bool(settings.section("ui").get("simple", True))
 
@@ -86,10 +99,12 @@ def card(b: Business, status: str, web: dict | None, ads: dict | None, prev: dic
         tags.append(("good" if status in ("Replied", "Won") else "", status))
     if (b.spam_score or 0) >= 55:
         tags.append(("bad", "Looks fake"))
-    thumb = b.screenshot_path or (web or {}).get("screenshot") or (ads or {}).get("ad_screenshot") \
-        or (prev or {}).get("screenshot")
+    site_shot = b.screenshot_path or (web or {}).get("screenshot")
+    ad_shot, prev_shot = (ads or {}).get("ad_screenshot"), (prev or {}).get("screenshot")
+    thumb, thumb_kind = ((site_shot, "Their website") if site_shot else (ad_shot, "Their Google ad") if ad_shot
+                         else (prev_shot, "Your preview") if prev_shot else (None, ""))
     light = LIGHTS.get(b.lead_label or "", ("skip", "Not checked yet"))
-    return {"b": b, "status": status, "tags": tags, "thumb": thumb, "no_site": no_site,
+    return {"b": b, "status": status, "tags": tags, "thumb": thumb, "thumb_kind": thumb_kind, "no_site": no_site,
             "light": light[0], "light_text": light[1]}
 
 
@@ -161,7 +176,7 @@ JOB_WORDS = {"preview": "Building the free website preview", "outreach": "Writin
 
 
 def register(app, ctx: dict[str, Any]) -> None:
-    sf, settings, render, media_url = ctx["sf"], ctx["settings"], ctx["render"], ctx["media_url"]
+    sf, settings, render = ctx["sf"], ctx["settings"], ctx["render"]
     templates = ctx["templates"]
     templates.env.globals["SIMPLE"] = _Flag(settings)
     templates.env.globals.setdefault("TEAM_USER", None)
@@ -408,8 +423,10 @@ def register(app, ctx: dict[str, Any]) -> None:
         except ValueError:
             health = None
         mw = bool(settings.env("MAILWIZZ_API_URL") and settings.env("MAILWIZZ_API_KEY"))
+        problems = list(dict.fromkeys(plain(p) for p in compliance_problems(cfg, boxes)))
+        sending_on = bool((settings.section("outreach").get("sending") or {}).get("enabled"))
         return render(request, "emails.html", replies=replies, answers=answers, queued=queued, sent=sent,
-                      usage=usage, guard=guard, problems=compliance_problems(cfg, boxes), health=health,
+                      usage=usage, guard=guard, problems=problems, health=health, sending_on=sending_on,
                       mw=mw, boxes=boxes, ok=ok, error=error, reply_words=REPLY_WORDS)
 
     @app.post("/emails/reply/{reply_id}/send")
@@ -461,6 +478,19 @@ def register(app, ctx: dict[str, Any]) -> None:
         else:
             return RedirectResponse("/emails", status_code=303)
         return RedirectResponse(f"/emails?ok={quote('Started')}&job={job_id}", status_code=303)
+
+    @app.post("/emails/sending")
+    def emails_sending(on: str = Form("0"), confirm: bool = Form(False)):
+        from leadengine import settings_store as store
+
+        turn_on = on == "1"
+        if turn_on and not confirm:
+            return RedirectResponse("/emails?error=" + quote("Tick the box to confirm you want to start sending"),
+                                    status_code=303)
+        sending = {**(settings.section("outreach").get("sending") or {}), "enabled": turn_on}
+        store.write_overrides(settings.root, {"outreach": {"sending": sending}})
+        store.reload_into(settings)
+        return RedirectResponse("/emails?ok=" + quote("Sending is " + ("ON" if turn_on else "OFF")), status_code=303)
 
     # ── Help ─────────────────────────────────────────────────────────
     @app.get("/help", response_class=HTMLResponse)

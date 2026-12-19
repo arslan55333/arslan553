@@ -21,7 +21,7 @@
   <div class="small">{% if b.website %}<a href="{{ b.website }}" target="_blank" rel="noopener">{{ b.website[:45] }}</a>{% endif %}
   {% if b.website_score is not none %} · score <b>{{ b.website_score }}/100</b>{% endif %}
   {% if media_url(web.mobile_screenshot) %} · <a href="{{ media_url(web.mobile_screenshot) }}" target="_blank">phone view</a>{% endif %}
-  {% if web.reasons %}<ul class="clean">{% for r in web.reasons[:3] %}<li>• {{ r }}</li>{% endfor %}</ul>{% endif %}</div></div>
+  {% if web.reasons %}<ul class="clean">{% for r in web.reasons[:3] %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}</div></div>
  <div class="p"><h4>③ Your free new design</h4>
   {% if media_url(prev.screenshot) %}<a href="{{ prev.url or media_url(prev.screenshot) }}" target="_blank"><img src="{{ media_url(prev.screenshot) }}" alt="preview"></a>{% endif %}
   <div class="small">{% if prev.url %}<a href="{{ prev.url }}" target="_blank" rel="noopener">Open the preview ↗</a>{% if prev.pending_publish %} <span class="warn">(not online yet)</span>{% endif %}{% if prev.publish_error %}<div class="warn">{{ prev.publish_error }}</div>{% endif %}
@@ -34,11 +34,11 @@
 
 {% if money %}<div class="card" style="margin-bottom:16px;border-left:4px solid #16a34a"><h2>💰 Money on the table <span class="help" title="Searches from Keyword Planner/DataForSEO; ranking from the Rank map; ad price = Google's top-of-page bid. The jobs/revenue line uses your own assumptions (More tools → Keyword numbers).">?</span></h2>
 <ul class="clean">
-{% if money.searches is not none and money.searches is defined %}<li>• About <b>{{ '{:,}'.format(money.searches) }}</b> searches a month for “{{ money.keyword }}” around {{ b.city or 'them' }}{% if not money.local_numbers %} <span class="small muted">(US numbers scaled to the local population)</span>{% endif %}</li>{% endif %}
-{% if money.top3_share is not none and money.top3_share is defined %}<li>• They are in Google's top 3 on <b>{{ money.top3_share }}%</b> of the map (Rank map)</li>{% endif %}
-{% if money.lost %}<li>• About <b>{{ '{:,}'.format(money.lost.households) }}</b> households ({{ money.lost.share }}% of the area) live where they don't show in the top 3</li>{% endif %}
-{% if money.missed_ad_value %}<li>• The searches they miss would cost about <b>${{ '{:,}'.format(money.missed_ad_value) }}/month</b> as Google Ads (Google's own price)</li>{% elif money.all_clicks_value %}<li>• All these searches are worth about <b>${{ '{:,}'.format(money.all_clicks_value) }}/month</b> at Google's ad prices</li>{% endif %}
-{% if money.est_revenue is defined and money.est_revenue %}<li class="small">• Estimate with your numbers: ~{{ money.est_jobs }} jobs ≈ <b>${{ '{:,}'.format(money.est_revenue) }}/month</b> missed</li>{% endif %}
+{% if money.searches is not none and money.searches is defined %}<li>About <b>{{ '{:,}'.format(money.searches) }}</b> searches a month for “{{ money.keyword }}” around {{ b.city or 'them' }}{% if not money.local_numbers %} <span class="small muted">(US numbers scaled to the local population)</span>{% endif %}</li>{% endif %}
+{% if money.top3_share is not none and money.top3_share is defined %}<li>They are in Google's top 3 on <b>{{ money.top3_share }}%</b> of the map (Rank map)</li>{% endif %}
+{% if money.lost %}<li>About <b>{{ '{:,}'.format(money.lost.households) }}</b> households ({{ money.lost.share }}% of the area) live where they don't show in the top 3</li>{% endif %}
+{% if money.missed_ad_value %}<li>The searches they miss would cost about <b>${{ '{:,}'.format(money.missed_ad_value) }}/month</b> as Google Ads (Google's own price)</li>{% elif money.all_clicks_value %}<li>All these searches are worth about <b>${{ '{:,}'.format(money.all_clicks_value) }}/month</b> at Google's ad prices</li>{% endif %}
+{% if money.est_revenue is defined and money.est_revenue %}<li class="small">Estimate with your numbers: ~{{ money.est_jobs }} jobs ≈ <b>${{ '{:,}'.format(money.est_revenue) }}/month</b> missed</li>{% endif %}
 </ul>{% if money.searches is not defined %}<p class="small muted">Add search numbers for “{{ money.keyword }}” in More tools → Keyword numbers to see the money.</p>{% endif %}</div>{% endif %}
 <div class="grid g2">
 <div class="card"><h2>Next step</h2>

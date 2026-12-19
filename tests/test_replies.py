@@ -1,6 +1,5 @@
 """Round 6: replies are read like a human would (only the new text, auto-replies, other addresses, threads)."""
 import asyncio
-import email
 
 from sqlalchemy import select
 

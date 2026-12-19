@@ -70,13 +70,15 @@ def parse_keyword_planner(raw: bytes | str) -> list[dict[str, Any]]:
 
     k, vol = col(r"^keyword$|^keyword\b"), col(r"avg\.? monthly searches|search volume")
     low, high, comp = col(r"top of page bid \(low"), col(r"top of page bid \(high"), col(r"^competition$")
+    def cell(row: list[str], i: int | None) -> str | None:
+        return row[i] if i is not None and i < len(row) else None
+
     out = []
     for r in rows[1:]:
         if k is None or k >= len(r) or not r[k].strip():
             continue
-        get = lambda i: r[i] if i is not None and i < len(r) else None  # noqa: E731
-        out.append({"keyword": r[k].strip().lower(), "volume": _num(get(vol)), "cpc_low": _num(get(low)),
-                    "cpc_high": _num(get(high)), "competition": (get(comp) or "").strip() or None})
+        out.append({"keyword": r[k].strip().lower(), "volume": _num(cell(r, vol)), "cpc_low": _num(cell(r, low)),
+                    "cpc_high": _num(cell(r, high)), "competition": (cell(r, comp) or "").strip() or None})
     return out
 
 
@@ -216,7 +218,12 @@ def money_for(session: Session, settings: Settings, b: Business) -> dict[str, An
             out["missed_ad_value"] = round(missed * bid)
         calls = missed * float(cfg["call_rate"])
         out["est_jobs"] = round(calls * float(cfg["close_rate"]), 1)
-        out["est_revenue"] = round(out["est_jobs"] * float(cfg["job_value"]))
+        value = float(cfg.get("job_value") or 0)
+        if not value:                                   # 0 = the niche average (data/niches.csv)
+            from leadengine.insights import niche_for
+            value = float(niche_for(keyword, *(b.categories or []))["job_value"])
+        out["job_value"] = value
+        out["est_revenue"] = round(out["est_jobs"] * value)
     elif bid:
         out["all_clicks_value"] = round(searches * bid)
     return out

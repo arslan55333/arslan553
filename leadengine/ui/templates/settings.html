@@ -38,6 +38,7 @@ Each <b>Test</b> button uses a free call — it doesn't spend credits.</p>
   <div><label>{{ label }}</label>
   {% if kind == 'choice' %}<select name="{{ name }}" style="width:100%">{% for val, text in extra %}<option value="{{ val }}" {{ 'selected' if values[name]|string == val }}>{{ text }}</option>{% endfor %}</select>
   {% elif kind == 'number' %}<input name="{{ name }}" type="number" value="{{ values[name] }}" style="width:140px">
+  {% elif kind == 'bool' %}<select name="{{ name }}"><option value="true" {{ 'selected' if values[name] and values[name]|string|lower not in ('false', '0') }}>On</option><option value="false" {{ 'selected' if not values[name] or values[name]|string|lower in ('false', '0') }}>Off</option></select>
   {% else %}<input name="{{ name }}" value="{{ values[name] }}" style="width:100%" placeholder="{{ extra }}">{% endif %}</div>{% endfor %}
  </div>
  <div style="margin-top:12px"><button class="btn">Save</button></div>

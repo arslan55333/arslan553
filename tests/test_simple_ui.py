@@ -165,3 +165,15 @@ def test_mailboxes_page_add_test_remove(client, simple_settings):
     client.post("/settings/mailboxes/remove", data={"email": "ali@aunseo.com"})
     assert all(b.key != "ali@aunseo.com" for b in all_mailboxes(simple_settings))
     assert "MAILBOX_ALI_AUNSEO_COM_PASSWORD" not in (simple_settings.root / ".env").read_text()
+
+
+def test_sending_switch_and_plain_problems(client, simple_settings):
+    page = client.get("/emails").text
+    assert "Sending is turned off" in page and "[outreach.sending]" not in page
+    assert "Tick the box" in client.post("/emails/sending", data={"on": "1"}).text
+    assert "Sending is ON" in client.post("/emails/sending", data={"on": "1", "confirm": "1"}).text
+    assert simple_settings.section("outreach")["sending"]["enabled"] is True
+    client.post("/emails/sending", data={"on": "0"})
+    assert simple_settings.section("outreach")["sending"]["enabled"] is False
+    client.post("/settings/options", data={"team.enabled": "false", "ui.simple": "true"})
+    assert simple_settings.section("team")["enabled"] is False and simple_settings.section("ui")["simple"] is True

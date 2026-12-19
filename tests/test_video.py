@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 from dataclasses import replace
 
-from sqlalchemy import select
 
 from leadengine.db import Business
 from leadengine.db.repo import Repository

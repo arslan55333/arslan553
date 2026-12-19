@@ -3,7 +3,7 @@
 {% if ok %}<p class="ok">✓ {{ ok }}{% if request.query_params.get('job') %} · <a href="/jobs/{{ request.query_params.get('job') }}">see progress</a>{% endif %}</p>{% endif %}
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 {% if problems or guard %}<div class="card" style="border-color:#fecaca;margin-bottom:16px"><h2>⚠ Sending is paused until this is fixed</h2>
-<ul class="clean">{% for p in problems %}<li class="warn">• {{ p }}</li>{% endfor %}{% for p in guard %}<li class="warn">• {{ p }} <span class="help" title="The Deliverability Guard stops sending when bounces, unsubscribes or spam reports get too high - so your domain is not blocked by Gmail/Outlook.">?</span></li>{% endfor %}</ul></div>{% endif %}
+<ul class="clean">{% for p in problems %}<li class="warn">{{ p }}</li>{% endfor %}{% for p in guard %}<li class="warn">{{ p }} <span class="help" title="The Deliverability Guard stops sending when bounces, unsubscribes or spam reports get too high - so your domain is not blocked by Gmail/Outlook.">?</span></li>{% endfor %}</ul></div>{% endif %}
 
 <div class="grid g2">
 <div class="card"><h2>Send</h2>
@@ -13,11 +13,13 @@
  <p class="small">{{ queued|length }} email(s) waiting.</p>
  <form method="post" action="/emails/action" class="row" style="gap:10px"><input type="hidden" name="action" value="send">
   <label class="small"><input type="checkbox" name="confirm" value="1"> I checked the emails</label><button class="btn">Send now</button></form>
+ {% if sending_on %}<form method="post" action="/emails/sending" style="margin-top:8px"><input type="hidden" name="on" value="0"><button class="btn ghost small">Turn sending off</button> <span class="small ok">Sending is ON</span></form>
+ {% else %}<form method="post" action="/emails/sending" class="row" style="gap:8px;margin-top:8px"><input type="hidden" name="on" value="1"><label class="small"><input type="checkbox" name="confirm" value="1"> I'm ready to send real emails</label><button class="btn ghost small">Turn sending on</button></form>{% endif %}
  <div class="row" style="gap:8px;margin-top:10px">
   <form method="post" action="/emails/action"><input type="hidden" name="action" value="replies"><button class="btn ghost small">Check for replies now</button></form>
   <form method="post" action="/emails/action"><input type="hidden" name="action" value="health"><button class="btn ghost small">Check mailbox health (SPF/DKIM/DMARC)</button></form></div>
  {% if health %}<p class="small" style="margin-top:10px">Last health check {{ health.checked_at or '' }}:
-  {% for d in (health.domains or {}).values() %}<br><b>{{ d.domain }}</b> SPF {{ '✓' if d.spf else '✗' }} · DKIM {{ '✓' if d.dkim_selectors else '?' }} · DMARC {{ '✓' if d.dmarc else '✗' }}{% for p in d.problems or [] %}<br><span class="warn">• {{ p }}</span>{% endfor %}{% endfor %}</p>{% endif %}</div>
+  {% for d in (health.domains or {}).values() %}<br><b>{{ d.domain }}</b> SPF {{ '✓' if d.spf else '✗' }} · DKIM {{ '✓' if d.dkim_selectors else '?' }} · DMARC {{ '✓' if d.dmarc else '✗' }}{% for p in d.problems or [] %}<br><span class="warn">{{ p }}</span>{% endfor %}{% endfor %}</p>{% endif %}</div>
 
 <div class="card"><h2>MailWizz <span class="help" title="Send big batches through your own MailWizz server. Leads go to a new list with their personal email text in custom fields; unsubscribes and bounces come back here automatically.">?</span></h2>
  {% if mw %}<p class="small">Connected. Leads with an email and a written draft can be pushed to a new list, then sent as one campaign.</p>

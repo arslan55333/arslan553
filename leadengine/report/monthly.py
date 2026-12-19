@@ -12,8 +12,6 @@ The page is hosted next to the previews (one link to send the client) and also k
 from __future__ import annotations
 
 import html
-from datetime import datetime
-from pathlib import Path
 from typing import Any, Callable
 
 from sqlalchemy import select

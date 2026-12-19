@@ -1,7 +1,6 @@
 """Round 6: MailWizz Bridge against a fake MailWizz 2.x API (same paths/headers as the official client)."""
 import asyncio
 import base64
-import json
 from dataclasses import replace
 from urllib.parse import parse_qsl
 
@@ -10,7 +9,7 @@ import pytest
 from sqlalchemy import select
 
 from leadengine import crm
-from leadengine.db import Business, InboundReply, OutboundEmail, Repository, Suppression
+from leadengine.db import Business, OutboundEmail, Suppression
 from leadengine.integrations import mailwizz as mwz
 from tests.test_outreach import FakeIMAP, _mail, cfg, draft, seed
 
@@ -56,7 +55,7 @@ class FakeMW:
             recs = [{"EMAIL": e, "status": s["status"]} for e, s in self.subs[parts[1]].items() if s["status"] == want]
             return ok({"records": recs, "next_page": None})
         if len(parts) == 4 and parts[2] == "subscribers" and method == "PUT":
-            for e, s in self.subs[parts[1]].items():
+            for _e, s in self.subs[parts[1]].items():
                 if s["uid"] == parts[3]:
                     s.update(form)
             return ok()
@@ -155,7 +154,6 @@ def test_double_opt_in_list_is_refused(settings, session_factory, make_http):
 
 
 def test_contacted_and_suppressed_leads_are_never_pushed(settings, session_factory, make_http):
-    st = mw_settings(settings)
     bob_id, rival_id, weak_id = seed(session_factory)
     with session_factory() as s:
         s.get(Business, rival_id).best_email = "owner@rival.com"

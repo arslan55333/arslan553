@@ -6,9 +6,9 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from leadengine.db import Alert, Business, OutboundEmail, PageView, Repository, Signal, utcnow
+from leadengine.db import Alert, OutboundEmail, PageView, Repository, Signal, utcnow
 from leadengine.models import BusinessRecord
-from leadengine.preview.hosting import PublicSite, deploy_vps
+from leadengine.preview.hosting import PublicSite
 from leadengine.tracking import business_id_from_slug, record_view
 
 

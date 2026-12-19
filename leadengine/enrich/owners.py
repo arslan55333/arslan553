@@ -130,8 +130,12 @@ def parse_rows(text: str, preset: str = "csv") -> Iterable[dict[str, Any]]:
     cols = _map_header(header)
     if "license_no" not in cols and "business_name" not in cols and "person_name" not in cols:
         raise ValueError("couldn't find name / license columns in the header row")
+    def cell(row: list[str], f: str) -> str:
+        return row[cols[f]].strip() if f in cols and cols[f] < len(row) else ""
+
     for r in rows:
-        get = lambda f: (r[cols[f]].strip() if f in cols and cols[f] < len(r) else "")  # noqa: E731
+        def get(f: str, r: list[str] = r) -> str:
+            return cell(r, f)
         person = get("person_name")
         zip_code = _zip5(get("zip")) or _zip5(get("address")) or _zip5(get("city"))
         city = get("city")

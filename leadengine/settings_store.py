@@ -99,6 +99,9 @@ OPTIONS: list[tuple[str, str, str, str, Any]] = [
     ("outreach", "first_email", "First email style", "choice",
      [("ask", "Ask first: no link, 'want me to send it?' (recommended)"), ("link", "Link in the first email")]),
     ("outreach", "booking_link", "Your booking link (Calendly etc.)", "text", "used when a lead says yes"),
+    ("outreach", "sender_email", "Main sending email (add more on Settings → Mailboxes)", "text", "you@youragency.com"),
+    ("ui", "simple", "Simple mode (4 easy tabs + More tools)", "bool", ""),
+    ("team", "enabled", "Team mode (everyone has to log in)", "bool", ""),
 ]
 
 

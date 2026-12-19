@@ -103,6 +103,9 @@ competitors = 3           # how many competitors to compare with (~4 Firecrawl c
 [money]
 ad_budget = 1500          # assumed monthly Google Ads budget of a local business, for the "ad waste" estimate
 job_value = 0             # your own average job value in $ (0 = use the niche average)
+call_rate = 0.25          # "money on the table" assumptions: share of clicks that call
+close_rate = 0.3          # ... and share of calls that become a job
+people_per_household = 2.5
 
 # Google reviews audit: negative reviews, unanswered ones (+ suggested replies), reply rate, review speed, themes
 [reviews]
@@ -294,3 +297,30 @@ require_dns = true        # pause when a sending domain has no SPF or no DMARC
 ramp_start = 10           # warm-up: a new mailbox sends 10/day on day 1 ...
 ramp_step = 5             # ... +5 per day, up to its daily cap (0 = off)
 dkim_selectors = []       # your DKIM selector if it isn't a common one, e.g. ["s2024"]
+
+# ── Round 6 tools ─────────────────────────────────────────────────────
+[signals]
+refresh_minutes = 60      # look for new "moments to reach out" every hour (0 = only when you press the button)
+check_sites = true        # also check if the websites of leads you are working on are down (light, free)
+max_site_checks = 100
+
+[accuracy]
+max_age_days = 30         # warn on a lead page when its data is older than this (re-check before emailing)
+
+[video]
+seconds_per_caption = 4   # 60-second video audit: how long each caption stays on screen
+
+[learning]
+refresh_hours = 24        # "What works" re-learns from your results once a day
+wait_days = 7             # an email with no reply after this many days counts as "no reply"
+
+[clients]
+monthly_reports = true    # build every client's monthly report on the 1st of the month
+
+[ai_visibility]           # paid - only runs when OPENAI_API_KEY / PERPLEXITY_API_KEY is set and you press the button
+openai_model = "gpt-4o-mini-search-preview"
+perplexity_model = "sonar"
+max_leads = 50
+
+[team]
+enabled = false           # true = everyone logs in (admin + members), give out leads, call list

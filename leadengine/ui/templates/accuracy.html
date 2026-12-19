@@ -17,9 +17,9 @@
 {% for m in run.mismatches[:60] %}<tr><td><a href="/my-leads/{{ m.id }}">{{ m.name }}</a></td><td>{{ words.get(m.field, m.field) }}</td><td>{{ m.ours }}</td><td><b>{{ m.fresh }}</b></td></tr>{% endfor %}</table>{% endif %}</div>{% endfor %}
 {% if runs|length > 1 %}<div class="card" style="margin-top:16px"><h2>Earlier checks</h2><table class="small">{% for run in runs[1:] %}<tr><td>{{ run.at }}</td><td>{{ run.source }}</td><td class="num">{{ run.overall }}%</td><td>{{ run.checked }} leads</td></tr>{% endfor %}</table></div>{% endif %}
 <div class="card" style="margin-top:16px"><h2>How we keep data accurate</h2><ul class="clean small">
-<li>• Google Ads: checked more than once - the lead page says “seen in 2 of 3 checks”.</li>
-<li>• Emails: each address is checked (format, mail server) before sending; bounces stop all emails to it.</li>
-<li>• Before an email goes out, leads with data older than 30 days are flagged so you can re-check.</li>
-<li>• The phone on their website is compared with the phone on Google.</li>
-<li>• A home internet connection gets the same results as you see in Chrome; servers/VPNs can see a “limited” Google.</li></ul></div>
+<li>Google Ads: checked more than once - the lead page says “seen in 2 of 3 checks”.</li>
+<li>Emails: each address is checked (format, mail server) before sending; bounces stop all emails to it.</li>
+<li>Before an email goes out, leads with data older than 30 days are flagged so you can re-check.</li>
+<li>The phone on their website is compared with the phone on Google.</li>
+<li>A home internet connection gets the same results as you see in Chrome; servers/VPNs can see a “limited” Google.</li></ul></div>
 {% endblock %}

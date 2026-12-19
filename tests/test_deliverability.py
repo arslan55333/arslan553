@@ -11,7 +11,7 @@ from leadengine.db import Business, InboundReply, OutboundEmail, Suppression, ut
 from leadengine.outreach import deliverability as dv
 from leadengine.outreach import mail
 from leadengine.outreach.mailboxes import Mailbox
-from tests.test_outreach import cfg, draft, seed, sending_settings
+from tests.test_outreach import draft, seed, sending_settings
 
 
 def test_dns_report_finds_problems():
@@ -36,7 +36,7 @@ def _sent(sf, n, bid, bounced=0):
         for i in range(n):
             s.add(OutboundEmail(business_id=bid, to_email=f"x{i}@a.com", subject="s", body="b", status="sent",
                                 sent_at=utcnow() - timedelta(hours=30), angle="ask"))
-        for i in range(bounced):
+        for _ in range(bounced):
             s.add(InboundReply(business_id=bid, from_email="mailer-daemon@x", category="bounce", handled=True))
         s.commit()
 

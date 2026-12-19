@@ -17,7 +17,7 @@
 {% if not cards %}<div class="card"><p>No leads here yet. Try another filter, or <a href="/find">find new leads</a>.</p></div>{% endif %}
 <div class="leadcards">{% for c in cards %}{% set b = c.b %}
 <div class="leadcard">
- <a href="/my-leads/{{ b.id }}" class="thumb" {% if media_url(c.thumb) %}style="background-image:url('{{ media_url(c.thumb) }}')"{% endif %}>{% if not media_url(c.thumb) %}{{ 'No website' if c.no_site else 'No picture yet' }}{% endif %}</a>
+ <a href="/my-leads/{{ b.id }}" class="thumb" title="{{ c.thumb_kind }}" {% if media_url(c.thumb) %}style="background-image:url('{{ media_url(c.thumb) }}'){% if c.thumb_kind == 'Their Google ad' %};background-size:contain;background-position:center;background-color:#fff{% endif %}"{% endif %}>{% if not media_url(c.thumb) %}{{ 'No website' if c.no_site else 'No picture yet' }}{% endif %}</a>
  <div class="in"><span class="light {{ c.light }}">{{ c.light_text }}{% if b.opportunity_score is not none %} · {{ b.opportunity_score }}{% endif %}</span>
   <h3><a href="/my-leads/{{ b.id }}">{{ b.name }}</a></h3>
   <div class="small muted">{{ b.city or '' }}{{ ', ' ~ b.state if b.state }} {{ b.zip_code or '' }}{% if b.decision %} · <b>{{ {'contact': 'Contacting', 'maybe': 'Maybe later', 'skip': 'Skipped'}[b.decision] }}</b>{% endif %}</div>

@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import asyncio
-import email
 import imaplib
 import random
 import re
@@ -20,7 +19,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from email.message import EmailMessage
-from email.utils import formatdate, make_msgid, parseaddr
+from email.utils import formatdate, make_msgid
 from pathlib import Path
 from typing import Any, Callable
 

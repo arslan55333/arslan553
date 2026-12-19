@@ -21,7 +21,7 @@
 <form method="post" action="/keywords/money" class="grid g2" style="gap:8px">
 <label>Share of clicks that call <input type="number" step="0.01" min="0" max="1" name="call_rate" value="{{ money.call_rate }}"></label>
 <label>Share of calls that become a job <input type="number" step="0.01" min="0" max="1" name="close_rate" value="{{ money.close_rate }}"></label>
-<label>Average job value ($) <input type="number" step="1" min="0" name="job_value" value="{{ money.job_value }}"></label>
+<label>Average job value ($, 0 = typical for the trade) <input type="number" step="1" min="0" name="job_value" value="{{ money.job_value }}"></label>
 <label>People per household <input type="number" step="0.1" min="1" name="people_per_household" value="{{ money.people_per_household }}"></label>
 <div><button class="btn ghost">Save</button></div></form></div>
 <div class="card" style="margin-top:16px"><h2>Saved keywords</h2>{% if not rows %}<p class="muted">None yet.</p>{% endif %}
