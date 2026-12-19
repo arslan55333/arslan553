@@ -120,7 +120,7 @@ def recover_stale(sf: sessionmaker[Session], stale_after: timedelta = timedelta(
 # time in the "browser" lane - parallel Google traffic only brings captchas.
 NETWORK_KINDS = frozenset({"send", "outreach", "preview", "audit", "replies", "mailwizz", "signals", "owners",
                            "ai_visibility", "video", "client_reports", "learn", "keywords",
-                           "deliverability"})
+                           "deliverability", "rescore"})
 
 
 def lane_of(kind: str) -> str:

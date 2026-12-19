@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block title %}What works{% endblock %}{% block body %}
+<div class="row" style="justify-content:space-between;align-items:center"><div><h1>📈 What works</h1>
+<p class="sub">Learns from your own results: which leads reply and buy. Updated every day, or press the button.</p></div>
+<form method="post" action="/learn/run"><button class="btn">Update now</button></form></div>
+{% if ok %}<p class="ok">✓ {{ ok }}{% if request.query_params.get('job') %} · <a href="/jobs/{{ request.query_params.get('job') }}">progress</a>{% endif %}</p>{% endif %}
+{% if not data %}<div class="card"><p class="muted">Nothing yet. After you email some leads (and wait about a week), this page shows what gets replies.</p></div>
+{% else %}
+<div class="card"><h2>{{ data.examples }} emailed leads · {{ data.good }} good outcomes{% if data.overall_rate is not none %} · {{ data.overall_rate }}% overall{% endif %}</h2>
+<p class="small muted">Good = replied (not a “no”) or became a client. Leads emailed less than a week ago are not counted yet. Updated {{ data.at }}.</p></div>
+<div class="grid g2" style="margin-top:16px">{% for key, title in [('label', 'By lead label'), ('first_email', 'By first email style'), ('ads', 'Google Ads'), ('website', 'Their website'), ('keyword', 'By service'), ('owner_name', 'Owner name known'), ('rating', 'Google rating')] %}
+<div class="card"><h3>{{ title }}</h3><table class="small"><tr><th></th><th>Good</th><th>Emailed</th><th>Rate</th></tr>
+{% for r in data.tables[key][:10] %}<tr><td>{{ r.group }}</td><td class="num">{{ r.good }}</td><td class="num">{{ r.total }}</td><td class="num"><b>{{ r.rate }}%</b>{% if r.total < 20 %} <span class="muted" title="small group - not reliable yet">*</span>{% endif %}</td></tr>{% endfor %}</table></div>{% endfor %}</div>
+<div class="card" style="margin-top:16px"><h2>Score weights</h2>
+{% if data.status != 'ok' %}<p class="muted">Not enough data to suggest new weights yet - needs {{ data.need }}.</p>
+{% elif not data.suggestion.weights %}<p class="muted">{{ data.suggestion.note }}</p>
+{% else %}<p class="small">How much each part counts in the 0-100 lead score. Suggested from your results ({{ (data.suggestion.trust * 100)|round|int }}% data, the rest your current setting):</p>
+<table class="small"><tr><th>Part</th><th>Now</th><th>Suggested</th></tr>{% for p, w in data.suggestion.weights.items() %}<tr><td>{{ p }}</td><td class="num">{{ data.current_weights[p] }}</td><td class="num"><b>{{ w }}</b></td></tr>{% endfor %}</table>
+<form method="post" action="/learn/apply" style="margin-top:10px"><button class="btn">Use these weights</button> <span class="small muted">All leads get re-scored. You can change weights back in config any time.</span></form>{% endif %}</div>
+{% endif %}
+{% endblock %}

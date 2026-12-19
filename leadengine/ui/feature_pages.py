@@ -108,3 +108,29 @@ def register(app, ctx: dict[str, Any]) -> None:
                                             "keyword": keyword or None, "fix": fix})
         return RedirectResponse(f"/accuracy?ok={quote('Checking - this takes about 10 seconds per lead')}&job={jid}",
                                 status_code=303)
+
+    # ── What works (learning) ────────────────────────────────────────
+    @app.get("/learn", response_class=HTMLResponse)
+    def learn_page(request: Request, ok: str | None = None):
+        from leadengine.scoring.learn import load_learning
+
+        return render(request, "learn.html", data=load_learning(settings), ok=ok)
+
+    @app.post("/learn/run")
+    def learn_run():
+        jid = jobs.enqueue(sf, "learn", {})
+        return RedirectResponse(f"/learn?ok={quote('Updating')}&job={jid}", status_code=303)
+
+    @app.post("/learn/apply")
+    def learn_apply():
+        from leadengine import settings_store as store
+        from leadengine.scoring.learn import load_learning
+
+        data = load_learning(settings) or {}
+        weights = ((data.get("suggestion") or {}).get("weights")) if data.get("status") == "ok" else None
+        if not weights:
+            return RedirectResponse("/learn?ok=" + quote("Nothing to apply yet"), status_code=303)
+        store.write_overrides(settings.root, {"opportunity": {"weights": weights}})
+        store.reload_into(settings)
+        jobs.enqueue(sf, "rescore", {})
+        return RedirectResponse("/learn?ok=" + quote("New weights saved - all leads are being re-scored"), status_code=303)

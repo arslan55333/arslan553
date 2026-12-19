@@ -146,4 +146,16 @@ def background_loops(settings, sf) -> list:
                     pass
                 await asyncio.sleep(max(5.0, sig_minutes) * 60)
         loops.append(signals_loop)
+
+    learn_hours = float(settings.section("learning").get("refresh_hours", 24))
+    if learn_hours > 0:
+        async def learn_loop():
+            await asyncio.sleep(120)
+            while True:
+                try:
+                    queue_once("learn")
+                except Exception:
+                    pass
+                await asyncio.sleep(max(1.0, learn_hours) * 3600)
+        loops.append(learn_loop)
     return loops

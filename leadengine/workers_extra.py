@@ -78,6 +78,15 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
                                           ctx.params.get("location") or "United States",
                                           credits=CreditTracker(sf, settings), say=ctx.log)
 
-    return {"replies": replies, "signals": signals, "mailwizz": mailwizz, "deliverability": deliverability,
+    async def rescore(ctx: JobContext) -> dict[str, Any]:
+        import asyncio
+
+        from leadengine.service import LeadService
+        service = LeadService(settings, sf, None, CreditTracker(sf, settings))
+        rows = await asyncio.to_thread(service.rescore, ctx.params.get("ids"))
+        ctx.log(f"re-scored {len(rows)} lead(s)")
+        return {"rescored": len(rows)}
+
+    return {"rescore": rescore, "replies": replies, "signals": signals, "mailwizz": mailwizz, "deliverability": deliverability,
             "accuracy": accuracy, "owners": owners, "ai_visibility": ai_visibility, "video": video,
             "client_reports": client_reports, "learn": learn, "keywords": keywords}
