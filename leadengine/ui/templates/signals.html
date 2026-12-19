@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Signals{% endblock %}{% block body %}
+<div class="row" style="justify-content:space-between;align-items:center"><div><h1>⚡ Signals</h1>
+<p class="sub">The best moments to contact a business - with a ready-made reason to reach out.</p></div>
+<form method="post" action="/signals/refresh"><button class="btn">Look for new signals</button></form></div>
+{% if ok %}<p class="ok">✓ {{ ok }}{% if request.query_params.get('job') %} · <a href="/jobs/{{ request.query_params.get('job') }}">progress</a>{% endif %}</p>{% endif %}
+<div class="filters"><a class="{{ 'on' if not kind }}" href="/signals?seen={{ seen }}">All</a>{% for k in kinds %}<a class="{{ 'on' if k == kind }}" href="/signals?kind={{ k }}&seen={{ seen }}">{{ words.get(k, k) }}</a>{% endfor %}
+<a href="/signals?kind={{ kind }}&seen={{ 0 if seen else 1 }}">{{ 'Hide seen' if seen else 'Show seen too' }}</a></div>
+{% if not rows %}<div class="card"><p class="muted">No new signals. They are refreshed every hour, or press “Look for new signals”.</p></div>{% endif %}
+{% for sig, name in rows %}<div class="actnow" style="{{ 'opacity:.6' if sig.seen }}"><div>
+ <span class="tag {{ 'good' if sig.priority >= 80 }}">{{ words.get(sig.kind, sig.kind) }}</span>
+ <b>{% if sig.business_id %}<a href="/my-leads/{{ sig.business_id }}">{{ name }}</a>{% endif %}</b> - {{ sig.title }}
+ {% if sig.angle %}<div class="small">💡 {{ sig.angle }}</div>{% endif %}{% if sig.detail %}<div class="small muted">{{ sig.detail }}</div>{% endif %}
+ <div class="small muted">{{ sig.created_at.strftime('%b %d %H:%M') if sig.created_at else '' }}</div></div>
+ {% if not sig.seen %}<form method="post" action="/signals/seen"><input type="hidden" name="sid" value="{{ sig.id }}"><button class="btn ghost small">Done</button></form>{% endif %}</div>{% endfor %}
+{% if rows and not seen %}<form method="post" action="/signals/seen"><input type="hidden" name="kind" value="{{ kind }}"><button class="btn ghost small">Mark all as done</button></form>{% endif %}
+{% endblock %}

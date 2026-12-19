@@ -20,7 +20,8 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
 
     async def signals(ctx: JobContext) -> dict[str, Any]:
         from leadengine.signals import refresh_signals
-        return refresh_signals(sf, settings, say=ctx.log)
+        async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
+            return await refresh_signals(sf, settings, http=http, say=ctx.log)
 
     async def mailwizz(ctx: JobContext) -> dict[str, Any]:
         from leadengine.integrations.mailwizz import run_mailwizz_job
