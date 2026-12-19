@@ -5,6 +5,7 @@ from dataclasses import replace
 
 import httpx
 import pytest
+from sqlalchemy import select
 
 from leadengine.config import ProviderSettings
 from leadengine.db import Business, Repository
@@ -200,3 +201,29 @@ def test_global_grid_second_zip_reuses_shared_tiles(pw_settings, session_factory
     assert a.grid.cells_run >= 1 and a.grid.cells_cached == 0
     assert b.grid.cells_cached >= 1                       # shared tiles: no second Google search for them
     assert b.grid.cells_run - b.grid.cells_cached < b.grid.cells_run
+
+
+def test_accuracy_check_reopens_place_pages_in_the_browser(pw_settings, make_http, session_factory):
+    """Round 6: the free accuracy check compares stored fields with the live place page."""
+    from leadengine.accuracy import accuracy_check
+    from leadengine.db import Business
+
+    async def go():
+        async with make_http(lambda r: httpx.Response(500)) as http:
+            p = PlaywrightMapsProvider(pw_settings, http)
+            try:
+                res = await p.search(SearchQuery("dumpster rental", zip_code="75201", max_results=5))
+            finally:
+                await p.aclose()
+            rec = res.records[2]
+            with session_factory() as s:
+                s.add(Business(place_id=rec.place_id, name=rec.name, phone="+12145559999", website=rec.website,
+                               rating=rec.rating, review_count=rec.review_count, zip_code=rec.zip_code,
+                               google_maps_url=rec.google_maps_url))
+                s.commit()
+            return await accuracy_check(pw_settings, session_factory, http, {"sample": 1, "fix": True})
+
+    out = run(go())
+    assert out["checked"] == 1 and out["fixed"] >= 1 and out["fields"]["phone"] == 0 and out["fields"]["name"] == 100
+    with session_factory() as s:
+        assert s.scalars(select(Business)).one().phone == "+12145551003"     # fixed from the live page

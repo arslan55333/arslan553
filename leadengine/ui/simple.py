@@ -309,11 +309,16 @@ def register(app, ctx: dict[str, Any]) -> None:
             views = s.scalar(select(func.count()).select_from(Signal).where(Signal.business_id == bid,
                                                                              Signal.kind == "view")) or 0
             c = card(b, status, enr["website"], enr["ads"], enr["preview"])
+            from leadengine.accuracy import cross_check, stale_leads
+            checks = cross_check(b, enr["website"])
+            if stale_leads(s, [bid], int(settings.section("accuracy").get("max_age_days", 30))):
+                checks.append("this lead's data is more than 30 days old - press 'All details' → re-check before emailing")
         drafts = enr["outreach"] or {}
         variants = drafts.get("variants") or []
         best = next((v for v in variants if v.get("angle") == drafts.get("recommended")), variants[0] if variants else None)
         return render(request, "simple_lead.html", b=b, c=c, enr=enr, status=status, replies=replies, emails=emails,
                       running=running, seen=seen, views=views, best=best, drafts=drafts, ok=ok, error=error,
+                      checks=checks,
                       reasons=SKIP_REASONS, reply_words=REPLY_WORDS)
 
     @app.get("/x/lead/{bid}/running", response_class=HTMLResponse)

@@ -60,7 +60,7 @@
  <form method="post" action="/my-leads/{{ b.id }}/outcome"><input type="hidden" name="outcome" value="won"><button class="btn ghost small">🏆 Won (became a client)</button></form>
  <form method="post" action="/my-leads/{{ b.id }}/outcome"><input type="hidden" name="outcome" value="lost"><button class="btn ghost small">Lost</button></form></div></div>
 
-<div class="card"><h2>Contact details</h2><table class="small">
+<div class="card"><h2>Contact details</h2>{% for w in checks %}<p class="warn small">⚠ {{ w }}</p>{% endfor %}<table class="small">
  {% if b.owner_name %}<tr><td>Owner</td><td><b>{{ b.owner_name }}</b>{% if b.owner_source %}<div class="muted">from {{ b.owner_source }}</div>{% endif %}</td></tr>{% endif %}
  <tr><td>Phone</td><td>{% if b.phone %}<a href="tel:{{ b.phone }}">{{ b.phone }}</a>{% else %}<span class="muted">none</span>{% endif %}</td></tr>
  <tr><td>Email</td><td>{% if b.best_email %}{{ b.best_email }} <span class="muted">({{ b.email_status or 'not verified' }})</span>{% else %}<span class="muted">not found yet</span>{% endif %}</td></tr>

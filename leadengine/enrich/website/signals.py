@@ -31,6 +31,7 @@ class HtmlSignals:
     copyright_year: int | None = None
     tel_links: int = 0
     phone_in_text: bool = False
+    phones: list[str] = field(default_factory=list)      # numbers on the page (tel: links first), 10 digits
     forms: int = 0
     quote_form: bool = False
     cta_phrases: list[str] = field(default_factory=list)
@@ -109,6 +110,13 @@ def analyze_html(html: str, current_year: int) -> HtmlSignals:
     s.word_count = len(text.split())
     s.copyright_year = latest_copyright_year(text, current_year)
     s.phone_in_text = bool(re.search(r"\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b", text))
+    found: list[str] = []
+    for a in soup.find_all("a", href=True):
+        if a["href"].lower().startswith("tel:"):
+            found.append(re.sub(r"\D", "", a["href"])[-10:])
+    found += [re.sub(r"\D", "", m.group(0))[-10:]
+              for m in re.finditer(r"\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b", text)]
+    s.phones = [p for p in dict.fromkeys(found) if len(p) == 10][:5]
     s.cta_phrases = sorted({m.group(1).lower() for m in _CTA_RE.finditer(text)})[:10]
     s.reviews_section = bool(_REVIEW_WORDS.search(text))
     s.parked = bool(_PARKED_RE.search(text)) and s.word_count < 400

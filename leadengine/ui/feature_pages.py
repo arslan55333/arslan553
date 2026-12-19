@@ -88,3 +88,23 @@ def register(app, ctx: dict[str, Any]) -> None:
     def owners_match(overwrite: bool = Form(False)):
         jid = jobs.enqueue(sf, "owners", {"overwrite": overwrite})
         return RedirectResponse(f"/owners?ok={quote('Matching your leads')}&job={jid}", status_code=303)
+
+    # ── Accuracy check ───────────────────────────────────────────────
+    @app.get("/accuracy", response_class=HTMLResponse)
+    def accuracy_page(request: Request, ok: str | None = None):
+        from leadengine.accuracy import WORDS, load_runs
+        from leadengine.db.models import Search
+
+        with sf() as s:
+            keywords = list(dict.fromkeys(s.scalars(select(Search.keyword).order_by(Search.id.desc()).limit(200))))[:30]
+        return render(request, "accuracy.html", runs=load_runs(settings), words=WORDS, keywords=keywords, ok=ok,
+                      has_serpapi=bool(settings.serpapi_api_key))
+
+    @app.post("/accuracy/run")
+    def accuracy_run(source: str = Form("browser"), sample: int = Form(20), keyword: str = Form(""),
+                     fix: bool = Form(False)):
+        source = "serpapi" if source == "serpapi" else "browser"
+        jid = jobs.enqueue(sf, "accuracy", {"source": source, "sample": max(1, min(200, sample)),
+                                            "keyword": keyword or None, "fix": fix})
+        return RedirectResponse(f"/accuracy?ok={quote('Checking - this takes about 10 seconds per lead')}&job={jid}",
+                                status_code=303)
