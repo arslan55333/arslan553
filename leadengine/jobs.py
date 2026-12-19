@@ -13,7 +13,7 @@ import traceback
 from datetime import timedelta
 from typing import Any, Awaitable, Callable
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from leadengine.db.models import Job, utcnow
@@ -115,34 +115,63 @@ def recover_stale(sf: sessionmaker[Session], stale_after: timedelta = timedelta(
         return [j.id for j in stale]
 
 
+# Jobs that never talk to Google run in their own lane, so a 3-hour scan never blocks sending, reply checks
+# or MailWizz syncs (and a slow, throttled send never blocks scanning). Google-facing work stays one at a
+# time in the "browser" lane - parallel Google traffic only brings captchas.
+NETWORK_KINDS = frozenset({"send", "outreach", "preview", "audit", "replies", "mailwizz", "signals", "owners",
+                           "accuracy", "ai_visibility", "video", "client_reports", "learn", "keywords",
+                           "deliverability"})
+
+
+def lane_of(kind: str) -> str:
+    return "network" if kind in NETWORK_KINDS else "browser"
+
+
 class JobRunner:
-    """Runs queued jobs one at a time (scraping in parallel would just trigger captchas)."""
+    """Runs queued jobs one at a time per lane (``lane=None`` = every kind, one at a time).
+
+    Claiming is atomic (``UPDATE ... WHERE status = 'queued'``), so several runners or worker processes
+    sharing one database never run the same job twice."""
 
     def __init__(self, sf: sessionmaker[Session], handlers: dict[str, Handler], *, max_attempts: int = 3,
-                 poll_seconds: float = 2.0) -> None:
+                 poll_seconds: float = 2.0, lane: str | None = None) -> None:
         self._sf = sf
         self.handlers = handlers
         self.max_attempts = max_attempts
         self.poll_seconds = poll_seconds
+        self.lane = lane
         self._stop = asyncio.Event()
 
     def stop(self) -> None:
         self._stop.set()
 
+    def _lane_filter(self, stmt):
+        if self.lane == "network":
+            return stmt.where(Job.kind.in_(NETWORK_KINDS))
+        if self.lane == "browser":
+            return stmt.where(Job.kind.not_in(NETWORK_KINDS))
+        return stmt
+
     def _claim(self, job_id: int | None = None) -> tuple[int, str, dict] | None:
         with self._sf() as s:
-            stmt = select(Job).where(Job.status == "queued")
+            stmt = select(Job.id).where(Job.status == "queued")
             if job_id is not None:
                 stmt = stmt.where(Job.id == job_id)
-            job = s.scalar(stmt.order_by(Job.created_at, Job.id).limit(1))
-            if job is None:
-                return None
-            job.status = "running"
-            job.started_at = job.started_at or utcnow()
-            job.heartbeat_at = utcnow()
-            job.attempts = (job.attempts or 0) + 1
-            s.commit()
-            return job.id, job.kind, dict(job.params or {})
+            else:
+                stmt = self._lane_filter(stmt)
+            for jid in s.scalars(stmt.order_by(Job.created_at, Job.id).limit(10)).all():
+                now = utcnow()
+                res = s.execute(update(Job).where(Job.id == jid, Job.status == "queued")
+                                .values(status="running", started_at=func.coalesce(Job.started_at, now),
+                                        heartbeat_at=now, attempts=func.coalesce(Job.attempts, 0) + 1)
+                                .execution_options(synchronize_session=False))
+                if res.rowcount == 1:
+                    s.commit()
+                    job = s.get(Job, jid)
+                    s.refresh(job)
+                    return job.id, job.kind, dict(job.params or {})
+                s.rollback()                       # someone else took it first: try the next one
+            return None
 
     async def run_once(self, job_id: int | None = None) -> bool:
         """Run the next queued job (or only ``job_id``). Returns False when there is nothing to run."""

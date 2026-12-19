@@ -197,3 +197,37 @@ def test_discover_job_handler_skips_finished_zips(settings, session_factory, mon
     out = run(handler(ctx))
     assert [z for z, _ in seen] == ["75204"] and seen[0][1] == {"emails": False}
     assert out == [{"zip": "75204", "businesses": 0, "hot": 0, "warm": 0, "sponsored": 1, "from_cache": False}]
+
+
+# ── Round 6: lanes + atomic claim ─────────────────────────────────────
+def test_two_lanes_run_side_by_side_and_claim_is_atomic(session_factory):
+    import asyncio
+
+    order = []
+
+    async def slow_scan(ctx):
+        order.append("scan-start")
+        await asyncio.sleep(0.3)
+        order.append("scan-end")
+
+    async def send(ctx):
+        order.append("send")
+
+    jobs.enqueue(session_factory, "discover", {})
+    jobs.enqueue(session_factory, "send", {})
+    handlers = {"discover": slow_scan, "send": send}
+    browser = jobs.JobRunner(session_factory, handlers, lane="browser")
+    network = jobs.JobRunner(session_factory, handlers, lane="network")
+
+    async def go():
+        await asyncio.gather(browser.run_once(), network.run_once())
+
+    asyncio.run(go())
+    assert order == ["scan-start", "send", "scan-end"]          # sending did not wait for the scan
+    assert jobs.lane_of("discover") == "browser" and jobs.lane_of("send") == "network"
+
+    jid = jobs.enqueue(session_factory, "discover", {})
+    a = jobs.JobRunner(session_factory, handlers)
+    b = jobs.JobRunner(session_factory, handlers)
+    first, second = a._claim(), b._claim()
+    assert first[0] == jid and second is None                   # a second worker never gets the same job

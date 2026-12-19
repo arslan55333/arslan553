@@ -84,3 +84,54 @@ def plan_cells(lat: float, lng: float, radius_km: float, cell_km: float) -> list
                 cells.append(Cell(c_lat, c_lng, half))
     # nearest to the centre first, so a budget cut keeps the core of the ZIP
     return sorted(cells, key=lambda c: math.hypot(c.lat - lat, c.lng - lng))
+
+
+# ── global tiles (Round 6) ───────────────────────────────────────────
+# Cells on ONE fixed lattice for the whole country. Neighbouring ZIPs then plan the very same cells
+# (same keys), so the grid-cell cache serves a cell searched for one ZIP to the next ZIP for free,
+# instead of searching overlapping ground again (25-36% of a county scan was repeated ground).
+def base_tile(lat: float, lng: float, base_km: float) -> Cell:
+    """The depth-0 tile of the lattice that contains this point."""
+    row = math.floor(lat * KM_PER_DEG_LAT / base_km)
+    c_lat = (row + 0.5) * base_km / KM_PER_DEG_LAT
+    dlng = base_km / km_per_deg_lng(c_lat)
+    col = math.floor(lng / dlng)
+    return Cell(round(c_lat, 7), round((col + 0.5) * dlng, 7), base_km / 2, 0)
+
+
+def _touches(cell: Cell, lat: float, lng: float, radius_km: float) -> bool:
+    dy = (cell.lat - lat) * KM_PER_DEG_LAT
+    dx = (cell.lng - lng) * km_per_deg_lng(lat)
+    return math.hypot(dx, dy) <= radius_km + cell.half_km * math.sqrt(2)
+
+
+def start_depth(radius_km: float, base_km: float, max_start_depth: int = 2) -> int:
+    """Small areas start with smaller tiles (children of the base tiles), never a 6 km tile for a 1 km ZIP."""
+    diameter = 2 * radius_km
+    depth = 0
+    while depth < max_start_depth and base_km / 2 ** (depth + 1) >= diameter:
+        depth += 1
+    return depth
+
+
+def plan_cells_global(lat: float, lng: float, radius_km: float, base_km: float = 6.0, *,
+                      max_start_depth: int = 2) -> list[Cell]:
+    """Lattice tiles (or their quad-split children) that touch a circle, nearest to the centre first."""
+    depth = start_depth(radius_km, base_km, max_start_depth)
+    dlat = (radius_km + base_km) / KM_PER_DEG_LAT
+    tiles: dict[str, Cell] = {}
+    row_lat = lat - dlat
+    while row_lat <= lat + dlat:
+        dlng = (radius_km + base_km) / km_per_deg_lng(row_lat)
+        col_lng = lng - dlng
+        step = base_km / km_per_deg_lng(row_lat) / 2
+        while col_lng <= lng + dlng:
+            t = base_tile(row_lat, col_lng, base_km)
+            if t.key() not in tiles and _touches(t, lat, lng, radius_km):
+                tiles[t.key()] = t
+            col_lng += step
+        row_lat += base_km / KM_PER_DEG_LAT / 2
+    cells = list(tiles.values())
+    for _ in range(depth):
+        cells = [c for parent in cells for c in parent.split() if _touches(c, lat, lng, radius_km)]
+    return sorted(cells, key=lambda c: math.hypot(c.lat - lat, c.lng - lng))

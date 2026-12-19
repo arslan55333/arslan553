@@ -1,0 +1,72 @@
+"""Job handlers for the Round 6 features (each runs in the lane jobs.lane_of() gives it)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from leadengine.config import Settings
+from leadengine.credits import CreditTracker
+from leadengine.http import HttpClient
+from leadengine.jobs import JobContext
+
+
+def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[str, Any]:
+    async def replies(ctx: JobContext) -> dict[str, Any]:
+        from leadengine.outreach.mailboxes import check_all_replies
+        out = await check_all_replies(settings, sf, days=int(ctx.params.get("days", 14)), say=ctx.log)
+        return {k: (len(v) if isinstance(v, list) else v) for k, v in out.items()}
+
+    async def signals(ctx: JobContext) -> dict[str, Any]:
+        from leadengine.signals import refresh_signals
+        return refresh_signals(sf, settings, say=ctx.log)
+
+    async def mailwizz(ctx: JobContext) -> dict[str, Any]:
+        from leadengine.integrations.mailwizz import run_mailwizz_job
+        async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
+            return await run_mailwizz_job(settings, sf, http, ctx.params, say=ctx.log)
+
+    async def deliverability(ctx: JobContext) -> dict[str, Any]:
+        from leadengine.outreach.deliverability import run_checks
+        return await run_checks(settings, sf, say=ctx.log)
+
+    async def accuracy(ctx: JobContext) -> dict[str, Any]:
+        from leadengine.accuracy import accuracy_check
+        async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
+            return await accuracy_check(settings, sf, http, ctx.params, credits=CreditTracker(sf, settings),
+                                        say=ctx.log)
+
+    async def owners(ctx: JobContext) -> dict[str, Any]:
+        from leadengine.enrich.owners import match_owners
+        return match_owners(sf, ids=ctx.params.get("ids"), say=ctx.log)
+
+    async def ai_visibility(ctx: JobContext) -> dict[str, Any]:
+        from leadengine.enrich.ai_visibility import run_ai_visibility
+        async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
+            return await run_ai_visibility(settings, sf, http, list(ctx.params.get("ids") or []),
+                                           credits=CreditTracker(sf, settings), say=ctx.log)
+
+    async def video(ctx: JobContext) -> dict[str, Any]:
+        from leadengine.preview.video import build_videos
+        return await build_videos(settings, sf, list(ctx.params.get("ids") or []), say=ctx.log)
+
+    async def client_reports(ctx: JobContext) -> dict[str, Any]:
+        from leadengine.report.monthly import build_client_reports
+        async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
+            return await build_client_reports(settings, sf, http, ids=ctx.params.get("ids"), say=ctx.log)
+
+    async def learn(ctx: JobContext) -> dict[str, Any]:
+        from leadengine.scoring.learn import learn_weights
+        return learn_weights(sf, settings, say=ctx.log)
+
+    async def keywords(ctx: JobContext) -> dict[str, Any]:
+        from leadengine.enrich.keywords import fetch_dataforseo
+        async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
+            return await fetch_dataforseo(settings, sf, http, list(ctx.params.get("keywords") or []),
+                                          ctx.params.get("location") or "United States",
+                                          credits=CreditTracker(sf, settings), say=ctx.log)
+
+    return {"replies": replies, "signals": signals, "mailwizz": mailwizz, "deliverability": deliverability,
+            "accuracy": accuracy, "owners": owners, "ai_visibility": ai_visibility, "video": video,
+            "client_reports": client_reports, "learn": learn, "keywords": keywords}

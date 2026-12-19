@@ -180,3 +180,23 @@ def test_discover_end_to_end_with_activity_fill_and_cache(pw_settings, session_f
     # emails step ran for the shortlist (fake business websites are unreachable in this test)
     assert first.emails is not None and first.emails.unreachable == first.shortlisted
     assert second.emails.cached == second.shortlisted and second.emails.checked == 0
+
+
+def test_global_grid_second_zip_reuses_shared_tiles(pw_settings, session_factory, credits, make_http):
+    """Round 6: a multi-ZIP scan searches shared tiles once; the neighbour ZIP gets them from the cache."""
+    off = dict(activity=False, fill=False, emails=False, website=False, ads=False, grid="global")
+
+    async def go():
+        async with make_http(lambda r: httpx.Response(404)) as http:
+            service = LeadService(pw_settings, session_factory, http, credits)
+            try:
+                a = await service.discover("dumpster rental", "75201", **off)
+                b = await service.discover("dumpster rental", "75204", **off)
+                return a, b
+            finally:
+                await service.aclose()
+
+    a, b = run(go())
+    assert a.grid.cells_run >= 1 and a.grid.cells_cached == 0
+    assert b.grid.cells_cached >= 1                       # shared tiles: no second Google search for them
+    assert b.grid.cells_run - b.grid.cells_cached < b.grid.cells_run

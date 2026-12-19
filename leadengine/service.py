@@ -234,6 +234,7 @@ class LeadService:
         max_depth: int | None = None,
         max_cells: int | None = None,
         scope: str | None = None,
+        grid: str | None = None,
         on_progress: Callable[[str], None] | None = None,
         on_found: Callable[[list[dict]], None] | None = None,
     ) -> DiscoverOutcome:
@@ -267,12 +268,22 @@ class LeadService:
                 say(f"Using cached discovery from {hit.ran_at:%Y-%m-%d} (0 calls). Use --refresh to re-scan.")
                 outcome = DiscoverOutcome(hit.id, provider.name, zip_code, True, repo.search_results(hit.id))
             else:
-                cells = plan_cells(lat, lng, area_km, float(cell_km or cfg.get("initial_cell_km", 6)))
+                base_km = float(cell_km or cfg.get("initial_cell_km", 6))
+                depth = int(max_depth if max_depth is not None else cfg.get("max_depth", 2))
+                mode = str(grid or cfg.get("grid", "auto")).lower()
+                if mode == "global":
+                    # one fixed lattice for the whole country: neighbouring ZIPs share cells (and their cache)
+                    from leadengine.geo.grid import plan_cells_global, start_depth
+                    cells = plan_cells_global(lat, lng, area_km, base_km, max_start_depth=0)
+                    depth += start_depth(area_km, base_km)        # small ZIPs may still split down to ZIP size
+                else:
+                    cells = plan_cells(lat, lng, area_km, base_km)
                 say(f"Scanning {info.label if info else zip_code} ({area_km:.1f} km radius) with "
-                    f"{len(cells)} starting cell(s) via {provider.name}...")
+                    f"{len(cells)} starting cell(s) via {provider.name}" + (" (shared tiles)" if mode == "global" else "")
+                    + "...")
                 report = await run_adaptive_grid(
                     provider, base, cells,
-                    max_depth=int(max_depth if max_depth is not None else cfg.get("max_depth", 2)),
+                    max_depth=depth,
                     max_cells=int(max_cells or cfg.get("max_cells", 40)),
                     concurrency=int(cfg.get("concurrency", 3)),
                     on_cell=lambda c, n, sat: say(f"  cell z{c.zoom} depth {c.depth}: {n} results"

@@ -29,6 +29,8 @@ provider = "playwright"
 initial_cell_km = 6       # first grid cell size; dense cells split automatically
 max_depth = 2             # how many times a saturated cell may split (6 km -> 3 km -> 1.5 km)
 max_cells = 40            # safety cap on searches per run
+grid = "auto"             # auto = shared country-wide tiles when a scan has many ZIPs (no ground searched twice),
+                          # ZIP-shaped cells for a single ZIP | global | zip
 concurrency = 3           # cells searched in parallel
 area_margin = 0.15        # search a bit beyond the ZIP edge (ads/businesses near the border)
 towns = false             # also search "keyword in <town>" for towns in/around the ZIP

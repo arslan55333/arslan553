@@ -73,18 +73,23 @@ def create_app(settings: Settings | None = None, *, start_runner: bool = True, h
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         tasks = []
+        runners = []
         if start_runner:
             from leadengine.workers import make_handlers
 
-            runner = jobs.JobRunner(sf, handlers or make_handlers(settings, sf))
-            app.state.runner = runner
-            tasks.append(asyncio.create_task(runner.run_forever()))
+            hs = handlers or make_handlers(settings, sf)
+            runners = [jobs.JobRunner(sf, hs, lane="browser"), jobs.JobRunner(sf, hs, lane="network")]
+            app.state.runner, app.state.runners = runners[0], runners
+            tasks += [asyncio.create_task(r.run_forever()) for r in runners]
             if settings.section("alerts").get("auto", True):
                 tasks.append(asyncio.create_task(watch_loop()))
+            from leadengine.ui.extra import background_loops
+            tasks += [asyncio.create_task(loop()) for loop in background_loops(settings, sf)]
         yield
         if tasks:
-            app.state.runner.stop()
-            for t in tasks[1:]:
+            for r in runners:
+                r.stop()
+            for t in tasks[len(runners):]:
                 t.cancel()
             await asyncio.wait(tasks, timeout=5)
 

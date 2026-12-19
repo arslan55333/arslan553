@@ -13,7 +13,7 @@ from leadengine.jobs import Handler, JobContext
 from leadengine.normalize import normalize_zip
 
 DISCOVER_OPTIONS = ("provider_name", "towns", "activity", "fill", "emails", "website", "ads", "refresh", "max_cells",
-                    "scope")
+                    "scope", "grid")
 
 
 def make_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[str, Handler]:
@@ -23,6 +23,8 @@ def make_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[str, Ha
         keyword = ctx.params["keyword"]
         zips = [normalize_zip(z) for z in ctx.params["zips"]]
         opts = {k: v for k, v in (ctx.params.get("options") or {}).items() if k in DISCOVER_OPTIONS and v is not None}
+        if len(zips) > 1 and "grid" not in opts and str(settings.section("discovery").get("grid", "auto")) == "auto":
+            opts["grid"] = "global"          # many ZIPs: shared tiles, the same ground is searched once
         summary: list[dict[str, Any]] = []
         async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
             service = LeadService(settings, sf, http, CreditTracker(sf, settings))
@@ -202,6 +204,8 @@ def make_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[str, Ha
             finally:
                 await service.aclose()
 
+    from leadengine.workers_extra import make_extra_handlers
+
     return {"discover": discover, "preview": preview, "outreach": outreach, "send": send, "enrich": enrich,
             "sweep": sweep, "rankgrid": rankgrid, "audit": audit, "monitor": monitor, "market": market,
-            "radar_contacts": radar_contacts, "hunt": hunt}
+            "radar_contacts": radar_contacts, "hunt": hunt, **make_extra_handlers(settings, sf)}

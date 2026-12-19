@@ -178,3 +178,39 @@ def test_init_db_adds_new_columns_to_old_database(tmp_path):
     assert init_db(engine) == []  # idempotent
     with engine.connect() as c:
         assert c.execute(text("SELECT name FROM businesses")).scalar() == "Old Co"
+
+
+# ── Round 6: shared country-wide tiles ────────────────────────────────
+def test_global_tiles_are_shared_by_neighbouring_zips():
+    from leadengine.geo.grid import base_tile, plan_cells_global, start_depth
+    from leadengine.geo.zipdata import zip_directory
+
+    d = zip_directory()
+    a, b = d.get("75201"), d.get("75204")          # neighbouring Dallas ZIPs
+    ca = {c.key() for c in plan_cells_global(a.lat, a.lng, a.radius_km * 1.15, 6.0, max_start_depth=0)}
+    cb = {c.key() for c in plan_cells_global(b.lat, b.lng, b.radius_km * 1.15, 6.0, max_start_depth=0)}
+    assert ca & cb                                   # same tiles -> the second ZIP gets them from the cache
+    t1, t2 = base_tile(32.78, -96.80, 6.0), base_tile(32.7801, -96.8001, 6.0)
+    assert t1.key() == t2.key() and t1.split()[0].key() == base_tile(32.78, -96.80, 6.0).split()[0].key()
+    assert start_depth(0.5, 6.0) == 2 and start_depth(5.0, 6.0) == 0
+
+
+def test_multi_zip_scan_uses_global_grid(settings, session_factory, monkeypatch):
+    import asyncio
+
+    from leadengine import jobs
+    from leadengine.workers import make_handlers
+
+    seen = []
+
+    async def fake_discover(self, keyword, zip_code, **opts):
+        seen.append(opts.get("grid"))
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr("leadengine.service.LeadService.discover", fake_discover)
+    handlers = make_handlers(settings, session_factory)
+    jobs.enqueue(session_factory, "discover", {"keyword": "x", "zips": ["75201", "75204"]})
+    asyncio.run(jobs.JobRunner(session_factory, handlers, max_attempts=1).run_once())
+    jobs.enqueue(session_factory, "discover", {"keyword": "x", "zips": ["75201"]})
+    asyncio.run(jobs.JobRunner(session_factory, handlers, max_attempts=1).run_once())
+    assert seen == ["global", None]

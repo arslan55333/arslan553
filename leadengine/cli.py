@@ -489,21 +489,26 @@ def ui(
 
 
 @app.command()
-def worker(once: bool = typer.Option(False, "--once", help="Process the queue once and exit")) -> None:
-    """Run queued jobs without the dashboard (e.g. on a server). Resumes interrupted jobs."""
+def worker(once: bool = typer.Option(False, "--once", help="Process the queue once and exit"),
+           lane: str = typer.Option("both", "--lane", help="both | browser (Google-facing) | network (email, sync)")) -> None:
+    """Run queued jobs without the dashboard (e.g. on a server). Resumes interrupted jobs.
+    Two lanes by default: Google scraping one at a time, and email/sync work side by side with it."""
     from leadengine.jobs import JobRunner, recover_stale
     from leadengine.workers import make_handlers
 
     settings, sf = _bootstrap()
-    runner = JobRunner(sf, make_handlers(settings, sf))
+    handlers = make_handlers(settings, sf)
+    lanes = ["browser", "network"] if lane == "both" else [lane]
+    runners = [JobRunner(sf, handlers, lane=x) for x in lanes]
 
     async def _run():
         if once:
             recover_stale(sf)
+            runner = JobRunner(sf, handlers)
             while await runner.run_once():
                 pass
         else:
-            await runner.run_forever()
+            await asyncio.gather(*(r.run_forever() for r in runners))
 
     try:
         asyncio.run(_run())
