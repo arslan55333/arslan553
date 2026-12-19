@@ -21,7 +21,7 @@ from leadengine.db.repo import Repository
 
 LIGHTS = {"Hot": ("hot", "🔥 Contact now"), "Warm": ("warm", "👍 Good lead"),
           "Cold": ("cold", "🤔 Maybe"), "Skip": ("skip", "✋ Skip")}
-SHOWS = [("best", "Best leads"), ("ads", "Running ads + weak site"), ("nosite", "No website"),
+SHOWS = [("mine", "Mine"), ("best", "Best leads"), ("ads", "Running ads + weak site"), ("nosite", "No website"),
          ("email", "Has email"), ("contacted", "Emailed"), ("replied", "Replied"), ("won", "Won"),
          ("maybe", "Maybe later"), ("skipped", "Skipped / lost"), ("all", "All")]
 SKIP_REASONS = ["Too big / chain", "Website is already good", "Wrong type of business", "Closed / fake listing",
@@ -93,8 +93,10 @@ def card(b: Business, status: str, web: dict | None, ads: dict | None, prev: dic
             "light": light[0], "light_text": light[1]}
 
 
-def lead_query(show: str, q: str = "", keyword: str = ""):
+def lead_query(show: str, q: str = "", keyword: str = "", user: str | None = None):
     stmt = select(Business)
+    if show == "mine":
+        stmt = stmt.where(Business.assigned_to == (user or ""))
     st = select(LeadStatus.business_id).where
     if show == "best":
         stmt = stmt.where(Business.lead_label.in_(["Hot", "Warm"]), or_(Business.decision.is_(None),
@@ -233,7 +235,8 @@ def register(app, ctx: dict[str, Any]) -> None:
             total = s.scalar(select(func.count()).select_from(Business)) or 0
             if total == 0:
                 return RedirectResponse("/find", status_code=303)
-            stmt = lead_query(show, q, keyword)
+            me = getattr(request.state, "user", None)
+            stmt = lead_query(show, q, keyword, me)
             count = s.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
             rows = list(s.scalars(stmt.offset((max(1, page) - 1) * per).limit(per)))
             ids = [b.id for b in rows]
@@ -249,7 +252,8 @@ def register(app, ctx: dict[str, Any]) -> None:
                       "best": s.scalar(select(func.count()).select_from(lead_query("best").subquery())) or 0,
                       "replied": s.scalar(select(func.count()).select_from(LeadStatus)
                                           .where(LeadStatus.status == "Replied")) or 0}
-        return render(request, "my_leads.html", cards=cards, show=show, shows=SHOWS, q=q, keyword=keyword,
+        shows = SHOWS if settings.section("team").get("enabled") else SHOWS[1:]
+        return render(request, "my_leads.html", cards=cards, show=show, shows=shows, q=q, keyword=keyword,
                       keywords=keywords, count=count, page=page, pages=max(1, -(-count // per)), todo=todo,
                       counts=counts, reasons=SKIP_REASONS)
 
@@ -309,6 +313,9 @@ def register(app, ctx: dict[str, Any]) -> None:
             views = s.scalar(select(func.count()).select_from(Signal).where(Signal.business_id == bid,
                                                                              Signal.kind == "view")) or 0
             c = card(b, status, enr["website"], enr["ads"], enr["preview"])
+            from leadengine.db.models import User
+            team_users = list(s.scalars(select(User.username).where(User.active.is_(True)))) \
+                if settings.section("team").get("enabled") else []
             from leadengine.accuracy import cross_check, stale_leads
             checks = cross_check(b, enr["website"])
             if stale_leads(s, [bid], int(settings.section("accuracy").get("max_age_days", 30))):
@@ -318,7 +325,7 @@ def register(app, ctx: dict[str, Any]) -> None:
         best = next((v for v in variants if v.get("angle") == drafts.get("recommended")), variants[0] if variants else None)
         return render(request, "simple_lead.html", b=b, c=c, enr=enr, status=status, replies=replies, emails=emails,
                       running=running, seen=seen, views=views, best=best, drafts=drafts, ok=ok, error=error,
-                      checks=checks,
+                      checks=checks, team_users=team_users,
                       reasons=SKIP_REASONS, reply_words=REPLY_WORDS)
 
     @app.get("/x/lead/{bid}/running", response_class=HTMLResponse)

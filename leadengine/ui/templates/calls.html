@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block title %}Call list{% endblock %}{% block body %}
+<div class="row" style="justify-content:space-between;align-items:center"><div><h1>📞 Call list</h1>
+<p class="sub">{% if team %}Leads given to <b>{{ who or 'you' }}</b>{% else %}Leads you pressed “Contact now” on{% endif %} - call-backs that are due first, then new ones. Each has a short script.</p></div>
+{% if team and users %}<form method="get"><select name="who" onchange="this.form.submit()"><option value="all" {{ 'selected' if who == 'all' }}>Everyone</option>{% for u in users %}<option {{ 'selected' if u == who }}>{{ u }}</option>{% endfor %}</select></form>{% endif %}</div>
+{% if ok %}<p class="ok">✓ {{ ok }}</p>{% endif %}
+{% if not rows %}<div class="card"><p class="muted">Nothing to call. {% if team %}Ask the admin to give you leads on the Team page.{% else %}Press “Contact now” on leads in My leads.{% endif %}</p></div>{% endif %}
+{% for b in rows %}{% set l = last.get(b.id) %}
+<div class="card" style="margin-bottom:12px;{{ 'border-left:4px solid var(--hot)' if b.id in due }}">
+<div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><div>
+ <b><a href="/my-leads/{{ b.id }}">{{ b.name }}</a></b>{% if b.owner_name %} · owner <b>{{ b.owner_name }}</b>{% endif %} · {{ b.city or '' }}
+ <div style="font-size:20px;margin:4px 0"><a href="tel:{{ b.phone }}">📞 {{ b.phone }}</a></div>
+ {% if l %}<div class="small muted">Last call: {{ outcomes.get(l.outcome, l.outcome) }} {{ l.at.strftime('%b %d') }}{% if l.notes %} - “{{ l.notes }}”{% endif %}{% if l.callback_at %} · call back {{ l.callback_at.strftime('%b %d %H:%M') }}{% endif %}</div>{% endif %}
+ {% if b.id in due %}<span class="tag bad">Call-back due</span>{% endif %}</div>
+<form method="post" action="/calls/{{ b.id }}/log" class="grid" style="gap:6px;min-width:260px"><input type="hidden" name="back" value="/calls?who={{ who }}">
+ <select name="outcome">{% for k, v in outcomes.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+ <input name="notes" placeholder="Notes (optional)"><label class="small">Call back <input type="datetime-local" name="callback"></label>
+ <button class="btn small">Save call</button></form></div>
+{% if scripts.get(b.id) %}<details style="margin-top:8px"><summary class="small">Show the script</summary><ol class="small">{% for line in scripts[b.id] %}<li>{{ line }}</li>{% endfor %}</ol></details>{% endif %}
+</div>{% endfor %}
+{% endblock %}

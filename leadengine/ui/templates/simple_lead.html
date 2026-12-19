@@ -69,6 +69,7 @@
  <tr><td>Google rating</td><td>{% if b.rating %}{{ '%.1f'|format(b.rating) }}★ from {{ b.review_count or 0 }} reviews{% else %}<span class="muted">no reviews</span>{% endif %}</td></tr>
  <tr><td>Address</td><td>{{ b.address or '' }}{% if b.google_maps_url %} · <a href="{{ b.google_maps_url }}" target="_blank" rel="noopener">Google Maps ↗</a>{% endif %}</td></tr>
  <tr><td>Status</td><td><b>{{ status }}</b>{% if b.assigned_to %} · assigned to {{ b.assigned_to }}{% endif %}</td></tr></table>
+ {% if team_users %}<form method="post" action="/my-leads/{{ b.id }}/assign" class="row" style="gap:6px;margin-top:8px"><select name="username"><option value="">Nobody</option>{% for u in team_users %}<option {{ 'selected' if u == b.assigned_to }}>{{ u }}</option>{% endfor %}</select><button class="btn ghost small">Give to</button></form>{% endif %}
  {% if emails %}<h3 style="margin-top:14px">Emails</h3><ul class="clean small">{% for e in emails %}<li>{{ {'sent': '✓ sent', 'approved': '⏳ waiting', 'scheduled': '🕒 scheduled', 'draft': '✎ draft', 'cancelled': '✗ cancelled', 'failed': '✗ failed', 'skipped': '— skipped'}.get(e.status, e.status) }}
   · {{ e.subject[:60] }}{% if e.sent_at %} · {{ e.sent_at.strftime('%b %d') }}{% elif e.scheduled_for %} · {{ e.scheduled_for.strftime('%b %d') }}{% endif %}</li>{% endfor %}</ul>{% endif %}</div>
 </div>
