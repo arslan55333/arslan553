@@ -302,7 +302,7 @@ def register(app, ctx: dict[str, Any]) -> None:
                 return RedirectResponse("/my-leads", status_code=303)
             repo = Repository(s)
             enr = {k: (e.payload if (e := repo.latest_enrichment(bid, k, fresh_only=False)) else None)
-                   for k in ("website", "ads", "preview", "outreach", "landing", "owners", "video")}
+                   for k in ("website", "ads", "preview", "outreach", "landing", "owners", "video", "ai_visibility")}
             status = crm.current_status(s, bid)
             replies = list(s.scalars(select(InboundReply).where(InboundReply.business_id == bid)
                                      .order_by(InboundReply.id.desc()).limit(5)))

@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}AI visibility{% endblock %}{% block body %}
+<h1>🤖 AI search visibility</h1>
+<p class="sub">More people now ask ChatGPT or Perplexity “who's a good plumber near me?”. We ask the same question and check if your lead is named - and who is named instead. A strong new reason to talk to them.</p>
+{% if ok %}<p class="ok">✓ {{ ok }}{% if request.query_params.get('job') %} · <a href="/jobs/{{ request.query_params.get('job') }}">progress</a>{% endif %}</p>{% endif %}
+<div class="card">{% if not ready %}<p class="warn">Off: add an OpenAI and/or Perplexity API key in <a href="/settings">Settings</a>. Each question is one paid API call (same service + city is asked only once).</p>
+{% else %}<p class="small">Ready: {% for e in ready %}<b>{{ engines[e].label }}</b>{{ ', ' if not loop.last }}{% endfor %} (paid).</p>
+<form method="post" action="/visibility/run" class="row" style="gap:10px;flex-wrap:wrap"><label class="small">Check the best <input type="number" name="count" value="10" min="1" max="100" style="width:70px"> leads</label>
+<select name="keyword"><option value="">all services</option>{% for k in keywords %}<option>{{ k }}</option>{% endfor %}</select><button class="btn">Ask the AIs</button></form>{% endif %}</div>
+<div class="card" style="margin-top:16px"><h2>Results</h2>{% if not results %}<p class="muted">Nothing checked yet.</p>{% endif %}
+<table class="small"><tr><th>Lead</th>{% for e, c in engines.items() %}<th>{{ c.label }}</th>{% endfor %}<th>Named instead</th></tr>
+{% for bid, name, city, p in results %}<tr><td><a href="/my-leads/{{ bid }}">{{ name }}</a><div class="muted">{{ city or '' }}</div></td>
+{% for e, c in engines.items() %}{% set r = (p.engines or {}).get(e) %}<td>{% if not r %}—{% elif r.error %}<span class="warn" title="{{ r.error }}">error</span>{% elif r.mentioned %}<span class="tag good">✓ named{% if r.position %} #{{ r.position }}{% endif %}</span>{% else %}<span class="tag bad">✗ not named</span>{% endif %}</td>{% endfor %}
+<td>{% for e, r in (p.engines or {}).items() %}{% if r.names %}{{ r.names[:4]|join(', ') }}{% endif %}{% endfor %}</td></tr>{% endfor %}</table></div>
+{% endblock %}

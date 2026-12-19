@@ -202,3 +202,33 @@ def register(app, ctx: dict[str, Any]) -> None:
         store.write_overrides(settings.root, {"money": vals})
         store.reload_into(settings)
         return RedirectResponse("/keywords?ok=" + quote("Saved your numbers"), status_code=303)
+
+    # ── AI search visibility ─────────────────────────────────────────
+    @app.get("/visibility", response_class=HTMLResponse)
+    def visibility_page(request: Request, ok: str | None = None):
+        from leadengine.db.models import Enrichment, Search
+        from leadengine.enrich.ai_visibility import ENGINES, ready_engines
+
+        with sf() as s:
+            rows = s.execute(select(Enrichment, Business.name, Business.city)
+                             .join(Business, Business.id == Enrichment.business_id)
+                             .where(Enrichment.kind == "ai_visibility").order_by(Enrichment.id.desc()).limit(200)).all()
+            seen, results = set(), []
+            for e, name, city in rows:
+                if e.business_id not in seen:
+                    seen.add(e.business_id)
+                    results.append((e.business_id, name, city, e.payload or {}))
+            keywords = list(dict.fromkeys(s.scalars(select(Search.keyword).order_by(Search.id.desc()).limit(200))))[:30]
+        return render(request, "visibility.html", results=results, ready=ready_engines(settings), engines=ENGINES,
+                      keywords=keywords, ok=ok)
+
+    @app.post("/visibility/run")
+    def visibility_run(count: int = Form(10), keyword: str = Form("")):
+        from leadengine.ui.simple import lead_query
+
+        with sf() as s:
+            ids = list(s.scalars(lead_query("best", keyword=keyword).with_only_columns(Business.id)
+                                 .limit(max(1, min(100, count)))))
+        jid = jobs.enqueue(sf, "ai_visibility", {"ids": ids})
+        return RedirectResponse(f"/visibility?ok={quote(f'Asking the AIs about {len(ids)} lead(s) (paid)')}&job={jid}",
+                                status_code=303)
