@@ -33,7 +33,7 @@ python -m pip install -e ".[dev]"
 if errorlevel 1 goto fail
 
 echo [3/5] Browser (Chromium) download ho raha hai...
-python -m playwright install chromium
+python -m playwright install chromium ffmpeg
 if errorlevel 1 goto fail
 
 echo [4/5] Settings files...

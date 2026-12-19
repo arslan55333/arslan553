@@ -2,7 +2,8 @@
 
 ## Current Status
 - Current phase: **all phases (0–10) + Rounds 2–5 built and self-tested**. Remaining: owner's live runs on a real PC/network (see "Next Steps").
-- Latest: Round 5 (lead-finding engine L1–L8, Lead Hunter). 294 tests pass.
+- Latest: Round 6 (Dec 2026, branch `claude/leadengine-10x`): Simple mode UI + 15 "10x" features + 3 reply fixes. 358 tests pass. Waiting on the owner's live test (USER_GUIDE section 0) and MailWizz API key.
+- Before: Round 5 (lead-finding engine L1–L8, Lead Hunter). 294 tests pass.
 - Last completed step: Round 4 (area explorer, reviews audit, money insights, pro landing page, citations,
   whole-site audit + content gap, rank tracking, agency detector, new-business radar). 267 tests pass.
 - Previous: Round 3: real-world testing with the owner's keys (live Google Maps, live Google SERP, real
@@ -48,6 +49,27 @@
 - [x] Phase 10 — Hardening & polish (self-tested; CI on Linux + Windows)
 
 ## Phase Log (newest first)
+### Round 6 — Simple mode + "10x" features (2026-12-19, branch `claude/leadengine-10x`)
+
+| # | What | Proof |
+|---|---|---|
+| Fixes | Replies: quoted footer no longer reads as "unsubscribe"; auto-replies only postpone follow-ups; replies from another address/domain/thread are matched | tests/test_replies.py |
+| 1 | Permission-first first email (no link, no attachment; link goes in the answer) | test_outreach |
+| 2 | One public site for every preview/report/video (VPS / Cloudflare / Netlify / folder), one upload per batch, view tracking -> hot alert | test_hosting |
+| 3 | Two job lanes (browser + network) with atomic claim; shared country-wide tiles for multi-ZIP scans (34–58% fewer starting searches) | test_crm_jobs_ui, overlap sim |
+| 4 | MailWizz Bridge: new single opt-in list per batch, personal fields P1–P6, campaign on your OK, sync unsubscribes/bounces/sent back | test_mailwizz (fake MailWizz) |
+| 5 | Deliverability Guard: SPF/DKIM/DMARC check, auto-pause on bounces/opt-outs/spam, warm-up ramp, mailbox rotation, one-click unsubscribe | test_deliverability |
+| 6 | Reply Brain: alert + ready answer draft (+ video link) + webhook | test_replies |
+| 7 | Simple mode: Find leads (city / county / state / "near ZIP") → My leads cards → one-screen lead view → Emails; Mailboxes page | test_simple_ui, screenshots |
+| 8 | Ad proof screenshots ("seen in X of Y checks") + thumbnails + proof strip | test_ads |
+| 9 | Signals inbox (started ads, weak ad page, domain, site down, bad reviews, rank drop) | test_signals |
+| 10 | Owner Finder from free license files (FL DBPR preset + any CSV) | test_owners |
+| 11 | Accuracy check (free browser / paid SerpAPI), site-vs-Google cross check, stale data warning | test_accuracy + browser e2e |
+| 12 | 60-second video audit (phone recording + captions → new design) | test_video (real browser) |
+| 13 | What works: reply rates by segment + suggested score weights | test_learn |
+| 14 | Team mode: login, roles, give out leads, call list + script + call notes | test_team |
+| 15 | Monthly client report; Keyword numbers + money on the table + lost households; AI search visibility (paid, off) | test_monthly, test_keywords_money, test_ai_visibility |
+
 ### Round 5 — lead-finding engine, built autonomously and tested live (2026-10-21)
 
 | Step | What | Tested live on |

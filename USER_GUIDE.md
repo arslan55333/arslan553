@@ -5,6 +5,71 @@ Har step ke neeche Roman Urdu mein short explanation bhi hai.
 
 ---
 
+## 0. Round 6 (Dec 2026) — Simple mode + new tools: how to test (test kaise karein)
+
+Everything new is on the branch **`claude/leadengine-10x`**. Your old version is untouched on the main branch.
+*Naya kaam alag branch par hai — purana tool bilkul waisa hi hai.*
+
+**Get it (one time):** in the LeadEngine folder open a terminal and run
+`git fetch` then `git checkout claude/leadengine-10x`, then double-click **setup.bat** again
+(it now also installs ffmpeg, needed for the video audit). Start with **start.bat** as always.
+*Wapas purane par jana ho: `git checkout <purani branch ka naam>`.*
+
+Paid helpers (SerpAPI, OpenAI, Perplexity, DataForSEO) stay **off** until you add a key. Nothing is sent
+until you turn sending on yourself.
+
+### Test checklist (har step ke baad screenshot bhej dein)
+
+| # | Where | Do this | You should see |
+|---|---|---|---|
+| 1 | Top menu | Open the dashboard | 4 tabs: **Find leads · My leads · Emails · Settings** + **More tools ▾** |
+| 2 | Find leads | Service `plumber`, Where `Dallas, TX`, How deep: Quick → **Find leads** | Under “Where” a green line with the ZIPs; then a progress card that counts businesses |
+| 3 | Find leads | Try `Dallas County, TX`, `TX`, `near 75201 10 mi`, `75201 75204` | Each shows how many ZIPs it will search (biggest first) |
+| 4 | My leads | Open after the search | Cards with a picture, a colour label (🔥 Contact now / 👍 Good lead), tags like “Runs Google Ads”, “Website 31/100” |
+| 5 | My leads | Press **Skip** (pick a reason) and **Maybe** on two cards | They leave “Best leads” and show under “Skipped / lost” and “Maybe later” |
+| 6 | A lead | Open a 🔥 card | 3 pictures: ① their Google ad → ② their website → ③ your free design; “seen in X of Y Google checks” |
+| 7 | A lead | Press **Contact now** | “Working on it…” then the email appears: no link, it asks “Want me to send you the link?” |
+| 8 | A lead | Press **🎬 Make a video audit** | After ~1 min a “▶ video audit” link: phone recording with captions naming the problems |
+| 9 | Settings → **Manage mailboxes** | Add 1 mailbox (Google Workspace: use an *App password*), press **Test** | “sending works” + “reading replies works” (Test sends no email) |
+| 10 | Settings | Fill **Postal address**, **Main sending email**, **Your name** → Save | Emails page no longer shows those problems |
+| 11 | Emails | Tick “I'm ready…” → **Turn sending on** (only when you really want to send) | “Sending is ON”, limit per mailbox shown (starts ~10/day, goes up daily) |
+| 12 | A lead | **Approve this email** → Emails → tick → **Send now** | It moves to “Sent”. Reply to it from another inbox with “yes please” |
+| 13 | Emails | **Check for replies now** | The reply shows as “Interested 🎉” with a ready answer (preview link inside). **Send this answer** |
+| 14 | My leads | — | “Do this now” box: the reply, and “opened your preview” when someone opens it |
+| 15 | Settings → Keys | Add **MAILWIZZ_API_URL** + **MAILWIZZ_API_KEY** → Test | “connected” |
+| 16 | Emails → MailWizz | **1. Send leads to MailWizz** | In MailWizz: a new list (single opt-in) with the leads + their personal text in fields |
+| 17 | Emails → MailWizz | **2. Create the campaign** | A campaign in MailWizz scheduled ~60 min later (check it there first) |
+| 18 | More tools → Signals | **Look for new signals** | Reasons to call: started ads, ad page weak, domain expiring, site down, bad reviews |
+| 19 | More tools → Owner finder | Upload a Florida DBPR licensee file (or any CSV with name + ZIP) | “Owners found” list; emails then start “Hi John,” |
+| 20 | More tools → Accuracy check | Free, 10 leads → Start | Per-field % (phone, website, rating…) and what was different |
+| 21 | More tools → Keyword numbers | Upload a Keyword Planner CSV | Lead page shows “💰 Money on the table” (with a Rank map for that lead) |
+| 22 | A lead | **🏆 Won** → More tools → Client reports → Build | A clean monthly page for the client (link to send) |
+| 23 | Settings | Team mode → On → Save | Login page: first login creates the admin. Team page: add people, give leads; Call list with a script |
+
+**If something looks wrong:** take a screenshot of the page (and of More tools → Jobs → the job) and send it.
+
+### Previews on your own server (Contabo) — safe for MailWizz
+1. DNS: add an `A` record `previews.aunseo.com` → your server IP.
+2. On the server: `sudo mkdir -p /var/www/previews && sudo chown $USER /var/www/previews`
+3. Add a **new** nginx file (do not touch the MailWizz/n8n files) `/etc/nginx/sites-available/previews`:
+```
+server {
+    listen 80;
+    server_name previews.aunseo.com;
+    root /var/www/previews;
+    index index.html;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    location / { try_files $uri $uri/ =404; }
+}
+```
+   then `sudo ln -s /etc/nginx/sites-available/previews /etc/nginx/sites-enabled/ && sudo nginx -t && sudo systemctl reload nginx`
+   (`nginx -t` must say *ok* before reload). HTTPS: `sudo certbot --nginx -d previews.aunseo.com`.
+4. In `.env`: `VPS_TARGET=youruser@your-server-ip:/var/www/previews` and `VPS_PUBLIC_URL=https://previews.aunseo.com`
+   (needs SSH key login from this PC). Settings → Publish previews to → **My own server**.
+*Agar server par nginx ki jagah Apache ya kuch aur hai to pehle screenshot bhejein — main us hisaab se bataunga.*
+
+---
+
 ## 1. One-time setup (sirf pehli dafa) — Windows, no typing needed
 
 1. **Install Python**: go to python.org → Downloads → Python 3.12 → run it →

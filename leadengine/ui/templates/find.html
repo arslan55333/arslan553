@@ -10,7 +10,7 @@
   <input name="area" placeholder="e.g. Dallas, TX  or  75201" required autocomplete="off"
    hx-get="/find/area" hx-trigger="keyup changed delay:500ms" hx-target="#areaPreview" hx-include="[name=max_zips]"></label>
  <label><b>3. How deep?</b> <span class="help" title="Full also searches Google to see who pays for ads. It is slower but finds the best leads (they already spend money on marketing).">?</span>
-  <select name="depth"><option value="full">Full (with Google Ads check)</option><option value="quick">Quick (no ads check)</option></select></label>
+  <select name="depth"><option value="full">Full (ads too)</option><option value="quick">Quick</option></select></label>
  <button class="btn bigbtn">Find leads →</button>
  <div id="areaPreview" style="grid-column:1/-1"></div>
  <details style="grid-column:1/-1"><summary class="small muted">More options</summary>

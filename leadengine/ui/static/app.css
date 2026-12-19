@@ -73,7 +73,7 @@ details.more .menu{position:absolute;right:0;top:110%;z-index:50;background:#fff
 details.more .menu a{color:var(--ink);padding:7px 10px;border-radius:8px;font-size:14px}details.more .menu a:hover{background:#eef2ff;text-decoration:none}
 .navuser{margin-left:8px;color:#c7d2fe}.navuser a{color:#fff}
 .hero{background:linear-gradient(135deg,#eef2ff,#fff);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:18px}
-.bigform{display:grid;grid-template-columns:2fr 2fr 1fr auto;gap:12px;align-items:end}@media(max-width:800px){.bigform{grid-template-columns:1fr}}
+.bigform{display:grid;grid-template-columns:2fr 2fr minmax(170px,1.1fr) auto;gap:12px;align-items:end}@media(max-width:800px){.bigform{grid-template-columns:1fr}}
 .bigform input,.bigform select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px}
 .bigbtn{font-size:16px;padding:13px 22px}
 .leadcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}

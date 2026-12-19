@@ -30,6 +30,13 @@ def _by_population(zs) -> list:
     return sorted(zs, key=lambda z: -(z.population or 0))
 
 
+def _cut_note(total: int, max_zips: int) -> list[str]:
+    if total <= max_zips:
+        return []
+    return [f"{total} ZIP codes in this area - searching the {max_zips} biggest first "
+            f"(raise 'Max ZIP codes' under More options to search more)"]
+
+
 def resolve_area(text: str, *, max_zips: int = 80) -> Area:
     raw = (text or "").strip()
     d = zip_directory()
@@ -42,10 +49,9 @@ def resolve_area(text: str, *, max_zips: int = 80) -> Area:
             return Area([], raw, [f"unknown ZIP {m.group(1)}"])
         dist = float(m.group(2) or 10)
         km = dist * (1 if (m.group(3) or "mi").lower().startswith("k") else 1.609)
-        zs = [z for z, _ in d.nearby(center.lat, center.lng, km)]
-        zs = _by_population(zs)[:max_zips]
-        return Area([z.zip for z in zs], f"within {m.group(2) or 10} {m.group(3) or 'mi'} of {center.zip}",
-                    [f"limited to the {max_zips} biggest ZIPs"] if len(zs) == max_zips else [])
+        allz = _by_population([z for z, _ in d.nearby(center.lat, center.lng, km)])
+        return Area([z.zip for z in allz[:max_zips]], f"within {m.group(2) or 10} {m.group(3) or 'mi'} of {center.zip}",
+                    _cut_note(len(allz), max_zips))
     found = re.findall(r"\b\d{5}\b", raw)
     if found:
         known = [z for z in dict.fromkeys(found) if d.get(z)]
@@ -62,19 +68,19 @@ def resolve_area(text: str, *, max_zips: int = 80) -> Area:
             state, parts = _state(parts[0]), []
     place = parts[0] if parts and (len(parts) > 1 or not _state(parts[0])) else ""
     if state and not place:
-        zs = _by_population([z for z in d.all() if z.state == state])[:max_zips]
-        return Area([z.zip for z in zs], US_STATES.get(state, state),
-                    [f"whole state: the {len(zs)} biggest ZIPs (raise 'max ZIPs' for more)"])
+        allz = _by_population([z for z in d.all() if z.state == state])
+        return Area([z.zip for z in allz[:max_zips]], US_STATES.get(state, state), _cut_note(len(allz), max_zips))
     cm = re.match(r"(?i)^(.*?)\s+(county|parish|borough)$", place)
     if cm and state:
         county = cm.group(1).strip().lower()
-        zs = [z for z in d.all() if z.state == state and (z.county or "").lower() in (county, f"{county} county")]
-        zs = _by_population(zs)[:max_zips]
-        return Area([z.zip for z in zs], f"{cm.group(1).strip()} County, {state}",
-                    [] if zs else [f"no county called {cm.group(1).strip()} in {state}"])
+        allz = _by_population([z for z in d.all() if z.state == state
+                               and (z.county or "").lower() in (county, f"{county} county")])
+        return Area([z.zip for z in allz[:max_zips]], f"{cm.group(1).strip()} County, {state}",
+                    _cut_note(len(allz), max_zips) if allz else [f"no county called {cm.group(1).strip()} in {state}"])
     if place:
-        zs = _by_population(d.by_city(place, state))[:max_zips]
-        if zs:
-            return Area([z.zip for z in zs], f"{place.title()}, {state or zs[0].state}")
+        allz = _by_population(d.by_city(place, state))
+        if allz:
+            return Area([z.zip for z in allz[:max_zips]], f"{place.title()}, {state or allz[0].state}",
+                        _cut_note(len(allz), max_zips))
         return Area([], raw, [f"couldn't find {place}" + (f", {state}" if state else "") + " - try a ZIP"])
     return Area([], raw, ["type a ZIP, a city (Dallas, TX), a county (Dallas County, TX) or a state"])
