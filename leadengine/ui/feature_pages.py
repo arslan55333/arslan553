@@ -6,16 +6,16 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import quote
 
-from fastapi import Form, Request
+from fastapi import File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from leadengine import jobs
-from leadengine.db.models import Business, Signal
+from leadengine.db.models import Business, LicenseRecord, Signal
 
 
 def register(app, ctx: dict[str, Any]) -> None:
-    sf, render = ctx["sf"], ctx["render"]
+    sf, render, settings = ctx["sf"], ctx["render"], ctx["settings"]
 
     # ── Signals ──────────────────────────────────────────────────────
     @app.get("/signals", response_class=HTMLResponse)
@@ -49,3 +49,42 @@ def register(app, ctx: dict[str, Any]) -> None:
                 row.seen = True
             s.commit()
         return RedirectResponse(f"/signals?kind={quote(kind)}", status_code=303)
+
+    # ── Owner finder ─────────────────────────────────────────────────
+    @app.get("/owners", response_class=HTMLResponse)
+    def owners_page(request: Request, ok: str | None = None, error: str | None = None):
+        from leadengine.enrich.owners import PRESETS
+
+        with sf() as s:
+            sources = s.execute(select(LicenseRecord.source, func.count(), func.max(LicenseRecord.imported_at))
+                                .group_by(LicenseRecord.source)).all()
+            found = list(s.scalars(select(Business).where(Business.owner_source.is_not(None))
+                                   .order_by(Business.id.desc()).limit(50)))
+            with_owner = s.scalar(select(func.count()).select_from(Business).where(Business.owner_name.is_not(None))) or 0
+            total = s.scalar(select(func.count()).select_from(Business)) or 0
+        return render(request, "owners.html", sources=sources, found=found, presets=PRESETS, ok=ok, error=error,
+                      with_owner=with_owner, total=total)
+
+    @app.post("/owners/upload")
+    async def owners_upload(file: UploadFile = File(...), source: str = Form(""), preset: str = Form("csv")):
+        import re as _re
+
+        name = _re.sub(r"[^A-Za-z0-9_.-]+", "_", source.strip() or (file.filename or "licenses").rsplit(".", 1)[0])[:60]
+        folder = settings.root / "data" / "licenses"
+        folder.mkdir(parents=True, exist_ok=True)
+        dest = folder / f"{name}.csv"
+        size = 0
+        with dest.open("wb") as fh:
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                fh.write(chunk)
+        if size == 0:
+            return RedirectResponse("/owners?error=" + quote("The file is empty"), status_code=303)
+        jid = jobs.enqueue(sf, "owners", {"file": str(dest), "source": name, "preset": preset})
+        return RedirectResponse(f"/owners?ok={quote(f'Importing {name} ({size // 1024} KB), then matching your leads')}"
+                                f"&job={jid}", status_code=303)
+
+    @app.post("/owners/match")
+    def owners_match(overwrite: bool = Form(False)):
+        jid = jobs.enqueue(sf, "owners", {"overwrite": overwrite})
+        return RedirectResponse(f"/owners?ok={quote('Matching your leads')}&job={jid}", status_code=303)

@@ -39,8 +39,18 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
                                         say=ctx.log)
 
     async def owners(ctx: JobContext) -> dict[str, Any]:
-        from leadengine.enrich.owners import match_owners
-        return match_owners(sf, ids=ctx.params.get("ids"), say=ctx.log)
+        import asyncio
+        from pathlib import Path
+
+        from leadengine.enrich.owners import import_file, match_owners
+        out: dict[str, Any] = {}
+        if ctx.params.get("file"):
+            out["import"] = await asyncio.to_thread(import_file, sf, Path(ctx.params["file"]),
+                                                    source=ctx.params.get("source") or "licenses",
+                                                    preset=ctx.params.get("preset") or "csv", say=ctx.log)
+        out["match"] = await asyncio.to_thread(match_owners, sf, ids=ctx.params.get("ids"),
+                                               overwrite=bool(ctx.params.get("overwrite")), say=ctx.log)
+        return out
 
     async def ai_visibility(ctx: JobContext) -> dict[str, Any]:
         from leadengine.enrich.ai_visibility import run_ai_visibility

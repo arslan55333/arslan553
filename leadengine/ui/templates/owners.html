@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block title %}Owner finder{% endblock %}{% block body %}
+<h1>👤 Owner finder</h1>
+<p class="sub">Get the owner's real name from free public license records. Emails then start “Hi John,” instead of “Hi team,” - and you know who to ask for when you call.</p>
+{% if ok %}<p class="ok">✓ {{ ok }}{% if request.query_params.get('job') %} · <a href="/jobs/{{ request.query_params.get('job') }}">progress</a>{% endif %}</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<div class="grid g2">
+<div class="card"><h2>1. Add a license file</h2>
+<p class="small">Many states let you download their contractor / trade license lists for free (for example Florida DBPR “licensee files”). Download the file (CSV) and upload it here.</p>
+<form method="post" action="/owners/upload" enctype="multipart/form-data" class="grid" style="gap:10px">
+ <input type="file" name="file" accept=".csv,.txt" required>
+ <label class="small">Name for this list <input name="source" placeholder="e.g. FL plumbing licenses"></label>
+ <label class="small">File type <select name="preset">{% for k, v in presets.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+ <button class="btn">Upload and match</button></form></div>
+<div class="card"><h2>2. Your lists</h2>
+{% if not sources %}<p class="muted">No lists yet.</p>{% else %}<table class="small"><tr><th>List</th><th>Records</th><th>Imported</th></tr>
+{% for name, n, at in sources %}<tr><td><b>{{ name }}</b></td><td class="num">{{ n }}</td><td>{{ at.strftime('%b %d') if at else '' }}</td></tr>{% endfor %}</table>{% endif %}
+<p class="small">{{ with_owner }} of {{ total }} leads have an owner name.</p>
+<form method="post" action="/owners/match" class="row" style="gap:10px"><label class="small"><input type="checkbox" name="overwrite" value="1"> also replace names found other ways</label>
+<button class="btn ghost">Match all leads again</button></form></div></div>
+<div class="card" style="margin-top:16px"><h2>Owners found</h2>{% if not found %}<p class="muted">None yet.</p>{% endif %}
+<table class="small">{% for b in found %}<tr><td><a href="/my-leads/{{ b.id }}">{{ b.name }}</a></td><td><b>{{ b.owner_name }}</b></td><td class="muted">{{ b.owner_source }}</td><td>{{ b.city or '' }} {{ b.zip_code or '' }}</td></tr>{% endfor %}</table>
+<p class="small muted">Matching uses the business name + the same ZIP (or city). A license name is the licensed person - usually the owner or the qualifier. Check before you call.</p></div>
+{% endblock %}
