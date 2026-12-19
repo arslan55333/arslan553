@@ -1053,5 +1053,8 @@ def create_app(settings: Settings | None = None, *, start_runner: bool = True, h
     def health():
         return {"ok": True, "time": utcnow().isoformat()}
 
+    from leadengine.ui import extra
+    extra.register(app, {"sf": sf, "settings": settings, "render": render, "media_url": media_url,
+                         "templates": templates, "filtered": filtered, "data_dir": data_dir})
     return app
 

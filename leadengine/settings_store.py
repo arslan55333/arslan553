@@ -45,6 +45,25 @@ KEYS: list[dict[str, str]] = [
      "help": "App password, never your normal password."},
     {"env": "ALERT_WEBHOOK_URL", "label": "Alert webhook URL", "test": "", "url": "",
      "help": "n8n / Make / Zapier / Slack URL that receives 'new advertiser' alerts."},
+    {"env": "REPLY_WEBHOOK_URL", "label": "Hot-lead webhook URL", "test": "", "url": "",
+     "help": "Where 'lead replied: interested' and 'lead opened your preview' alerts go (n8n -> WhatsApp / Telegram)."},
+    {"env": "MAILWIZZ_API_URL", "label": "MailWizz API URL", "test": "", "url": "",
+     "help": "e.g. https://mail.youragency.com/api/index.php"},
+    {"env": "MAILWIZZ_API_KEY", "label": "MailWizz API key", "test": "mailwizz", "url": "",
+     "help": "MailWizz -> customer area -> API keys (public key)."},
+    {"env": "VPS_TARGET", "label": "Previews server (SSH)", "test": "", "url": "",
+     "help": "user@host:/var/www/previews — previews are copied there (SSH key login)."},
+    {"env": "VPS_PUBLIC_URL", "label": "Previews web address", "test": "", "url": "",
+     "help": "e.g. https://previews.youragency.com"},
+    {"env": "OPENAI_API_KEY", "label": "OpenAI (AI visibility)", "test": "", "url": "https://platform.openai.com/api-keys",
+     "help": "Paid. Lets the AI visibility audit ask ChatGPT who it recommends."},
+    {"env": "PERPLEXITY_API_KEY", "label": "Perplexity (AI visibility)", "test": "", "url": "https://www.perplexity.ai/settings/api",
+     "help": "Paid. Lets the AI visibility audit ask Perplexity who it recommends."},
+    {"env": "DATAFORSEO_LOGIN", "label": "DataForSEO login", "test": "", "url": "https://app.dataforseo.com/api-access",
+     "help": "Paid. Real search volume and cost per click (or import a free Keyword Planner CSV instead)."},
+    {"env": "DATAFORSEO_PASSWORD", "label": "DataForSEO password", "test": "", "url": "", "help": "Goes with the login."},
+    {"env": "TEAM_SECRET", "label": "Team login secret", "test": "", "url": "",
+     "help": "Any long random text; signs login cookies when team mode is on."},
 ]
 SECRET_ENVS = {k["env"] for k in KEYS} | {"PROXIES", "OUTREACH_WEBHOOK_URL", "CONTACT_EMAIL"}
 
@@ -72,7 +91,14 @@ OPTIONS: list[tuple[str, str, str, str, Any]] = [
     ("reviews", "scope", "Reviews audit during scans", "choice",
      [("targets", "Only for My targets (recommended)"), ("shortlist", "Every shortlisted business"), ("off", "Off")]),
     ("llm", "provider", "AI provider", "choice", [("claude", "Claude"), ("gemini", "Gemini"), ("groq", "Groq"), ("ollama", "Ollama (local)")]),
-    ("preview", "deploy", "Publish previews/reports to", "choice", [("none", "Don't publish"), ("netlify", "Netlify"), ("cloudflare", "Cloudflare Pages")]),
+    ("preview", "deploy", "Publish previews/reports to", "choice",
+     [("none", "Don't publish"), ("vps", "My own server (free, unlimited)"), ("cloudflare", "Cloudflare Pages (one project)"),
+      ("netlify", "Netlify (one site)"), ("folder", "Only a folder (dashboard serves it)")]),
+    ("preview", "public_url", "Web address of the previews site", "text", "e.g. https://previews.youragency.com"),
+    ("preview", "track_url", "View tracking address", "text", "your n8n webhook or https://<dashboard>/t/v — empty = off"),
+    ("outreach", "first_email", "First email style", "choice",
+     [("ask", "Ask first: no link, 'want me to send it?' (recommended)"), ("link", "Link in the first email")]),
+    ("outreach", "booking_link", "Your booking link (Calendly etc.)", "text", "used when a lead says yes"),
 ]
 
 

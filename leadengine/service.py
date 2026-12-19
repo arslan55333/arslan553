@@ -942,7 +942,39 @@ class LeadService:
         finally:
             if renderer is not None:
                 await renderer.aclose()
+        await self._publish_pending(rows, "preview", say)
         return rows
+
+    async def _publish_pending(self, rows: list[dict], kind: str, say) -> None:
+        """hosting = "single": everything built in this run goes up in ONE upload (one deploy, not one per lead)."""
+        pending = [r for r in rows if r.get("pending_publish")]
+        if not pending:
+            return
+        from leadengine.preview.hosting import PublicSite
+        host = PublicSite(self.settings, self.http)
+        slugs = list(dict.fromkeys(r["slug"] for r in pending if r.get("slug")))
+        try:
+            res = await host.publish(slugs)
+            say(f"Published {len(slugs)} page(s) to {res['provider']}" + (f" ({res['url']})" if res.get("url") else ""))
+            error = None
+        except Exception as exc:
+            error = f"publish failed: {exc}"[:200]
+            say(error)
+        with self._sf() as session:
+            repo = Repository(session)
+            for r in pending:
+                e = repo.latest_enrichment(r["id"], kind, fresh_only=False)
+                if e is None:
+                    continue
+                p = dict(e.payload or {})
+                p.pop("pending_publish", None)
+                if error:
+                    p["url"], p["publish_error"] = None, error
+                e.payload = p
+                r.pop("pending_publish", None)
+                if error:
+                    r["url"], r["error"] = None, error
+            session.commit()
 
 
     # ── outreach drafts (Phase 9) ────────────────────────────────────
@@ -1787,14 +1819,23 @@ class LeadService:
                 out = builder.build(session, biz)
                 name = biz.name
             if deploy:
-                try:
-                    out.update(await PreviewBuilder(self.settings, self.http).publish(Path(out["dir"]), out["slug"] + "-audit"))
-                except Exception as exc:
-                    out["error"] = f"publish failed: {exc}"[:200]
+                from leadengine.preview.hosting import PublicSite, hosting_mode
+                if hosting_mode(self.settings) == "single":
+                    host = PublicSite(self.settings, self.http)
+                    host.stage(Path(out["dir"]), out["slug"], sub="audit", kind="audit")
+                    out.update({"url": host.url_for(out["slug"], "audit"), "provider": host.target,
+                                "pending_publish": True})
+                else:
+                    try:
+                        out.update(await PreviewBuilder(self.settings, self.http).publish(Path(out["dir"]),
+                                                                                          out["slug"] + "-audit"))
+                    except Exception as exc:
+                        out["error"] = f"publish failed: {exc}"[:200]
             with self._sf() as session:
                 Repository(session).set_enrichment(bid, "audit", out, source="report")
                 session.commit()
             rows.append({"id": bid, "name": name, **out})
+        await self._publish_pending(rows, "audit", say)
         return rows
 
     # ── weekly watch / alerts ────────────────────────────────────────

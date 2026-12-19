@@ -151,9 +151,15 @@ brand_url = ""
 brand_email = ""
 style = "pro"             # pro (full premium landing page) | rotate (simple one-pagers) | clean | bold | warm
 use_ai = true             # AI-written copy via [llm]; false = safe template copy
-deploy = "none"           # none | netlify | cloudflare
-base_domain = ""          # e.g. "previews.youragency.com" -> acme-dallas-12.previews.youragency.com
-                          # (point a wildcard DNS record *.previews.youragency.com at your host first)
+deploy = "none"           # none | vps (your own server, free, unlimited) | cloudflare | netlify | folder
+hosting = "single"        # single = ONE site for every preview/report: previews.you.com/<lead>/  (recommended)
+                          # per_lead = old style, one Netlify site / Cloudflare project per lead (limits apply)
+public_url = ""           # e.g. "https://previews.youragency.com" (where the single site is reachable)
+cloudflare_project = "leadengine-previews"   # deploy = "cloudflare": the one Pages project
+netlify_site = "leadengine-previews"         # deploy = "netlify": the one site (one deploy per batch)
+track_url = ""            # page-view pixel, e.g. your n8n webhook or https://<your dashboard>/t/v ; empty = off
+track_ignore_minutes = 3  # ignore views right after an email with the link went out (link scanners)
+base_domain = ""          # per_lead + netlify only: acme-dallas-12.previews.youragency.com (wildcard DNS)
 
 # Cold email drafts (Phase 9). Drafts only - nothing is sent unless you turn on [outreach.sending]
 # AND approve each email yourself.
@@ -200,6 +206,9 @@ check_every_minutes = 30
 # Dashboard
 [ui]
 online_suggestions = true # keyword ideas from Google autocomplete + neighbourhoods from OpenStreetMap (free)
+public_url = ""           # only when the dashboard runs on your server, e.g. "https://leads.youragency.com"
+                          # (lead links in alerts, view tracking at /t/v, previews served at /p/)
+simple = true             # Simple mode: 4 main tabs + "More tools" (false = classic menu)
 
 # Exports
 [export]

@@ -118,7 +118,13 @@ class PreviewBuilder:
             payload["mobile_screenshot"] = shot.get("mobile_screenshot")
         deploy = self.cfg.get("deploy", "none") != "none" if deploy is None else deploy
         if deploy:
-            payload.update(await self.publish(site, slug))
+            from leadengine.preview.hosting import PublicSite, hosting_mode
+            if hosting_mode(self.settings) == "single":
+                host = PublicSite(self.settings, self.http)
+                host.stage(site, slug, kind="preview")
+                payload.update({"url": host.url_for(slug), "provider": host.target, "pending_publish": True})
+            else:
+                payload.update(await self.publish(site, slug))
         return payload
 
     def subdomain(self, slug: str) -> str | None:
@@ -132,7 +138,9 @@ class PreviewBuilder:
             url = await deployers.deploy_netlify(self.http, self.settings.deploy_keys.get("netlify", ""), site,
                                                  f"preview-{slug}"[:63], domain)
         elif target == "cloudflare":
-            url = await deployers.deploy_cloudflare(site, f"preview-{slug}"[:58], custom_domain=domain,
+            # wrangler cannot attach a custom domain to a project, so a per-lead subdomain would be a dead link:
+            # use the project's own pages.dev address (hosting = "single" puts everything under one domain)
+            url = await deployers.deploy_cloudflare(site, f"preview-{slug}"[:58], custom_domain=None,
                                                     api_token=self.settings.deploy_keys.get("cloudflare_token", ""),
                                                     account_id=self.settings.deploy_keys.get("cloudflare_account", ""))
         else:

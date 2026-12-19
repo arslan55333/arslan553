@@ -64,7 +64,7 @@ def test_drafts_mention_map_and_audit(settings, session_factory, tmp_path):
         s.commit()
         f = ofacts.gather(s, s.get(Business, bid), {"followup_days": [3]}, {})
     assert f.audit_url and f.map_points == 9 and f.map_top3 == 1 and f.landing_issues
-    d = asyncio.run(compose.make_drafts(f, {"followup_days": [3]}, None))
+    d = asyncio.run(compose.make_drafts(f, {"followup_days": [3], "first_email": "link"}, None))
     detailed = d["variants"][1]["body"]
     assert "shows in the top 3 at 1 of them" in detailed and "https://acme-new-york-1-audit.example.app" in detailed
     assert "page those ads send people to has a problem" in detailed
