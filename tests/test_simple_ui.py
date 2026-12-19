@@ -132,3 +132,36 @@ def test_emails_page_answers_a_reply(client, session_factory):
 
 def test_help_page(client):
     assert "first client in 5 steps" in client.get("/help").text
+
+
+def test_mailboxes_page_add_test_remove(client, simple_settings):
+    from leadengine.outreach.mailboxes import all_mailboxes
+
+    r = client.post("/settings/mailboxes/add", data={"email": "ali@aunseo.com", "password": "app-pass-1",
+                                                     "preset": "google", "daily_cap": "40"})
+    assert "Saved ali@aunseo.com" in r.text
+    box = next(b for b in all_mailboxes(simple_settings) if b.key == "ali@aunseo.com")
+    assert (box.smtp_host, box.imap_host, box.daily_cap, box.password) == ("smtp.gmail.com", "imap.gmail.com", 40, "app-pass-1")
+    assert "app-pass-1" not in r.text and "MAILBOX_ALI_AUNSEO_COM_PASSWORD" in (simple_settings.root / ".env").read_text()
+
+    class FakeConn:
+        def __init__(self, ok=True):
+            self.ok = ok
+
+        def login(self, user, pw):
+            if not self.ok:
+                raise RuntimeError("535 bad credentials")
+
+        def quit(self):
+            pass
+
+        def logout(self):
+            pass
+
+    client.app.state.mailbox_test_factories = {"smtp_factory": lambda b: FakeConn(True),
+                                               "imap_factory": lambda b: FakeConn(False)}
+    page = client.post("/settings/mailboxes/test", data={"email": "ali@aunseo.com"}).text
+    assert "sending works" in page and "reading replies failed: 535 bad credentials" in page
+    client.post("/settings/mailboxes/remove", data={"email": "ali@aunseo.com"})
+    assert all(b.key != "ali@aunseo.com" for b in all_mailboxes(simple_settings))
+    assert "MAILBOX_ALI_AUNSEO_COM_PASSWORD" not in (simple_settings.root / ".env").read_text()

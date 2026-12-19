@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block title %}Mailboxes{% endblock %}{% block body %}
+<p class="small"><a href="/settings">← Settings</a></p>
+<h1>📬 Mailboxes</h1><p class="sub">The email accounts that send your emails and read the replies. Using 3-5 mailboxes (30-50 emails a day each) is safer than one mailbox sending a lot.</p>
+{% if ok %}<p class="ok">✓ {{ ok }}</p>{% endif %}{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<div class="card"><h2>Your mailboxes</h2>{% if not boxes %}<p class="muted">None yet - add one below.</p>{% endif %}
+<table>{% for b in boxes %}<tr><td><b>{{ b.email }}</b><div class="small muted">send: {{ b.smtp_host or '—' }}:{{ b.smtp_port }} · replies: {{ b.imap_host or '—' }}</div>
+ {% for good, msg in results.get(b.key, []) %}<div class="small {{ 'ok' if good else 'warn' }}">{{ '✓' if good else '✗' }} {{ msg }}</div>{% endfor %}</td>
+ <td class="small">{{ b.daily_cap }}/day</td>
+ <td class="small">{{ '✓ can send' if b.can_send else '✗ cannot send' }}<br>{{ '✓ reads replies' if b.can_read else '✗ no replies' }}</td>
+ <td><form method="post" action="/settings/mailboxes/test"><input type="hidden" name="email" value="{{ b.email }}"><button class="btn ghost small">Test</button></form>
+ {% if b.key in extra %}<form method="post" action="/settings/mailboxes/remove" style="margin-top:4px"><input type="hidden" name="email" value="{{ b.email }}"><button class="btn ghost small">Remove</button></form>{% else %}<div class="small muted">main mailbox (Settings below)</div>{% endif %}</td></tr>{% endfor %}</table>
+<p class="small muted">Test only logs in - it does not send any email.</p></div>
+<div class="card" style="margin-top:16px"><h2>Add a mailbox</h2>
+<form method="post" action="/settings/mailboxes/add" class="grid g2" style="gap:12px">
+ <label>Email address<input name="email" type="email" required placeholder="ali@aunseo.com"></label>
+ <label>Password <span class="help" title="For Gmail/Google Workspace use an App Password (Google Account → Security → App passwords). Saved only in the .env file on this computer.">?</span><input name="password" type="password" required autocomplete="new-password"></label>
+ <label>Provider<select name="preset">{% for k, p in presets.items() %}<option value="{{ k }}">{{ p[0] }}</option>{% endfor %}</select></label>
+ <label>Emails per day (max)<input name="daily_cap" type="number" value="30" min="1" max="200"></label>
+ <details style="grid-column:1/-1"><summary class="small muted">Own server / custom settings</summary><div class="grid g2" style="gap:12px;margin-top:8px">
+  <label>SMTP server<input name="smtp_host" placeholder="mail.yourdomain.com"></label><label>SMTP port<input name="smtp_port" type="number" value="587"></label>
+  <label>IMAP server (for replies)<input name="imap_host" placeholder="mail.yourdomain.com"></label><label>Login user (if not the email)<input name="user"></label></div></details>
+ <div><button class="btn">Save mailbox</button></div></form></div>
+{% endblock %}

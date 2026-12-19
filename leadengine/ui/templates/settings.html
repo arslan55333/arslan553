@@ -2,6 +2,7 @@
 <h1>Settings</h1>
 <p class="sub">Everything in one place. Keys and proxies are saved in the <code>.env</code> file on <b>your</b> computer only (never uploaded).
 Each <b>Test</b> button uses a free call — it doesn't spend credits.</p>
+<div class="card" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>📬 Mailboxes</b><div class="small muted">Add the email accounts that send emails and read replies (with a Test button).</div></div><a class="btn" href="/settings/mailboxes">Manage mailboxes</a></div>
 {% if saved %}<p class="ok" style="background:#ecfdf5;border:1px solid #a7f3d0;padding:10px 12px;border-radius:8px">✓ Saved ({{ saved }}). Changes are active right away.</p>{% endif %}
 
 <form method="post" action="/settings/keys" class="card" id="keys" autocomplete="off">
