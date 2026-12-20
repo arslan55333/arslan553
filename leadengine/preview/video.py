@@ -39,7 +39,8 @@ OVERLAY_JS = """(text) => {
     el = document.createElement('div'); el.id = '__le_cap';
     document.documentElement.appendChild(el);
   }
-  el.style.cssText = `position:fixed;left:${10*k}px;right:${10*k}px;bottom:${18*k}px;z-index:2147483647;`
+  // top of the screen: many sites (and our previews) keep a call bar at the bottom
+  el.style.cssText = `position:fixed;left:${10*k}px;right:${10*k}px;top:${70*k}px;z-index:2147483647;`
     + `background:rgba(17,24,39,.92);color:#fff;font:600 ${17*k}px/1.35 -apple-system,Segoe UI,Roboto,Arial,sans-serif;`
     + `padding:${12*k}px ${14*k}px;border-radius:${12*k}px;box-shadow:0 6px 24px rgba(0,0,0,.35)`;
   el.textContent = text;

@@ -207,7 +207,7 @@ def template_copy(f: Facts) -> Copy:
                    if f.rating and f.review_count else "Trusted by local customers.")
     return Copy(
         headline=f"{f.category} in {where}",
-        subheadline=f"{f.name} helps homes and businesses in {town} with {f.category.lower()}. {rating_line}",
+        subheadline=f"{f.name} is a trusted {f.category.lower()} serving homes and businesses in {town}. {rating_line}",
         about=(f"{f.name} serves {', '.join(f.service_area[:4]) or where}. Call or request a quote and we'll "
                "get back to you quickly with a clear plan and price."),
         services=services,
