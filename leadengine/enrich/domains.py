@@ -138,7 +138,8 @@ def name_guesses(name: str, city: str | None = None, limit: int = 4) -> list[str
 async def rdap_lookup(http, domain: str) -> tuple[bool | None, dict[str, Any]]:
     """(registered?, parsed). None = this TLD has no RDAP answer."""
     try:
-        r = await http.request("GET", f"https://rdap.org/domain/{domain}", retries=1, timeout=20,
+        # rdap.org normally answers in 1-2 s; a long wait plus retries made "domains" the slowest scan step (live run 20 Dec 2026)
+        r = await http.request("GET", f"https://rdap.org/domain/{domain}", retries=1, timeout=10,
                                headers={"Accept": "application/rdap+json"})
     except Exception as exc:
         log.info("rdap failed", extra={"data": {"domain": domain, "error": type(exc).__name__}})
@@ -155,7 +156,7 @@ async def rdap_lookup(http, domain: str) -> tuple[bool | None, dict[str, Any]]:
         return None, {}
     if info.get("related"):                      # the registrar's record has the date the owner actually paid until
         try:
-            r2 = await http.request("GET", info["related"], retries=0, timeout=15,
+            r2 = await http.request("GET", info["related"], retries=0, timeout=8,
                                     headers={"Accept": "application/rdap+json"})
             if r2.status_code == 200:
                 reg = parse_rdap(r2.json())
@@ -251,7 +252,10 @@ async def porkbun_available(http, domain: str, key: str, secret: str) -> dict[st
 
 
 async def check_domain(http, domain: str, *, now: datetime | None = None, use_wayback: bool = True,
-                       porkbun: tuple[str, str] = ("", ""), phone: str | None = None) -> dict[str, Any]:
+                       porkbun: tuple[str, str] = ("", ""), phone: str | None = None,
+                       keep_digits: bool = False) -> dict[str, Any]:
+    """``keep_digits`` adds ``_digits`` (all digits on the page) so one check can be reused for several listings
+    with different phones (see ``phone_match_for``); remove the key before storing."""
     now = now or datetime.utcnow()
     if host := on_builder(domain):
         return {"domain": domain, "status": "no_own_domain", "label": "No own domain", "icon": "🔗",
@@ -274,6 +278,8 @@ async def check_domain(http, domain: str, *, now: datetime | None = None, use_wa
     from leadengine.normalize import normalize_phone
     p = normalize_phone(phone)
     out["phone_match"] = bool(p and page and p in (page.get("digits") or ""))
+    if keep_digits:
+        out["_digits"] = (page or {}).get("digits") or ""
     if status in ("expired_grace", "redemption", "pending_delete") and expires:
         # typical ICANN timeline: ~0-45 days grace (registrar), 30 days redemption, 5 days pending delete
         out["owner_can_renew_until"] = (expires + timedelta(days=75)).date().isoformat()
@@ -284,6 +290,17 @@ async def check_domain(http, domain: str, *, now: datetime | None = None, use_wa
             out["confirmed_available"], out["price"] = pb["available"], pb["price"]
     if use_wayback and status != "ok":
         out["wayback"] = await wayback(http, domain)
+    return out
+
+
+def phone_match_for(check: dict[str, Any], phone: str | None) -> dict[str, Any]:
+    """A copy of a (possibly shared) domain check for one listing: its own ``phone_match``, no ``_digits``."""
+    from leadengine.normalize import normalize_phone
+
+    out = {k: v for k, v in check.items() if k != "_digits"}
+    if "_digits" in check:
+        p = normalize_phone(phone)
+        out["phone_match"] = bool(p and p in (check.get("_digits") or ""))
     return out
 
 

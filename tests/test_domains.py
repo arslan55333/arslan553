@@ -129,3 +129,39 @@ def test_service_rescue_page_and_draft(settings, session_factory, make_http):
         with sf() as s:
             f = gather(s, s.get(Business, bid2), {}, {})
         assert "is offline because the domain expired" in template_drafts(f, {})["variants"][0]["body"]
+
+
+def test_same_domain_checked_once_per_run(settings, session_factory, make_http):
+    """Live run 20 Dec 2026: 3 Roto-Rooter listings on one domain were checked 3 times. Now: once, each listing
+    still gets its own phone match."""
+    rdap_calls = []
+
+    def handler(request):
+        url = str(request.url)
+        if url.startswith("https://rdap.org/domain/chain.com"):
+            rdap_calls.append(url)
+            return httpx.Response(200, json=rdap(exp="2030-01-01T00:00:00Z"))
+        if "chain.com" in url:
+            return httpx.Response(200, text="<h1>Chain Plumbing</h1><p>Call (718) 555-0101 today</p>",
+                                  headers={"content-type": "text/html"})
+        return httpx.Response(404)
+
+    with session_factory() as s:
+        repo = Repository(s)
+        a = repo.upsert_business(BusinessRecord(name="Chain A", provider="t", place_id="CA", phone="7185550101",
+                                                website="https://www.chain.com/brooklyn"))
+        b = repo.upsert_business(BusinessRecord(name="Chain B", provider="t", place_id="CB", phone="2125550199",
+                                                website="https://chain.com/manhattan"))
+        s.commit()
+        ids = [a.id, b.id]
+
+    async def go():
+        async with make_http(handler) as http:
+            return await LeadService(settings, session_factory, http).domain_checks(ids)
+    rows = asyncio.run(go())
+    assert len(rdap_calls) == 1 and [r["name"] for r in rows] == ["Chain A", "Chain B"]
+    assert rows[0]["status"] == rows[1]["status"] == "ok"
+    assert rows[0]["phone_match"] is True and rows[1]["phone_match"] is False
+    assert all("_digits" not in r for r in rows)
+    with session_factory() as s:
+        assert "_digits" not in Repository(s).latest_enrichment(ids[0], "domain").payload
