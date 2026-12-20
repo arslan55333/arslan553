@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block title %}Video settings{% endblock %}{% block body %}
+<p class="small"><a href="/settings">← Settings</a></p>
+<h1>🎬 Video audit settings</h1>
+<p class="sub">How each lead's 60-second video looks. Everything here is free.</p>
+{% if ok %}<p class="ok">✓ {{ ok }}</p>{% endif %}{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" action="/settings/video" enctype="multipart/form-data" class="grid g2" style="gap:16px">
+<div class="card"><h2>Your intro (5-10 seconds)</h2>
+ <p class="small">Record yourself once on your phone: <i>“Hi, I'm Arslan from Aun SEO - I made this quick video about your website.”</i> It plays first in every video. People reply much more to a real face.</p>
+ {% if intro %}<p class="ok small">✓ Using {{ intro.name }}</p><label class="small"><input type="checkbox" name="remove_intro" value="1"> remove it</label>{% endif %}
+ <input type="file" name="intro" accept="video/*">
+ {% if not ffmpeg %}<p class="warn small">ffmpeg is missing - run setup.bat again to use an intro clip.</p>{% endif %}</div>
+<div class="card"><h2>Voice and personal touches</h2>
+ <label>Computer voice reads the captions <select name="voice"><option value="false" {{ 'selected' if not cfg.voice }}>Off</option><option value="true" {{ 'selected' if cfg.voice }}>On</option></select></label>
+ <p class="small muted">Voice on this computer: {{ {'windows': 'Windows voices ✓', 'say': 'macOS voices ✓', 'espeak': 'espeak ✓'}.get(engine, 'none found') }}. It sounds like a computer - try it on one lead first.</p>
+ <label>Voice speed (-5 slow … 5 fast) <input type="number" name="voice_rate" min="-5" max="5" value="{{ cfg.voice_rate or 0 }}" style="width:80px"></label>
+ <label>Start with “Hi Mike - I made this for …” card <select name="title_card"><option value="true" {{ 'selected' if cfg.title_card is not defined or cfg.title_card }}>On</option><option value="false" {{ 'selected' if cfg.title_card is defined and not cfg.title_card }}>Off</option></select></label>
+ <label>Say where they rank on Google Maps (and who is #1) <select name="rank_line"><option value="true" {{ 'selected' if cfg.rank_line is not defined or cfg.rank_line }}>On</option><option value="false" {{ 'selected' if cfg.rank_line is defined and not cfg.rank_line }}>Off</option></select></label></div>
+<div><button class="btn">Save</button></div></form>
+{% endblock %}

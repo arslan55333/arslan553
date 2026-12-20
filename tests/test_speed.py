@@ -16,7 +16,7 @@ from leadengine.service import LeadService
 from tests.test_website import FakeSites, _external_mock, chromium_ok  # noqa: F401 (fixture)
 
 
-def test_quick_check_first_full_check_only_for_weak_sites(settings, session_factory, chromium_ok):
+def test_quick_check_first_full_check_only_for_weak_sites(settings, session_factory, chromium_ok):  # noqa: F811
     real_request = HttpClient.request
     psi_calls = []
 

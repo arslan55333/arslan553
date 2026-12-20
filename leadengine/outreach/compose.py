@@ -137,6 +137,9 @@ def template_drafts(f: OutreachFacts, cfg: dict[str, Any], attach: bool = False,
         subject_topic = "website"
 
     intro = f"I was looking at {trade(f.category)} companies in {where(f)} and came across {f.name}."
+    if f.hook:                                   # a true, personal detail (their review, ad, rank) - see facts.hook_line
+        intro = f"{intro} {f.hook}"
+        rating = None if "review" in f.hook else rating      # don't praise the reviews twice
     short_mid = (f"{rating} - but {issue}." if rating else f"One thing stood out: {issue}.")
     short = "\n\n".join([greeting(f), f"{intro} {short_mid}", preview, "Worth a quick look?"])
 

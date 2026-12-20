@@ -175,6 +175,7 @@ base_domain = ""          # per_lead + netlify only: acme-dallas-12.previews.you
 
 # Cold email drafts (Phase 9). Drafts only - nothing is sent unless you turn on [outreach.sending]
 # AND approve each email yourself.
+use_photos = true         # put their own logo (from their site) and their Google listing photo in the preview
 [outreach]
 sender_name = ""          # your name, used in the sign-off
 agency = ""               # empty = [preview] brand_name
@@ -316,6 +317,11 @@ max_age_days = 30         # warn on a lead page when its data is older than this
 
 [video]
 seconds_per_caption = 4   # 60-second video audit: how long each caption stays on screen
+title_card = true         # start with "Hi Mike - I made this short video for <business>"
+rank_line = true          # say where they rank on Google Maps and who is #1 (only when they are not top 3)
+voice = false             # free computer voice reads the captions (Windows voices; Settings -> Video audit)
+voice_rate = 0            # -5 slow ... 5 fast
+intro_clip = ""           # your own 5-10 s intro video (upload it on Settings -> Video audit)
 
 [learning]
 refresh_hours = 24        # "What works" re-learns from your results once a day

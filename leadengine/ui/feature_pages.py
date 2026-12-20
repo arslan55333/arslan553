@@ -232,3 +232,45 @@ def register(app, ctx: dict[str, Any]) -> None:
         jid = jobs.enqueue(sf, "ai_visibility", {"ids": ids})
         return RedirectResponse(f"/visibility?ok={quote(f'Asking the AIs about {len(ids)} lead(s) (paid)')}&job={jid}",
                                 status_code=303)
+
+    # ── Settings -> Video (intro clip, voice) ────────────────────────
+    @app.get("/settings/video", response_class=HTMLResponse)
+    def video_settings(request: Request, ok: str | None = None, error: str | None = None):
+        from leadengine.media import voice as tts
+        from leadengine.media.ffmpeg import ffmpeg_exe
+        from leadengine.preview.video import intro_path
+
+        return render(request, "video_settings.html", cfg=settings.section("video"), intro=intro_path(settings),
+                      engine=tts.engine(), ffmpeg=bool(ffmpeg_exe()), ok=ok, error=error)
+
+    @app.post("/settings/video")
+    async def video_settings_save(intro: UploadFile | None = File(None), remove_intro: bool = Form(False),
+                                  voice: str = Form("false"), title_card: str = Form("true"),
+                                  rank_line: str = Form("true"), voice_rate: int = Form(0)):
+        from leadengine import settings_store as store
+
+        vals: dict[str, Any] = {"voice": voice == "true", "title_card": title_card == "true",
+                                "rank_line": rank_line == "true", "voice_rate": max(-5, min(5, voice_rate))}
+        if remove_intro:
+            vals["intro_clip"] = ""
+        if intro is not None and intro.filename:
+            ext = (intro.filename.rsplit(".", 1)[-1] or "mp4").lower()
+            if ext not in ("mp4", "mov", "webm", "m4v", "mkv"):
+                return RedirectResponse("/settings/video?error=" + quote("Upload an .mp4 / .mov / .webm video"),
+                                        status_code=303)
+            dest = settings.root / "data" / "video" / f"intro.{ext}"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            size = 0
+            with dest.open("wb") as fh:
+                while chunk := await intro.read(1024 * 1024):
+                    size += len(chunk)
+                    if size > 80 * 1024 * 1024:
+                        fh.close()
+                        dest.unlink(missing_ok=True)
+                        return RedirectResponse("/settings/video?error=" + quote("Keep the clip under 80 MB (5-10 seconds)"),
+                                                status_code=303)
+                    fh.write(chunk)
+            vals["intro_clip"] = str(dest.relative_to(settings.root))
+        store.write_overrides(settings.root, {"video": vals})
+        store.reload_into(settings)
+        return RedirectResponse("/settings/video?ok=" + quote("Saved - the next videos use this"), status_code=303)

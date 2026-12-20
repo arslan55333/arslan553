@@ -108,6 +108,7 @@ PLACE_HTML = """<!doctype html><html><body><div role="main">
   <span role="img" aria-label="%(rating)s stars"></span><span aria-label="%(reviews)s reviews">(%(reviews)s)</span></div>
 <button class="DkEaL" jsaction="pane.rating.category">%(category)s</button>
 <button aria-label="%(photos)s photos">See photos</button>
+<button aria-label="Photo of %(name)s"><img src="https://lh3.googleusercontent.com/p/AF1QipFAKE=w408-h306-k-no"></button>
 <button role="tab" aria-label="Overview">Overview</button>
 <button role="tab" aria-label="Reviews for %(name)s" id="revtab">Reviews</button>
 <button data-item-id="address" aria-label="Address: %(street)s, Dallas, TX 75201">%(street)s</button>

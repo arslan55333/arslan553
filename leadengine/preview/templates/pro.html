@@ -23,6 +23,8 @@ a{color:inherit}img{max-width:100%;display:block}
 header.top{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.92);backdrop-filter:saturate(1.6) blur(10px);border-bottom:1px solid var(--line)}
 header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;height:68px}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:-.3px;text-decoration:none}
+.logoimg{height:40px;width:auto;max-width:150px;object-fit:contain;border-radius:6px;background:#fff}
+.hero.photo{background-size:cover;background-position:center}
 .logo .mark{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--brand),var(--deep));color:#fff;display:grid;place-items:center;font-size:16px}
 nav.menu{display:none;gap:22px;font-weight:600;font-size:15px}nav.menu a{text-decoration:none;color:var(--muted)}nav.menu a:hover{color:var(--ink)}
 @media(min-width:980px){nav.menu{display:flex}}
@@ -105,12 +107,12 @@ footer.site .disc{border-top:1px solid #1f2937;margin-top:28px;padding-top:18px;
  <button type="button" onclick="document.getElementById('notes').hidden=false">What's improved?</button></div>
 
 <header class="top"><div class="wrap">
- <a class="logo" href="#"><span class="mark">{{ f.name[:1] }}</span>{{ f.name }}</a>
+ <a class="logo" href="#">{% if f.logo_file %}<img class="logoimg" src="{{ f.logo_file }}" alt="{{ f.name }} logo">{% else %}<span class="mark">{{ f.name[:1] }}</span>{% endif %}{{ f.name }}</a>
  <nav class="menu"><a href="#services">Services</a><a href="#reviews">Reviews</a><a href="#areas">Areas</a><a href="#faq">FAQ</a></nav>
  {% if f.phone_href %}<a class="btn btn-brand" href="{{ f.phone_href }}">{{ icon('phone') }}<span class="num">{{ f.phone }}</span><span class="callw">Call</span></a>{% else %}<a class="btn btn-brand" href="#quote">{{ c.cta }}</a>{% endif %}
 </div></header>
 
-<div class="hero"><div class="wrap">
+<div class="hero{{ ' photo' if f.hero_file }}"{% if f.hero_file %} style="background-image:linear-gradient(140deg,rgba(15,23,42,.86),rgba(30,27,75,.72)),url('{{ f.hero_file }}')"{% endif %}><div class="wrap">
  <div>
   <span class="eyebrow">{{ icon('pin') }} {{ f.category }}{% if f.city %} in {{ f.city }}, {{ f.state }}{% endif %}</span>
   <h1>{{ c.headline }}</h1>

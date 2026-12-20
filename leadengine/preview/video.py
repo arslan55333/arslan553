@@ -1,11 +1,14 @@
-"""60-second video audit (free): a phone-size screen recording with captions.
+"""60-second video audit (free): a phone-size screen recording with captions - personal to each lead.
 
-Part 1 - their website on a phone, slowly scrolling, captions name the real problems we found.
-Part 2 - the free new design (their preview), same phone, "here's what it could look like".
+0. (optional) YOUR intro clip - record 5-10 seconds once (Settings -> Video), it plays first in every video
+1. a title card: "Hi Mike - I made this short video for Lone Star Plumbing" + where they rank on Google Maps
+2. their website on a phone, slowly scrolling; captions name the real problems we found
+3. the free new design (their preview), same phone, "here's what it could look like"
+(optional) a free computer voice reads the captions (Windows voices / macOS / espeak - no paid service)
 
-Recorded with the headless browser (Playwright's own video recorder - no paid service). The .webm plays
-in Chrome, Edge, Firefox and Android; if ffmpeg is installed an .mp4 copy is made too (iPhone/Outlook).
-Hosted next to the preview: <public site>/<slug>/video/  (a small page with the player + a poster image).
+Recorded with the headless browser (Playwright's video recorder). With ffmpeg (bundled by setup.bat via
+imageio-ffmpeg) the result is an .mp4 (plays on iPhones and in Outlook) with the voice and intro mixed in;
+otherwise a .webm. Hosted next to the preview: <public site>/<slug>/video/  (player page + poster image).
 """
 
 from __future__ import annotations
@@ -13,22 +16,25 @@ from __future__ import annotations
 import asyncio
 import html
 import os
-import shutil
-import subprocess
+import time
 from pathlib import Path
 from typing import Any, Callable
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from leadengine.config import Settings
 from leadengine.db.models import Business
 from leadengine.db.repo import Repository
 from leadengine.log import get_logger
+from leadengine.media.ffmpeg import ffmpeg_exe
+from leadengine.media.ffmpeg import run as ffmpeg_run
 from leadengine.preview.builder import slugify
 
 log = get_logger("video")
 
 PHONE = {"width": 390, "height": 844}
+VIDEO_SIZE = {"width": 780, "height": 1688}        # recorded at 2x for a sharp picture
 IPHONE_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
              "Version/17.5 Mobile/15E148 Safari/604.1")
 OVERLAY_JS = """(text) => {
@@ -47,63 +53,121 @@ OVERLAY_JS = """(text) => {
 }"""
 
 
-def captions_for(b: Business, website: dict[str, Any] | None, has_preview: bool) -> tuple[list[str], list[str]]:
-    """(captions over their site, captions over the preview) - short, plain English."""
+def captions_for(b: Business, website: dict[str, Any] | None, has_preview: bool,
+                 rank_line: str | None = None) -> tuple[list[str], list[str]]:
+    """(captions over their site, captions over the preview) - short, plain English, only real findings."""
     site: list[str] = [f"{b.name}: your website on a phone - how most customers see it"]
     reasons = [r for r in (website or {}).get("reasons") or [] if isinstance(r, str)]
     for r in reasons[:4]:
         site.append(r[0].upper() + r[1:] if r else r)
     if b.website_score is not None:
         site.append(f"Overall score: {b.website_score}/100 - each problem can cost you calls")
+    if rank_line:
+        site.append(rank_line)
     prev = [f"Here's a free new design we made for {b.name}", "Fast on phones, tap-to-call at the top, reviews up front",
             "Want it? Just reply to the email - no cost to look"] if has_preview else []
     return site, prev
 
 
-async def _scroll_with_captions(page, captions: list[str], seconds_each: float, *, step_ms: int = 200) -> None:
-    height = await page.evaluate("() => Math.max(document.body.scrollHeight, document.documentElement.scrollHeight)")
-    view = PHONE["height"]
-    total_steps = max(1, int(len(captions) * seconds_each * 1000 / step_ms))
-    per_step = max(0, (height - view)) / total_steps
-    steps_each = max(1, total_steps // max(1, len(captions)))
-    for i in range(total_steps):
-        if i % steps_each == 0 and i // steps_each < len(captions):
-            try:
-                await page.evaluate(OVERLAY_JS, captions[i // steps_each])
-            except Exception:                         # noqa: BLE001 - a navigation mid-way must not stop the video
-                pass
-        await page.evaluate(f"() => window.scrollBy(0, {per_step:.1f})")
-        await page.wait_for_timeout(step_ms)
+def title_card(greeting: str, name: str, line: str | None, agency: str) -> str:
+    e = html.escape
+    sub = f"<p class='l'>{e(line)}</p>" if line else ""
+    return ("<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<style>body{margin:0;height:100vh;display:flex;flex-direction:column;justify-content:center;padding:0 28px;"
+            "background:linear-gradient(160deg,#1e1b4b,#4338ca 60%,#6366f1);color:#fff;"
+            "font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif}h1{font-size:38px;margin:0 0 14px}"
+            ".s{font-size:19px;opacity:.9;margin:0}.n{font-size:30px;font-weight:800;margin:6px 0 22px;line-height:1.15}"
+            ".l{font-size:18px;background:rgba(255,255,255,.14);padding:14px 16px;border-radius:14px;line-height:1.4}"
+            ".f{position:fixed;bottom:28px;left:28px;right:28px;font-size:14px;opacity:.75}</style></head><body>"
+            f"<h1>{e(greeting)} 👋</h1><p class='s'>I made this short video for</p><p class='n'>{e(name)}</p>{sub}"
+            f"<div class='f'>60-second website check{(' · ' + e(agency)) if agency else ''}</div></body></html>")
+
+
+async def _show(page, captions: list[str], durations: list[float], marks: list[float], t0: float,
+                *, scroll: bool = True, step_ms: int = 200) -> None:
+    """Show each caption for its duration while slowly scrolling; remember when each caption appeared."""
+    try:
+        height = await page.evaluate("() => Math.max(document.body.scrollHeight, document.documentElement.scrollHeight)")
+    except Exception:                                 # noqa: BLE001
+        height = PHONE["height"]
+    total_steps = max(1, int(sum(durations) * 1000 / step_ms))
+    per_step = max(0, height - PHONE["height"]) / total_steps if scroll else 0
+    for text, secs in zip(captions, durations):
+        try:
+            await page.evaluate(OVERLAY_JS, text)
+        except Exception:                             # noqa: BLE001 - a navigation mid-way must not stop the video
+            pass
+        marks.append(time.monotonic() - t0)
+        for _ in range(max(1, int(secs * 1000 / step_ms))):
+            if per_step:
+                await page.evaluate(f"() => window.scrollBy(0, {per_step:.1f})")
+            await page.wait_for_timeout(step_ms)
+
+
+def _voice_lines(greeting: str, name: str, line: str | None, site_caps: list[str], prev_caps: list[str]) -> list[str]:
+    title = f"{greeting}. I made this short video for {name}." + (f" {line}" if line else "")
+    return [title] + site_caps + prev_caps
 
 
 async def record_video(browser, out_dir: Path, *, site_url: str | None, preview_url: str | None,
                        site_captions: list[str], preview_captions: list[str], seconds_each: float = 4.0,
-                       timeout_ms: int = 30000) -> dict[str, Any]:
+                       timeout_ms: int = 30000, title: dict[str, Any] | None = None,
+                       voice: Callable[[str, Path], Path] | None = None, intro_clip: Path | None = None) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
-    ctx = await browser.new_context(viewport=PHONE, is_mobile=True, has_touch=True, user_agent=IPHONE_UA,
-                                    record_video_dir=str(out_dir), record_video_size=PHONE)
+    # 1) the voice first (if on): each caption stays on screen as long as its sentence takes
+    voice_files: list[Path] = []
+    durations: list[float] = []
+    lines = _voice_lines(title["greeting"], title["name"], title.get("line"), site_captions, preview_captions) \
+        if title else site_captions + preview_captions
+    if voice is not None:
+        from leadengine.media.ffmpeg import duration
+        for i, text in enumerate(lines):
+            try:
+                f = await asyncio.to_thread(voice, text, out_dir / "voice" / f"{i:02d}.wav")
+                voice_files.append(f)
+                durations.append(max(seconds_each, duration(f) + 0.5))
+            except Exception as exc:                  # noqa: BLE001 - no voice -> silent video
+                log.warning("voice failed", extra={"data": {"error": str(exc)[:160]}})
+                voice_files, durations = [], []
+                break
+    if not durations:
+        durations = [seconds_each] * len(lines)
+    title_secs = durations[0] if title else 0.0
+    site_secs = durations[1 if title else 0:][:len(site_captions)]
+    prev_secs = durations[(1 if title else 0) + len(site_captions):]
+
+    ctx = await browser.new_context(viewport=PHONE, device_scale_factor=2, is_mobile=True, has_touch=True,
+                                    user_agent=IPHONE_UA, record_video_dir=str(out_dir), record_video_size=VIDEO_SIZE)
     page = await ctx.new_page()
+    t0 = time.monotonic()
+    marks: list[float] = []
     shown: list[str] = []
     poster = out_dir / "poster.jpg"
     try:
+        if title:
+            await page.set_content(title_card(title["greeting"], title["name"], title.get("line"), title.get("agency", "")))
+            marks.append(time.monotonic() - t0)
+            await page.wait_for_timeout(int(title_secs * 1000))
+            shown.append("title card")
         if site_url:
             try:
                 await page.goto(site_url, wait_until="domcontentloaded", timeout=timeout_ms)
                 await page.wait_for_timeout(1500)
-                await _scroll_with_captions(page, site_captions, seconds_each)
+                await _show(page, site_captions, site_secs, marks, t0)
                 shown += site_captions
             except Exception as exc:                  # noqa: BLE001 - a dead site is itself the message
                 await page.set_content(f"<body style='margin:0;display:flex;align-items:center;justify-content:center;"
                                        f"height:100vh;font:20px Arial;background:#fee2e2;color:#991b1b;text-align:center'>"
                                        f"<div>Your website did not load<br><small>{html.escape(str(exc)[:80])}</small></div></body>")
-                await page.evaluate(OVERLAY_JS, "Your website did not open on a phone just now")
-                await page.wait_for_timeout(int(seconds_each * 1000))
+                n_before = len(marks)
+                await _show(page, ["Your website did not open on a phone just now"], [seconds_each], marks, t0, scroll=False)
+                marks.extend([marks[-1]] * (len(site_captions) - (len(marks) - n_before)))
                 shown.append("site did not load")
         if preview_url:
             await page.goto(preview_url, wait_until="domcontentloaded", timeout=timeout_ms)
             await page.wait_for_timeout(1200)
             await page.screenshot(path=str(poster), type="jpeg", quality=80)
-            await _scroll_with_captions(page, preview_captions, seconds_each)
+            await _show(page, preview_captions, prev_secs, marks, t0)
             shown += preview_captions
         elif site_url and not poster.exists():
             await page.evaluate("() => window.scrollTo(0, 0)")
@@ -115,23 +179,72 @@ async def record_video(browser, out_dir: Path, *, site_url: str | None, preview_
     webm = out_dir / "audit.webm"
     if raw and raw.exists() and raw != webm:
         raw.replace(webm)
-    mp4 = to_mp4(webm)
+    seconds = round(time.monotonic() - t0)
+    mp4 = None
+    if webm.exists() and ffmpeg_exe():
+        try:
+            mp4 = await asyncio.to_thread(assemble, webm, out_dir / "audit.mp4",
+                                          voice=list(zip(marks, voice_files)) if voice_files else None,
+                                          intro=intro_clip if intro_clip and Path(intro_clip).exists() else None)
+        except Exception as exc:                      # noqa: BLE001 - keep the .webm
+            log.warning("mp4 assembly failed", extra={"data": {"error": str(exc)[:200]}})
     return {"webm": str(webm) if webm.exists() else None, "mp4": str(mp4) if mp4 else None,
-            "poster": str(poster) if poster.exists() else None, "captions": shown,
-            "seconds": round(len(shown) * seconds_each)}
+            "poster": str(poster) if poster.exists() else None, "captions": shown, "seconds": seconds,
+            "voice": bool(voice_files) and mp4 is not None, "intro": bool(intro_clip) and mp4 is not None}
+
+
+def _has_audio(path: Path) -> bool:
+    import subprocess
+
+    out = subprocess.run([ffmpeg_exe(), "-i", str(path)], capture_output=True, text=True,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stderr
+    return "Audio:" in out
+
+
+def assemble(webm: Path, mp4: Path, *, voice: list[tuple[float, Path]] | None = None, intro: Path | None = None) -> Path:
+    """webm (+ voice clips at their caption times) -> H.264/AAC mp4, with your intro clip in front."""
+    from leadengine.media.ffmpeg import duration
+
+    W, H = VIDEO_SIZE["width"], VIDEO_SIZE["height"]
+    main = mp4.with_name("main.mp4") if intro else mp4
+    args = ["-i", str(webm)]
+    if voice:
+        for _, f in voice:
+            args += ["-i", str(f)]
+        parts = [f"[{i + 1}:a]adelay={int(at * 1000)}|{int(at * 1000)}[a{i}]" for i, (at, _) in enumerate(voice)]
+        mix = "".join(f"[a{i}]" for i in range(len(voice))) + f"amix=inputs={len(voice)}:normalize=0[aout]"
+        args += ["-filter_complex", ";".join(parts + [mix]), "-map", "0:v", "-map", "[aout]", "-c:a", "aac", "-b:a", "96k"]
+    else:
+        args += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-map", "0:v", "-map", "1:a", "-shortest",
+                 "-c:a", "aac", "-b:a", "64k"]
+    args += ["-vf", f"scale={W}:{H},fps=25", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
+             "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(main)]
+    ffmpeg_run(args)
+    if not intro:
+        return mp4
+    extra: list[str] = []
+    a0 = "[0:a]"
+    if not _has_audio(intro):
+        extra = ["-f", "lavfi", "-t", f"{max(0.5, duration(intro)):.2f}", "-i", "anullsrc=r=44100:cl=stereo"]
+        a0 = "[2:a]"
+    fc = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black,"
+          f"setsar=1,fps=25,format=yuv420p[v0];[1:v]setsar=1,fps=25,format=yuv420p[v1];"
+          f"{a0}aresample=44100,aformat=channel_layouts=stereo[x0];[1:a]aresample=44100,aformat=channel_layouts=stereo[x1];"
+          "[v0][x0][v1][x1]concat=n=2:v=1:a=1[v][a]")
+    ffmpeg_run(["-i", str(intro), "-i", str(main), *extra, "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                "-b:a", "96k", "-movflags", "+faststart", str(mp4)])
+    main.unlink(missing_ok=True)
+    return mp4
 
 
 def to_mp4(webm: Path) -> Path | None:
-    """An .mp4 copy for iPhones/Outlook, only if ffmpeg is installed (skipped otherwise)."""
-    ff = shutil.which("ffmpeg")
-    if not ff or not webm.exists():
+    """An .mp4 copy (iPhones/Outlook) when ffmpeg is available."""
+    if not webm.exists() or not ffmpeg_exe():
         return None
-    mp4 = webm.with_suffix(".mp4")
     try:
-        subprocess.run([ff, "-y", "-loglevel", "error", "-i", str(webm), "-c:v", "libx264", "-preset", "veryfast",
-                        "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", str(mp4)], check=True, timeout=180)
-        return mp4
-    except (subprocess.SubprocessError, OSError) as exc:
+        return assemble(webm, webm.with_suffix(".mp4"))
+    except Exception as exc:                          # noqa: BLE001
         log.warning("mp4 copy failed", extra={"data": {"error": str(exc)[:200]}})
         return None
 
@@ -149,13 +262,60 @@ def player_page(name: str, has_mp4: bool) -> str:
             "<p style='max-width:390px;text-align:center'>Questions? Just reply to the email.</p></body></html>")
 
 
+def rank_line_for(session: Session, b: Business) -> str | None:
+    """'On Google Maps for "plumber" you show at #9 - Big D Drain is #1' (only when they are not in the top 3)."""
+    from leadengine.db.models import Search, SearchResult
+
+    row = session.execute(select(Search.id, Search.keyword, SearchResult.rank)
+                          .join(SearchResult, SearchResult.search_id == Search.id)
+                          .where(SearchResult.business_id == b.id).order_by(Search.id.desc()).limit(1)).first()
+    if not row or not row.rank or row.rank <= 3:
+        return None
+    top = session.execute(select(Business.name).join(SearchResult, SearchResult.business_id == Business.id)
+                          .where(SearchResult.search_id == row.id, SearchResult.rank == 1)).scalar()
+    tail = f" - {top} is #1" if top and top != b.name else ""
+    return f"On Google Maps for \"{row.keyword}\" you show at #{row.rank}{tail}"
+
+
+def greeting_for(b: Business) -> str:
+    from leadengine.outreach.facts import first_name
+
+    name = first_name(b.owner_name)
+    return f"Hi {name}" if name else "Hi there"
+
+
+def make_voice(settings: Settings, say: Callable[[str], None] = lambda m: None):
+    cfg = settings.section("video")
+    if not cfg.get("voice", False):
+        return None
+    from leadengine.media import voice as tts
+
+    if not tts.engine():
+        say("  no free voice engine on this computer - videos are silent")
+        return None
+    name, rate = str(cfg.get("voice_name", "")), int(cfg.get("voice_rate", 0))
+    return lambda text, path: tts.speak(text, path, voice=name, rate=rate)
+
+
+def intro_path(settings: Settings) -> Path | None:
+    raw = settings.section("video").get("intro_clip")
+    if not raw:
+        return None
+    p = Path(str(raw))
+    p = p if p.is_absolute() else settings.root / p
+    return p if p.exists() else None
+
+
 async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[int], *,
-                       say: Callable[[str], None] = lambda m: None, browser=None) -> dict[str, Any]:
+                       say: Callable[[str], None] = lambda m: None, browser=None, voice=None) -> dict[str, Any]:
     from leadengine.preview.hosting import PublicSite, hosting_mode
 
     cfg = settings.section("video")
     out_root = settings.root / "data" / "videos"
     made, skipped, failed = 0, 0, 0
+    voice = voice if voice is not None else make_voice(settings, say)
+    intro = intro_path(settings)
+    agency = settings.section("preview").get("brand_name") or settings.section("outreach").get("agency") or ""
     own = browser is None
     pw = None
     if own:
@@ -183,13 +343,17 @@ async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[
                     skipped += 1
                     say(f"  {b.name}: no website and no preview yet - build the preview first")
                     continue
+                rank_line = rank_line_for(s, b) if cfg.get("rank_line", True) else None
                 site_caps, prev_caps = captions_for(b, web, bool(preview_url))
+                title = {"greeting": greeting_for(b), "name": b.name, "line": rank_line, "agency": agency} \
+                    if cfg.get("title_card", True) else None
                 slug = prev.get("slug") or f"{slugify(b.name)}-{slugify(b.city or '', 20)}".strip("-") + f"-{b.id}"
-                name = b.name
+                name, website = b.name, b.website
             try:
                 res = await asyncio.wait_for(record_video(
-                    browser, out_root / slug, site_url=b.website, preview_url=preview_url, site_captions=site_caps,
-                    preview_captions=prev_caps, seconds_each=float(cfg.get("seconds_per_caption", 4))), timeout=240)
+                    browser, out_root / slug, site_url=website, preview_url=preview_url, site_captions=site_caps,
+                    preview_captions=prev_caps, seconds_each=float(cfg.get("seconds_per_caption", 4)), title=title,
+                    voice=voice, intro_clip=intro), timeout=420)
             except Exception as exc:                  # noqa: BLE001
                 failed += 1
                 say(f"  {name}: video failed ({str(exc)[:100]})")
@@ -207,7 +371,8 @@ async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[
                 s.commit()
             rows.append({"id": bid, "slug": slug, **payload})
             made += 1
-            say(f"  {name}: video ready ({res['seconds']} s)")
+            say(f"  {name}: video ready ({res['seconds']} s{', voice' if res.get('voice') else ''}"
+                f"{', your intro' if res.get('intro') else ''})")
     finally:
         if own:
             await browser.close()

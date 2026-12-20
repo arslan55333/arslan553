@@ -315,6 +315,7 @@ def parse_place_dom(dom: dict[str, Any], now: datetime) -> dict[str, Any]:
         "hours_label": dom.get("hours_label") or None,
         "claimed": claimed,
         "photo_count": photo_count,
+        "hero_photo": big_photo(dom.get("hero_img")),
         "recent_review_dates": [d.date().isoformat() for d in sorted(dates, reverse=True)] or None,
         "last_review_at": max(dates) if dates else None,
         "owner_response_rate": round(owner_rate, 2) if owner_rate is not None else None,
@@ -325,3 +326,10 @@ def parse_place_dom(dom: dict[str, Any], now: datetime) -> dict[str, Any]:
 def is_blocked_page(url: str, text: str) -> bool:
     """Google's captcha / unusual-traffic interstitial."""
     return "/sorry/" in url or "unusual traffic from your computer network" in text.lower()
+
+
+def big_photo(url: str | None) -> str | None:
+    """Google listing photo URL at a size good for a website hero (…=w408-h306-k-no -> =w1600-h1000-k-no)."""
+    if not url or "googleusercontent.com" not in url or "streetview" in url:
+        return None
+    return re.sub(r"=w\d+-h\d+[^/?#]*$", "=w1600-h1000-k-no", url) if re.search(r"=w\d+-h\d+", url) else url

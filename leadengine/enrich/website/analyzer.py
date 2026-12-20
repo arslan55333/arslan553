@@ -85,6 +85,9 @@ class WebsiteAnalyzer:
             flags.append("redirects_elsewhere")
 
         html = analyze_html(page.html, self.today.year)
+        if html.logo:
+            from urllib.parse import urljoin
+            html.logo = urljoin(page.final_url, html.logo)
         from leadengine.enrich.website.agency import detect_agency
         agency = detect_agency(page.html)
         if html.parked:

@@ -83,6 +83,21 @@ class PreviewBuilder:
         self.renderer = renderer
         self.out_dir = out_dir or settings.root / "data" / "previews"
 
+    async def _asset(self, url: str | None, folder: Path, name: str, max_bytes: int = 2_000_000) -> str | None:
+        """Download one image into the preview folder; returns the file name or None."""
+        if not url or not url.startswith(("http://", "https://")):
+            return None
+        try:
+            r = await self.http.request("GET", url, timeout=15, retries=0)
+        except Exception:                      # noqa: BLE001 - a missing picture never stops the preview
+            return None
+        ctype = (r.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if r.status_code != 200 or not ctype.startswith("image/") or not 200 < len(r.content) <= max_bytes:
+            return None
+        ext = {"image/png": "png", "image/svg+xml": "svg", "image/webp": "webp", "image/gif": "gif"}.get(ctype, "jpg")
+        (folder / f"{name}.{ext}").write_bytes(r.content)
+        return f"{name}.{ext}"
+
     @property
     def brand(self) -> dict[str, str]:
         return {"name": self.cfg.get("brand_name") or "Your Agency", "url": self.cfg.get("brand_url", ""),
@@ -101,6 +116,9 @@ class PreviewBuilder:
         folder = self.out_dir / slug
         site = folder / "site"
         site.mkdir(parents=True, exist_ok=True)
+        if self.cfg.get("use_photos", True) and self.http is not None:      # their own logo + Google listing photo
+            facts.logo_file = await self._asset(facts.logo_url, site, "logo")
+            facts.hero_file = await self._asset(facts.hero_photo, site, "hero")
         shot = None
         if style == "pro" and facts.current_screenshot and Path(facts.current_screenshot).is_file():
             shutil.copyfile(facts.current_screenshot, site / "current.jpg")    # "your current homepage" in the notes

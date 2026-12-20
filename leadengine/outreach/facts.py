@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from leadengine.db.models import Business, SearchResult
+from leadengine.db.models import Business, SearchResult, utcnow
 from leadengine.db.repo import Repository
 from leadengine.normalize import is_shared_domain, normalize_domain
 
@@ -73,6 +73,7 @@ class OutreachFacts:
     fake_line: str | None = None        # e.g. "2 of the listings above you on Google Maps look fake"
     unclaimed_line: str | None = None   # "your Google listing isn't claimed — anyone can change your phone number"
     page1_line: str | None = None       # "X holds 3 spots on page 1 (ads + map + organic) — you don't show up"
+    hook: str | None = None             # personal first line from a real detail (a 5-star review, their ad, rank, years)
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -216,7 +217,49 @@ def gather(session: Session, biz: Business, cfg: dict[str, Any], brand: dict[str
         nap_line=nap_line((cit.payload or {}) if cit else {}),
         page1_line=_page1_line(ads_p),
         domain_line=domain_line((dom.payload or {}) if dom else {}),
+        hook=hook_line(session, biz, keywords[0] if keywords else None),
     )
+
+
+def _short_quote(text: str, words: int = 9) -> str:
+    w = re.sub(r"\s+", " ", text or "").strip().split(" ")
+    q = " ".join(w[:words]).rstrip(",.;:!?-")
+    return q + ("…" if len(w) > words else "")
+
+
+def hook_line(session: Session, biz: Business, keyword: str | None) -> str | None:
+    """One personal, TRUE opening line built from what we actually saw - never invented.
+
+    Order: a recent 5-star review (quoted briefly, first name only) > their Google ad > a top-3 Maps spot >
+    years in business from their own website."""
+    repo = Repository(session)
+    reviews = []
+    for kind in ("maps_activity", "reviews"):
+        e = repo.latest_enrichment(biz.id, kind, fresh_only=False)
+        p = (e.payload or {}) if e else {}
+        reviews += list(p.get("top_reviews") or []) + list(p.get("good_reviews") or [])
+    five = [r for r in reviews if (r.get("rating") or 0) >= 5 and len(r.get("text") or "") >= 30]
+    if five:
+        r = five[0]
+        who = (r.get("author") or "").split()[0] if r.get("author") and r.get("author") != "Google reviewer" else None
+        who = who if who and who.isalpha() else None
+        quote = _short_quote(r["text"])
+        return (f"I read {who}'s 5-star review (\"{quote}\") - your customers clearly like you." if who
+                else f"I read one of your 5-star reviews (\"{quote}\") - your customers clearly like you.")
+    if biz.ads_status == "Active" and keyword:
+        return f"I saw your Google ad when I searched \"{keyword}\"."
+    from leadengine.db.models import Search, SearchResult
+    if keyword:
+        rank = session.scalar(select(SearchResult.rank).join(Search, Search.id == SearchResult.search_id)
+                              .where(SearchResult.business_id == biz.id, Search.keyword == keyword)
+                              .order_by(Search.id.desc()).limit(1))
+        if rank and rank <= 3:
+            return f"You came up #{rank} on Google Maps for \"{keyword}\" - nice work."
+    info = repo.latest_enrichment(biz.id, "site_info", fresh_only=False)
+    year = ((info.payload or {}) if info else {}).get("founded_year")
+    if isinstance(year, int) and 1900 < year < utcnow().year - 4:
+        return f"Serving {biz.city or 'your area'} since {year} is impressive."
+    return None
 
 
 def domain_line(d: dict) -> str | None:

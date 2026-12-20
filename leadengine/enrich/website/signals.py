@@ -32,6 +32,7 @@ class HtmlSignals:
     tel_links: int = 0
     phone_in_text: bool = False
     phones: list[str] = field(default_factory=list)      # numbers on the page (tel: links first), 10 digits
+    logo: str | None = None                             # their logo image (absolute URL) for the preview
     forms: int = 0
     quote_form: bool = False
     cta_phrases: list[str] = field(default_factory=list)
@@ -117,6 +118,7 @@ def analyze_html(html: str, current_year: int) -> HtmlSignals:
     found += [re.sub(r"\D", "", m.group(0))[-10:]
               for m in re.finditer(r"\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b", text)]
     s.phones = [p for p in dict.fromkeys(found) if len(p) == 10][:5]
+    s.logo = find_logo(soup)
     s.cta_phrases = sorted({m.group(1).lower() for m in _CTA_RE.finditer(text)})[:10]
     s.reviews_section = bool(_REVIEW_WORDS.search(text))
     s.parked = bool(_PARKED_RE.search(text)) and s.word_count < 400
@@ -156,3 +158,17 @@ OUTDATED_TECH = {
     "MooTools": "MooTools (2000s library)",
     "Web.com Builder": "Web.com template builder",
 }
+
+
+def find_logo(soup) -> str | None:
+    """Their logo: an <img> whose src/alt/class/id says "logo" (header first), else a big touch icon."""
+    for img in soup.find_all("img", src=True):
+        hay = " ".join([img.get("src", ""), img.get("alt", ""), " ".join(img.get("class") or []), img.get("id", "")])
+        if re.search(r"logo", hay, re.I) and not re.search(r"(facebook|google|yelp|bbb|angi|homeadvisor|visa|paypal)",
+                                                          hay, re.I):
+            return img["src"].strip()
+    for link in soup.find_all("link", href=True):
+        rel = " ".join(link.get("rel") or []).lower()
+        if "apple-touch-icon" in rel:
+            return link["href"].strip()
+    return None

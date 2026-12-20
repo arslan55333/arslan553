@@ -52,6 +52,11 @@ class Facts:
     current_speed: int | None = None
     current_screenshot: str | None = None
     improvements: list[str] = field(default_factory=list)
+    # their own pictures (downloaded into the preview folder by the builder)
+    logo_url: str | None = None          # from their website
+    hero_photo: str | None = None        # top photo of their Google listing
+    logo_file: str | None = None
+    hero_file: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -166,6 +171,7 @@ def gather_facts(b: Business, activity: dict[str, Any] | None, *, site_info: dic
         current_site=None if no_site else b.website, current_score=b.website_score,
         current_speed=((website or {}).get("pagespeed") or {}).get("performance"),
         current_screenshot=b.screenshot_path, improvements=improvements(website, no_site),
+        logo_url=((website or {}).get("html") or {}).get("logo"), hero_photo=(activity or {}).get("hero_photo"),
     )
 
 
