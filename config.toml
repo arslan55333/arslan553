@@ -93,6 +93,7 @@ max_pages = 40            # pages fetched per site (free; Firecrawl only for the
 enabled = true            # check the domain of every shortlisted business during scans
 guesses = true            # businesses with no website: try name-based domains, kept only if the Wayback Machine saw a site
 guess_min_reviews = 10
+concurrency = 4           # domain checks at the same time; a domain shared by several listings (chains) is checked once per run
 # optional: PORKBUN_API_KEY + PORKBUN_SECRET_KEY (Settings page) confirm "available" + the price
 
 # Google listing profile (claimed?, categories, attributes, posts, description, star histogram)

@@ -1567,8 +1567,12 @@ class LeadService:
                             on_progress: Callable[[str], None] | None = None) -> list[dict]:
         """Domain Rescue per business (cached 7 days): expired / grace / redemption / pending delete / available /
         taken by a domainer / expiring soon / site down. Businesses without a website get name-based guesses
-        (antsjunkremoval.com …) that only count when the Wayback Machine shows a site there before."""
-        from leadengine.enrich.domains import check_domain, domain_of_site, name_guesses, rescue_rank
+        (antsjunkremoval.com …) that only count when the Wayback Machine shows a site there before.
+
+        Speed (live run 20 Dec 2026: "domains" was the slowest step): a domain shared by several listings
+        (chains, franchises) is checked once per run, and up to ``[domains] concurrency`` checks run at once."""
+        from leadengine.enrich.domains import (check_domain, domain_of_site, name_guesses, on_builder, phone_match_for,
+                                               registrable, rescue_rank)
         from leadengine.normalize import is_shared_domain
 
         say = on_progress or (lambda _m: None)
@@ -1576,51 +1580,77 @@ class LeadService:
         guesses = cfg.get("guesses", True) if guesses is None else guesses
         min_rev = int(cfg.get("guess_min_reviews", 10))
         pork = (self.settings.porkbun_keys.get("key", ""), self.settings.porkbun_keys.get("secret", ""))
-        rows = []
-        for bid in business_ids:
+        sem = asyncio.Semaphore(max(1, int(cfg.get("concurrency", 4))))
+        memo: dict[str, asyncio.Future] = {}
+
+        async def shared_check(dom: str, label: str = "domain") -> dict:
+            key = dom if on_builder(dom) else registrable(dom)
+            if key not in memo:
+                say(f"  {label}: {dom}")
+
+                async def run() -> dict:
+                    async with sem:
+                        return await check_domain(self.http, dom, porkbun=pork, keep_digits=True)
+                memo[key] = asyncio.ensure_future(run())
+            else:
+                say(f"  {label}: {dom} (same domain, checked once)")
+            return await memo[key]
+
+        async def one(biz) -> dict | None:
+            dom = domain_of_site(biz.website)
+            if dom and not is_shared_domain(dom):
+                result = phone_match_for(await shared_check(dom), biz.phone)
+                result["source"] = "listing"
+                return result
+            if not (guesses and (biz.review_count or 0) >= min_rev):
+                return None
+            found = []
+            for g in name_guesses(biz.name, biz.city):
+                r = phone_match_for(await shared_check(g, "domain guess"), biz.phone)
+                wb = r.get("wayback") or {}
+                if r["status"] in ("available", "for_sale", "pending_delete", "redemption", "expired_grace") \
+                        and wb.get("captures"):
+                    r["source"] = "guess (seen on the Wayback Machine)"
+                    found.append(r)
+                elif r["status"] in ("ok", "expiring_soon") and (r.get("page") or {}).get("loads") and \
+                        biz.phone and _phone_on(biz.phone, r):
+                    r["source"] = "guess — the business's own site, missing from its Google listing"
+                    r["status"], r["label"], r["icon"] = "missing_from_listing", "Site not linked on Google", "🔗"
+                    r["action"] = "Their site works but the Google listing has no website link — easy quick win."
+                    found.append(r)
+            return sorted(found, key=rescue_rank)[0] if found else None
+
+        order: list[int] = []
+        done: dict[int, dict] = {}
+        todo = []
+        for bid in business_ids:                       # 1. cached answers (fast)
             with self._sf() as session:
                 repo = Repository(session)
                 biz = repo.get_business(bid)
                 if biz is None:
                     continue
+                order.append(bid)
                 cached = None if refresh else repo.latest_enrichment(bid, "domain")
                 if cached is not None:
-                    rows.append({"id": bid, "name": biz.name, "cached": True, **cached.payload})
+                    done[bid] = {"id": bid, "name": biz.name, "cached": True, **cached.payload}
                     continue
                 session.expunge(biz)
-            dom = domain_of_site(biz.website)
-            result: dict | None = None
-            if dom and not is_shared_domain(dom):
-                say(f"  domain: {dom}")
-                result = await check_domain(self.http, dom, porkbun=pork, phone=biz.phone)
-                result["source"] = "listing"
-            elif guesses and (biz.review_count or 0) >= min_rev:
-                found = []
-                for g in name_guesses(biz.name, biz.city):
-                    say(f"  domain guess: {g}")
-                    r = await check_domain(self.http, g, porkbun=pork, phone=biz.phone)
-                    wb = r.get("wayback") or {}
-                    if r["status"] in ("available", "for_sale", "pending_delete", "redemption", "expired_grace") \
-                            and wb.get("captures"):
-                        r["source"] = "guess (seen on the Wayback Machine)"
-                        found.append(r)
-                    elif r["status"] in ("ok", "expiring_soon") and (r.get("page") or {}).get("loads") and \
-                            biz.phone and _phone_on(biz.phone, r):
-                        r["source"] = "guess — the business's own site, missing from its Google listing"
-                        r["status"], r["label"], r["icon"] = "missing_from_listing", "Site not linked on Google", "🔗"
-                        r["action"] = "Their site works but the Google listing has no website link — easy quick win."
-                        found.append(r)
-                result = sorted(found, key=rescue_rank)[0] if found else None
+            todo.append(biz)
+        results = await asyncio.gather(*(one(b) for b in todo), return_exceptions=True)   # 2. network, a few at once
+        for biz, result in zip(todo, results):         # 3. save, in the original order
+            if isinstance(result, BaseException):
+                log.warning("domain check failed", extra={"data": {"business": biz.id, "error": type(result).__name__}})
+                result = None
             if result is None:
-                rows.append({"id": bid, "name": biz.name, "status": "none"})
+                done[biz.id] = {"id": biz.id, "name": biz.name, "status": "none"}
                 continue
             with self._sf() as session:
                 repo = Repository(session)
-                repo.set_enrichment(bid, "domain", result, ttl_days=7, source="rdap")
-                repo.get_business(bid).domain_status = result["status"]
+                repo.set_enrichment(biz.id, "domain", result, ttl_days=7, source="rdap")
+                repo.get_business(biz.id).domain_status = result["status"]
                 session.commit()
-            rows.append({"id": bid, "name": biz.name, **result})
-        return rows
+            done[biz.id] = {"id": biz.id, "name": biz.name, **result}
+        return [done[bid] for bid in order if bid in done]
 
     async def place_profiles(self, business_ids: list[int], *, refresh: bool = False,
                              on_progress: Callable[[str], None] | None = None) -> list[dict]:
