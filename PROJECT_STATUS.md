@@ -1,9 +1,48 @@
 # LeadEngine — Project Status
 
-Last updated: 20 December 2026
+Last updated: 2026-12-20 19:55 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
+
+---
+
+## 0. Handoff — read this first if you are a new Claude session
+
+The owner may move this work to a new Claude account. If you were given this file, you can continue on your own:
+read this section, then the Live log (section 9), then carry on with the next step there.
+
+**The owner:** speaks Roman Urdu, lives in Pakistan, runs the agency "Aun SEO". He is not a programmer: he
+downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on his Windows laptop.
+
+**His rules (always follow):**
+- Reply to him in short, simple Roman Urdu. Text inside the tool and in these docs is easy English.
+- Every new feature goes on its own test branch. It joins his live tool only after he tests it and says OK.
+- Never use a paid service or spend credits on something new without asking him first.
+  (He allowed tests with his Firecrawl credits.)
+- API keys go only into the tool's Settings → Keys. Never write a key into the repo, a file, a commit or memory.
+- Setup / how-to help: one step at a time, then wait for his screenshot.
+- Research answers must be based on real data with sources; say clearly what is only an estimate.
+
+**Repo:** https://github.com/arslan55333/arslan553
+
+| Branch | Built on | Notes |
+|---|---|---|
+| `claude/project-analysis-issues-fr1dyt` | — | His live tool (GitHub default branch). Never push here without his OK. |
+| `claude/leadengine-10x` | live branch | Round 6 + 7 |
+| `claude/phase-0-firecrawl-v2` | 10x | Elite Phase 0 |
+| `claude/phase-1-area-picker` | phase-0 | **Current work** (Elite Phase 1) |
+
+**Fresh sandbox setup:**
+```
+git clone https://github.com/arslan55333/arslan553 && cd arslan553
+git checkout claude/phase-1-area-picker        # the newest branch in the table above
+python3 -m venv ../venv && ../venv/bin/pip install -e ".[dev]" ruff
+../venv/bin/python -m playwright install chromium
+../venv/bin/python -m pytest -q               # 374+ tests, about 4 minutes
+```
+Lint the files you change with `ruff check`; add no new issues compared with the parent branch.
+Push after every finished step and add a line to the Live log, so the next session can pick up from there.
 
 ---
 
@@ -14,6 +53,7 @@ Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER
 | `claude/project-analysis-issues-fr1dyt` | Your live tool (GitHub default branch) | Untouched since Round 5 |
 | `claude/leadengine-10x` | Round 6 + Round 7: Simple mode, "10x" features, speed | Built, 370 tests pass — waiting for your test |
 | `claude/phase-0-firecrawl-v2` | Elite Phase 0 (Firecrawl moved to v2) + this file. Built on top of `claude/leadengine-10x` | Firecrawl part done and live-tested with your key; 374 tests pass — waiting for your test |
+| `claude/phase-1-area-picker` | Elite Phase 1 (area picker). Built on top of `claude/phase-0-firecrawl-v2` | In progress |
 
 **Rule:** new work always goes on a test branch. It joins the live tool only after you test it and say OK.
 
@@ -194,3 +234,16 @@ Each lead gets one or more labels, each with its own Hot rule:
 | DataForSEO Maps: $0.0006 per search (standard), $0.002 (live) | [DataForSEO pricing](https://dataforseo.com/pricing/serp/google-maps-serp-api) |
 | Local Falcon: $0.05 per grid point (a 5×5 scan = $1.25) | Local Falcon pricing |
 | Whitespark Citation Finder $33–149 / month; BrightLocal Citation Builder $2–3.20 per site | Whitespark and BrightLocal pricing pages |
+
+---
+
+## 9. Live log (newest last)
+
+| Time (PKT) | Step | Result |
+|---|---|---|
+| 2026-12-20 18:59 | Owner: write this status file, then start Phase 0 | Done |
+| 2026-12-20 19:20 | Phase 0: Firecrawl moved to API v2 | 374 tests pass, pushed to `claude/phase-0-firecrawl-v2` |
+| 2026-12-20 19:40 | Owner allowed all domains for the build machine; live test with his Firecrawl key | Key works (84,849 credits); search, page read, page list, site info, citations all work (11 credits) |
+| 2026-12-20 19:55 | Handoff section added; branch `claude/phase-1-area-picker` created | Done |
+| 2026-12-20 19:55 | **Now:** small live Google Maps run (1 ZIP, max 5 deep checks, no paid services) | Running |
+| next | Phase 1 — area picker (see section 6) | Not started |
