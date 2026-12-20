@@ -13,7 +13,7 @@ Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER
 |---|---|---|
 | `claude/project-analysis-issues-fr1dyt` | Your live tool (GitHub default branch) | Untouched since Round 5 |
 | `claude/leadengine-10x` | Round 6 + Round 7: Simple mode, "10x" features, speed | Built, 370 tests pass — waiting for your test |
-| `claude/phase-0-firecrawl-v2` | Elite Phase 0 (Firecrawl moved to v2) + this file. Built on top of `claude/leadengine-10x` | Firecrawl part done, 374 tests pass — waiting for your test |
+| `claude/phase-0-firecrawl-v2` | Elite Phase 0 (Firecrawl moved to v2) + this file. Built on top of `claude/leadengine-10x` | Firecrawl part done and live-tested with your key; 374 tests pass — waiting for your test |
 
 **Rule:** new work always goes on a test branch. It joins the live tool only after you test it and say OK.
 
@@ -95,7 +95,6 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 - Picking the listing photo on real Google Maps pages.
 - Free citation search when Google shows a captcha.
 - Voice-over (the build machine has no voice engine).
-- Firecrawl v2 with your real key (press **Test** in Settings).
 
 ---
 
@@ -123,8 +122,11 @@ Settings → Bring over (brings your keys and old leads from the old folder).
   the run instead of failing on every lead.
 - ✅ Tested: 374 tests pass (4 new). Live check with the real API through the Firecrawl connector: one search and
   one page read (3 credits) — the answers match what the code reads.
-- Waiting on you: press **Test** next to the Firecrawl key in Settings; add your PageSpeed key; send one
-  "Time per step" log (then the slowest step gets fixed).
+- ✅ Live test with your real key (20 Dec 2026), through the tool's own code: Settings Test ("key works:
+  84,849 credits left"), search, page read, page list (200 pages, 27 service pages), AI site info (services,
+  areas, phone, online booking) and a citation audit (5 listings found, 5 core sites missing) — 11 credits.
+- Waiting on you: put the Firecrawl key in Settings on your laptop and press **Test**; add your PageSpeed key;
+  send one "Time per step" log (then the slowest step gets fixed).
 
 ### Phase 1 — Area picker
 - Type a ZIP → three lists: cities/towns in it (Census ZIP–place file, with % overlap), neighborhoods (OpenStreetMap, free), nearby ZIPs.

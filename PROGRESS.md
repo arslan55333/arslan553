@@ -62,6 +62,7 @@ everywhere, so every Firecrawl feature failed.
 | Citation audit through Firecrawl v2 (phone + name searches, wrong phone on BBB found) | test_citation_audit_through_firecrawl_v2 |
 | Settings → Test uses `/v2/team/credit-usage` and shows "key works: 84,849 credits left (plan 100,000)" | tests/test_settings_page.py |
 | Live check through the owner's Firecrawl connector: real v2 search (`data.web`, `creditsUsed: 2`) and scrape (`metadata.creditsUsed: 1`, `links` as strings) | 3 credits |
+| Live end-to-end run of LeadEngine's own code with the owner's key: Settings Test ("key works: 84,849 credits left"), search, scrape, map (200 pages), AI site info, citation audit | 11 credits |
 
 374 tests pass. New file: PROJECT_STATUS.md (done / waiting / next).
 
