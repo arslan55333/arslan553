@@ -1,24 +1,45 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}LeadEngine{% endblock %} · LeadEngine</title>
 <link rel="stylesheet" href="/static/app.css"><script src="/static/htmx.min.js" defer></script></head>
-<body><header class="top"><div class="logo">Lead<span>Engine</span></div>
-<nav>{% set p = request.url.path %}{% set na = unseen_alerts() %}
-{% if SIMPLE %}
-<a href="/find" class="{{ 'active' if p.startswith('/find') }}">🔍 Find leads</a>
-<a href="/my-leads" class="{{ 'active' if p.startswith('/my-leads') or p == '/' }}">⭐ My leads{% if na %} <span class="nbadge" title="new replies, views and alerts">{{ na }}</span>{% endif %}</a>
-<a href="/emails" class="{{ 'active' if p.startswith('/emails') or p.startswith('/outbox') }}">✉ Emails</a>
-<a href="/settings" class="{{ 'active' if p.startswith('/settings') }}">⚙ Settings</a>
-{% set tu = TEAM_USER(request) if TEAM_USER else None %}{% if tu %}<span class="small navuser">👤 {{ tu }} · <a href="/logout">log out</a></span>{% endif %}
-<details class="more"><summary>More tools ▾</summary><div class="menu">
-<a href="/?classic=1">Dashboard (classic)</a><a href="/leads">Leads table</a><a href="/hunt">🎯 Hunt (Lead Hunter)</a>
-<a href="/run">Scan (advanced)</a><a href="/areas">Areas</a><a href="/markets">Markets</a><a href="/ads">Ads finder</a>
-<a href="/rank">Rank map</a><a href="/rescue">Domain rescue</a><a href="/radar">New-business radar</a>
-<a href="/signals">Signals</a><a href="/alerts">Alerts{% if na %} ({{ na }}){% endif %}</a><a href="/owners">Owner finder</a>
-<a href="/accuracy">Accuracy check</a><a href="/visibility">AI visibility</a><a href="/keywords">Keyword numbers</a>
-<a href="/calls">Call list</a><a href="/team">Team</a><a href="/clients">Client reports</a><a href="/learn">What works (learning)</a>
-<a href="/outbox">Outbox (classic)</a><a href="/jobs">Jobs</a><a href="/credits">Credits</a><a href="/help">Help</a>
-</div></details>
+<body class="{{ 'side' if SIMPLE }}">{% set p = request.url.path %}{% set na = unseen_alerts() %}
+{% if SIMPLE %}{% set tu = TEAM_USER(request) if TEAM_USER else None %}
+{% macro item(href, icon, label, active, badge=None) %}<a href="{{ href }}" class="{{ 'active' if active }}"><span class="ic">{{ icon }}</span>{{ label }}{% if badge %} <span class="nbadge">{{ badge }}</span>{% endif %}</a>{% endmacro %}
+<details class="sidebar" open id="sidebar"><summary class="sidehead" onclick="if(window.innerWidth>900)event.preventDefault()"><span class="logo">Lead<span>Engine</span></span><span class="burger">☰</span></summary>
+<nav class="sidenav">
+ {{ item('/find', '🔍', 'Find leads', p.startswith('/find')) }}
+ {{ item('/my-leads', '⭐', 'My leads', p.startswith('/my-leads') or p == '/', na) }}
+ {{ item('/emails', '✉', 'Emails', p.startswith('/emails') or p.startswith('/outbox')) }}
+ {{ item('/calls', '📞', 'Call list', p.startswith('/calls')) }}
+ <div class="sidegroup">Win more clients</div>
+ {{ item('/signals', '⚡', 'Signals', p.startswith('/signals')) }}
+ {{ item('/ads', '📣', 'Ads finder', p.startswith('/ads')) }}
+ {{ item('/rank', '🗺', 'Rank map', p.startswith('/rank')) }}
+ {{ item('/owners', '👤', 'Owner finder', p.startswith('/owners')) }}
+ {{ item('/keywords', '💰', 'Keyword numbers', p.startswith('/keywords')) }}
+ {{ item('/visibility', '🤖', 'AI visibility', p.startswith('/visibility')) }}
+ <div class="sidegroup">Clients</div>
+ {{ item('/clients', '🏆', 'Client reports', p.startswith('/clients')) }}
+ {{ item('/learn', '📈', 'What works', p.startswith('/learn')) }}
+ {{ item('/team', '👥', 'Team', p.startswith('/team')) }}
+ <div class="sidegroup">Checks</div>
+ {{ item('/accuracy', '🎯', 'Accuracy check', p.startswith('/accuracy')) }}
+ {{ item('/alerts', '🔔', 'Alerts', p.startswith('/alerts'), na) }}
+ {{ item('/jobs', '⏱', 'Jobs', p.startswith('/jobs')) }}
+ {{ item('/credits', '💳', 'Credits', p.startswith('/credits')) }}
+ <div class="sidegroup"></div>
+ {{ item('/settings', '⚙', 'Settings', p.startswith('/settings')) }}
+ {{ item('/help', '❓', 'Help', p.startswith('/help')) }}
+ <details class="more"><summary>More tools ▾</summary>
+  <a href="/?classic=1">Dashboard (classic)</a><a href="/leads">Leads table</a><a href="/hunt">🎯 Hunt (Lead Hunter)</a>
+  <a href="/run">Scan (advanced)</a><a href="/areas">Areas</a><a href="/markets">Markets</a><a href="/rescue">Domain rescue</a>
+  <a href="/radar">New-business radar</a><a href="/outbox">Outbox (classic)</a></details>
+ {% if tu %}<div class="sideuser">👤 {{ tu }} · <a href="/logout">log out</a></div>{% endif %}
+</nav></details>
+<script>if(window.innerWidth<=900){document.getElementById('sidebar').removeAttribute('open')}</script>
+<div class="sidecontent">
 {% else %}
+<header class="top"><div class="logo">Lead<span>Engine</span></div>
+<nav>
 <a href="/" class="{{ 'active' if p == '/' }}">Dashboard</a>
 <a href="/hunt" class="{{ 'active' if p.startswith('/hunt') }}">🎯 Hunt</a>
 <a href="/run" class="{{ 'active' if p.startswith('/run') }}">New scan</a>
@@ -34,5 +55,6 @@
 <a href="/jobs" class="{{ 'active' if p.startswith('/jobs') }}">Jobs</a>
 <a href="/credits" class="{{ 'active' if p.startswith('/credits') }}">Credits</a>
 <a href="/settings" class="{{ 'active' if p.startswith('/settings') }}">⚙ Settings</a>
-{% endif %}</nav></header>
-<main>{% block body %}{% endblock %}</main></body></html>
+</nav></header>
+{% endif %}
+<main>{% block body %}{% endblock %}</main>{% if SIMPLE %}</div>{% endif %}</body></html>
