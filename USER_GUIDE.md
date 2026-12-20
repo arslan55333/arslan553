@@ -15,6 +15,10 @@ Everything new is on the branch **`claude/leadengine-10x`**. Your old version is
 (it now also installs ffmpeg, needed for the video audit). Start with **start.bat** as always.
 *Wapas purane par jana ho: `git checkout <purani branch ka naam>`.*
 
+Faster now: every website gets a quick check, the slow full check (PageSpeed, screenshots) only runs for weak
+sites and advertisers, and leads appear in batches of 15. A free **PageSpeed key** (Settings → Keys) makes it faster still.
+Citations work for free too (Google in our own browser, a few seconds per search).
+
 Paid helpers (SerpAPI, OpenAI, Perplexity, DataForSEO) stay **off** until you add a key. Nothing is sent
 until you turn sending on yourself.
 
@@ -45,6 +49,9 @@ until you turn sending on yourself.
 | 21 | More tools → Keyword numbers | Upload a Keyword Planner CSV | Lead page shows “💰 Money on the table” (with a Rank map for that lead) |
 | 22 | A lead | **🏆 Won** → More tools → Client reports → Build | A clean monthly page for the client (link to send) |
 | 23 | Settings | Team mode → On → Save | Login page: first login creates the admin. Team page: add people, give leads; Call list with a script |
+| 24 | Settings → **Bring over** | Paste the OLD LeadEngine folder path → Check → Bring over | Your old keys (nothing overwritten) and, if you tick it, your old leads with their pictures |
+| 25 | Settings → **Video settings** | Upload a 5-10 s clip of you saying hello; turn the voice on | Next “Make a video audit” starts with your clip, then “Hi Mike…”, your voice reads the captions |
+| 26 | Jobs → open a finished search | Look at the last log line | “Time per step: …” shows which step took the longest - send it if a search feels slow |
 
 **If something looks wrong:** take a screenshot of the page (and of More tools → Jobs → the job) and send it.
 

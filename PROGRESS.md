@@ -2,7 +2,7 @@
 
 ## Current Status
 - Current phase: **all phases (0–10) + Rounds 2–5 built and self-tested**. Remaining: owner's live runs on a real PC/network (see "Next Steps").
-- Latest: Round 6 (Dec 2026, branch `claude/leadengine-10x`): Simple mode UI + 15 "10x" features + 3 reply fixes. 358 tests pass. Waiting on the owner's live test (USER_GUIDE section 0) and MailWizz API key.
+- Latest: Round 6 (Dec 2026, branch `claude/leadengine-10x`): Simple mode UI + 15 "10x" features + 3 reply fixes + Round 7. 370 tests pass. Waiting on the owner's live test (USER_GUIDE section 0) and MailWizz API key.
 - Before: Round 5 (lead-finding engine L1–L8, Lead Hunter). 294 tests pass.
 - Last completed step: Round 4 (area explorer, reviews audit, money insights, pro landing page, citations,
   whole-site audit + content gap, rank tracking, agency detector, new-business radar). 267 tests pass.
@@ -49,6 +49,18 @@
 - [x] Phase 10 — Hardening & polish (self-tested; CI on Linux + Windows)
 
 ## Phase Log (newest first)
+### Round 7 — speed, left menu, bring-over, free citations, personal touches (2026-12-20)
+
+| What | Proof |
+|---|---|
+| Faster scans: quick website check for all, full check only for weak sites + advertisers; best-first batches of 15 scored at once; PageSpeed pause on 429; shorter waits; time per step in the log | tests/test_speed.py |
+| Left sidebar (Simple mode), wider desktop pages, burger menu on phones | screenshots |
+| Settings → Bring over keys/settings/old leads (+ pictures, paths re-pointed, backup first) | tests/test_importer.py |
+| Free citations + radar lookups via Google in our own browser | test_ads::test_free_citations_search_in_our_own_browser |
+| Personal email opener from a real detail (5-star review / ad / Maps rank / years) | tests/test_personal.py |
+| Video: "Hi Mike" title card + Maps rank vs #1, your intro clip, free voice-over, MP4 (bundled ffmpeg) | tests/test_personal.py |
+| Preview: their own logo + Google listing photo | tests/test_personal.py |
+
 ### Round 6 — Simple mode + "10x" features (2026-12-19, branch `claude/leadengine-10x`)
 
 | # | What | Proof |
