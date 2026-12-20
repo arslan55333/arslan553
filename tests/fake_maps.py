@@ -152,6 +152,13 @@ SERP_HTML = """<!doctype html><html><body><div id="search">
 
 SORRY_HTML = "<html><body>Our systems have detected unusual traffic from your computer network.</body></html>"
 
+CITATION_HTML = """<html><body><div id="search"><div id="rso">
+<div class="MjjYud"><a href="https://www.yelp.com/biz/bobs-plumbing-dallas"><h3>Bob's Plumbing - Dallas, TX - Yelp</h3></a>
+  <cite>https://www.yelp.com</cite><span>Bob's Plumbing, 1412 Elm St, Dallas, TX 75201. (214) 555-0147. 40 reviews.</span></div>
+<div class="MjjYud"><a href="https://www.bbb.org/us/tx/dallas/profile/plumber/bobs-plumbing"><h3>Bob's Plumbing | BBB Business Profile</h3></a>
+  <cite>https://www.bbb.org</cite><span>Bob's Plumbing, 900 Old Rd, Dallas, TX 75204. Phone: (214) 555-9999.</span></div>
+</div></div></body></html>"""
+
 
 # business #2 (default seed) runs a search ad, business #3 a Local Services Ad
 _b2, _b3 = business(2), business(3)
@@ -202,6 +209,8 @@ class FakeMaps:
                     return self.search(path)
                 if path == "/search" and "tbm=map" not in url.query:
                     fake.serp_queries.append(url.query)
+                    if "%22" in url.query or '"' in unquote(url.query):          # quoted query = citations search
+                        return self.send(CITATION_HTML)
                     return self.send(SERP_HTML)
                 if path == "/search":
                     qs = parse_qs(url.query)

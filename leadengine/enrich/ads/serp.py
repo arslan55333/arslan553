@@ -199,7 +199,9 @@ PAGE1_JS = r"""
     const title = (h.innerText || '').slice(0, 160);
     if (seen.has(url + title)) continue;
     seen.add(url + title);
-    organic.push({position: organic.length + 1, title, url});
+    const card = h.closest('div.MjjYud, div.g, div[data-hveid]') || a.parentElement;
+    const snippet = card ? (card.innerText || '').replace(title, '').replace(/\s+/g, ' ').trim().slice(0, 400) : '';
+    organic.push({position: organic.length + 1, title, url, snippet});
     if (organic.length >= 10) break;
   }
   const names = new Set();

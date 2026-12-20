@@ -1427,18 +1427,21 @@ class LeadService:
                     continue
                 session.expunge(biz)
             say(f"  citations: {biz.name}")
+            browser = self._free_search(biz.city, biz.state)
             try:
                 out = await audit_citations(biz, firecrawl=fc, http=self.http, serp_key=self.settings.serpapi_api_key,
-                                            credits=self.credits)
+                                            credits=self.credits, browser=browser)
             except Exception as exc:
                 say(f"    citations check failed: {str(exc)[:100]}")
                 out = None
             if out is None:
-                rows.append({"id": bid, "name": biz.name, "error": "add a Firecrawl or SerpAPI key for citations"})
+                why = ("Google asked for a captcha - try again later or add a SerpAPI key" if browser and browser.blocked
+                       else "add a Firecrawl or SerpAPI key for citations")
+                rows.append({"id": bid, "name": biz.name, "error": why})
                 continue
             n_comp = int(self.settings.section("citations").get("competitors", 3))
             if n_comp and competitors:
-                out["gap"] = await self._citation_gap(bid, out, n_comp, fc, say)
+                out["gap"] = await self._citation_gap(bid, out, n_comp, fc, say, browser=browser)
             with self._sf() as session:
                 repo = Repository(session)
                 repo.set_enrichment(bid, "citations", out, ttl_days=30, source=out["source"])
@@ -1447,7 +1450,22 @@ class LeadService:
             rows.append({"id": bid, "name": biz.name, **out})
         return rows
 
-    async def _citation_gap(self, bid: int, mine: dict, n: int, fc, say) -> list[dict]:
+    def _free_search(self, city: str | None, state: str | None):
+        """Google in our own browser when there is no Firecrawl / SerpAPI key ([citations] free_search = true)."""
+        from leadengine.enrich.citations import BrowserSearch
+
+        if self.firecrawl() is not None and self.firecrawl().enabled or self.settings.serpapi_api_key:
+            return None
+        if not self.settings.section("citations").get("free_search", True):
+            return None
+        try:
+            provider = self._ready("playwright")
+        except Exception:
+            return None
+        lo, hi = self.settings.section("citations").get("search_pause", [4, 9])
+        return BrowserSearch(provider, city=city or "", state=state or "", pause=(float(lo), float(hi)))
+
+    async def _citation_gap(self, bid: int, mine: dict, n: int, fc, say, browser=None) -> list[dict]:
         """Directories where the real competitors above it are listed and it isn't (Whitespark-style)."""
         from leadengine.enrich.citations import audit_citations
         from leadengine.insights import competitor_gap
@@ -1474,7 +1492,8 @@ class LeadService:
                 say(f"    competitor citations: {item.name}")
                 try:
                     payload = await audit_citations(item, firecrawl=fc, http=self.http,
-                                                    serp_key=self.settings.serpapi_api_key, credits=self.credits)
+                                                    serp_key=self.settings.serpapi_api_key, credits=self.credits,
+                                                    browser=browser)
                 except Exception:
                     payload = None
                 if payload is None:
@@ -1741,6 +1760,7 @@ class LeadService:
         say = on_progress or (lambda _m: None)
         fc = self.firecrawl()
         done = 0
+        free = None
         for rid in reg_ids:
             with self._sf() as session:
                 reg = session.get(Registration, rid)
@@ -1750,10 +1770,13 @@ class LeadService:
             short = re.sub(r",? (llc|inc|corp|co)\.?$", "", name, flags=re.I)
             q = f'"{short}" {city} {state}'.strip()
             say(f"  searching {q}")
+            if free is None:
+                free = self._free_search(city, state) or False
             results, source = await web_search(q, firecrawl=fc, http=self.http, serp_key=self.settings.serpapi_api_key,
-                                               credits=self.credits)
+                                               credits=self.credits, browser=free or None)
             if source == "none":
-                say("  add a Firecrawl or SerpAPI key to look companies up")
+                say("  Google asked for a captcha - stopped (try later or add a SerpAPI key)" if free and free.blocked
+                    else "  add a Firecrawl or SerpAPI key to look companies up")
                 break
             found = guess_contact(results, name)
             with self._sf() as session:

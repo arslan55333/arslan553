@@ -222,3 +222,26 @@ def test_serp_browser_takes_ad_proof_screenshots(ads_settings, make_http, fake_g
     assert lsa[0].screenshot == snap.screenshot                     # LSA shown on the page picture
     again = type(snap).from_dict(snap.as_dict())
     assert again.screenshot == snap.screenshot and again.ads[0].screenshot == search[0].screenshot
+
+
+def test_free_citations_search_in_our_own_browser(ads_settings, make_http, fake_google):
+    """Round 7: no Firecrawl / SerpAPI key -> citations still work, via Google in the headless browser."""
+    from leadengine.db import Business as Biz
+    from leadengine.enrich.citations import BrowserSearch, audit_citations
+
+    async def go():
+        async with make_http(lambda r: httpx.Response(404)) as http:
+            p = PlaywrightMapsProvider(ads_settings, http)
+            try:
+                bs = BrowserSearch(p, city="Dallas", state="TX", pause=(0.0, 0.1))
+                biz = Biz(name="Bob's Plumbing", phone="(214) 555-0147", address="1412 Elm St, Dallas, TX 75201",
+                          city="Dallas", state="TX", domain="bobsplumbing.com")
+                return await audit_citations(biz, browser=bs), fake_google.serp_queries
+            finally:
+                await p.aclose()
+
+    out, queries = run(go())
+    assert out["source"] == "browser" and len(queries) == 2 and "%22" in queries[0]
+    sites = {x["site"]: x for x in out["listings"]}
+    assert sites["Yelp"]["phone_ok"] is True
+    assert sites["BBB"]["issues"]                                              # old phone / address on BBB

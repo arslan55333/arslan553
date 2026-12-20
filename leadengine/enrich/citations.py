@@ -10,7 +10,8 @@ How it works (2 web searches per business, no page scraping):
 3. read phone / ZIP / street number from each result's title + snippet and compare with the Google listing;
 4. report which important directories have it, which don't, and which disagree.
 
-Search goes through Firecrawl (``/search``, ~2 credits per query) or SerpAPI (1 credit per query).
+Search goes through Firecrawl (``/search``, ~2 credits per query), SerpAPI (1 credit per query) or - free - Google
+in our own headless browser (a few seconds' pause between searches; stops on a captcha).
 """
 
 from __future__ import annotations
@@ -174,7 +175,40 @@ def format_phone(p: str | None) -> str | None:
     return f"({n[:3]}) {n[3:6]}-{n[6:]}" if n and len(n) == 10 else p
 
 
-async def web_search(query: str, *, firecrawl=None, http=None, serp_key: str = "", credits=None) -> tuple[list[dict], str]:
+class BrowserSearch:
+    """Free web search: Google in our own headless browser, with a human-like pause between searches.
+    Used when there is no Firecrawl / SerpAPI key. Stops after Google shows a captcha (``blocked``)."""
+
+    def __init__(self, provider, *, city: str = "", state: str = "", pause: tuple[float, float] = (4.0, 9.0)) -> None:
+        self.provider, self.city, self.state, self.pause = provider, city, state, pause
+        self.blocked = False
+        self._last = 0.0
+
+    async def search(self, query: str) -> list[dict] | None:
+        import asyncio
+        import random
+        import time
+
+        from leadengine.enrich.ads.serp import serp_browser
+
+        if self.blocked:
+            return None
+        wait = random.uniform(*self.pause) - (time.monotonic() - self._last)
+        if self._last and wait > 0:
+            await asyncio.sleep(wait)
+        snap = await serp_browser(self.provider, query, self.city, self.state,
+                                  getattr(self.provider, "base_url", "https://www.google.com"), add_city=False)
+        self._last = time.monotonic()
+        if snap.error:
+            if "captcha" in snap.error:
+                self.blocked = True
+            return None
+        return [{"url": o.get("url"), "title": o.get("title") or "", "description": o.get("snippet") or ""}
+                for o in snap.organic if o.get("url")]
+
+
+async def web_search(query: str, *, firecrawl=None, http=None, serp_key: str = "", credits=None,
+                     browser: BrowserSearch | None = None) -> tuple[list[dict], str]:
     if firecrawl is not None and firecrawl.enabled:
         got = await firecrawl.search(query, limit=10)
         if got is not None:
@@ -187,10 +221,15 @@ async def web_search(query: str, *, firecrawl=None, http=None, serp_key: str = "
             credits.record("serpapi", "citations_search", success=not data.get("error"))
         return [{"url": x.get("link"), "title": x.get("title") or "", "description": x.get("snippet") or ""}
                 for x in data.get("organic_results") or [] if x.get("link")], "serpapi"
+    if browser is not None:
+        got = await browser.search(query)
+        if got is not None:
+            return got, "browser"
     return [], "none"
 
 
-async def audit_citations(biz, *, firecrawl=None, http=None, serp_key: str = "", credits=None) -> dict[str, Any] | None:
+async def audit_citations(biz, *, firecrawl=None, http=None, serp_key: str = "", credits=None,
+                          browser: BrowserSearch | None = None) -> dict[str, Any] | None:
     phone = format_phone(biz.phone)
     queries = []
     if phone:
@@ -200,7 +239,8 @@ async def audit_citations(biz, *, firecrawl=None, http=None, serp_key: str = "",
     results: list[dict] = []
     source = "none"
     for kind, q in queries:
-        got, source = await web_search(q, firecrawl=firecrawl, http=http, serp_key=serp_key, credits=credits)
+        got, source = await web_search(q, firecrawl=firecrawl, http=http, serp_key=serp_key, credits=credits,
+                                       browser=browser)
         results += [{**r, "q": kind} for r in got]
     if source == "none":
         return None

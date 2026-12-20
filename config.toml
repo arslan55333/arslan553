@@ -103,6 +103,8 @@ serpapi_max = 20          # most SerpAPI credits one run may spend on profiles
 # Citations check: also compare with the competitors above the business (Whitespark-style citation gap)
 [citations]
 competitors = 3           # how many competitors to compare with (~4 Firecrawl credits each, cached 30 days); 0 = off
+free_search = true        # no Firecrawl/SerpAPI key? search Google in our own browser instead (free, slower)
+search_pause = [4, 9]     # seconds between those free searches (random), so Google doesn't show a captcha
 
 # Money insights on lead pages / reports (estimates; niche averages in leadengine/data/niches.csv)
 [money]

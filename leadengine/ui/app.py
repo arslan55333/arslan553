@@ -839,7 +839,8 @@ def create_app(settings: Settings | None = None, *, start_runner: bool = True, h
 
     @app.post("/leads/{business_id}/citations")
     def lead_citations(business_id: int):
-        if not (settings.firecrawl_api_key or settings.serpapi_api_key):
+        if not (settings.firecrawl_api_key or settings.serpapi_api_key
+                or settings.section("citations").get("free_search", True)):
             return RedirectResponse(f"/leads/{business_id}?error=" + "add a Firecrawl or SerpAPI key in Settings first",
                                     status_code=303)
         job_id = jobs.enqueue(sf, "enrich", {"ids": [business_id], "kinds": ["citations"], "refresh": True})
