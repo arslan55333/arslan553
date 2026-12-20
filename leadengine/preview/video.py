@@ -34,7 +34,7 @@ from leadengine.preview.builder import slugify
 log = get_logger("video")
 
 PHONE = {"width": 390, "height": 844}
-VIDEO_SIZE = {"width": 780, "height": 1688}        # recorded at 2x for a sharp picture
+VIDEO_SIZE = {"width": 780, "height": 1688}        # final MP4 size (the screen is recorded at phone size, then scaled)
 IPHONE_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
              "Version/17.5 Mobile/15E148 Safari/604.1")
 OVERLAY_JS = """(text) => {
@@ -137,7 +137,7 @@ async def record_video(browser, out_dir: Path, *, site_url: str | None, preview_
     prev_secs = durations[(1 if title else 0) + len(site_captions):]
 
     ctx = await browser.new_context(viewport=PHONE, device_scale_factor=2, is_mobile=True, has_touch=True,
-                                    user_agent=IPHONE_UA, record_video_dir=str(out_dir), record_video_size=VIDEO_SIZE)
+                                    user_agent=IPHONE_UA, record_video_dir=str(out_dir), record_video_size=PHONE)
     page = await ctx.new_page()
     t0 = time.monotonic()
     marks: list[float] = []
@@ -217,7 +217,7 @@ def assemble(webm: Path, mp4: Path, *, voice: list[tuple[float, Path]] | None = 
     else:
         args += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-map", "0:v", "-map", "1:a", "-shortest",
                  "-c:a", "aac", "-b:a", "64k"]
-    args += ["-vf", f"scale={W}:{H},fps=25", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
+    args += ["-vf", f"scale={W}:{H}:flags=lanczos,fps=25", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
              "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(main)]
     ffmpeg_run(args)
     if not intro:
