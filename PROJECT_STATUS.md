@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-20 20:00 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-20 20:12 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -145,7 +145,7 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Firecrawl v1 → v2; PageSpeed key check; fix the slowest step from your time log | Firecrawl ✅ done · PageSpeed key and time log waiting on you |
+| 0 | Firecrawl v1 → v2; PageSpeed key check; fix the slowest step from the time log | Firecrawl ✅ · slowest step ✅ (domains 27 s → 2 s) · PageSpeed key waiting on you |
 | 1 | Area picker + Census data + Money score | Next |
 | 2 | Lead types by offer (your suggestion) | Planned |
 | 3 | Rank Matrix + Underdog | Planned |
@@ -165,8 +165,11 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 - ✅ Live test with your real key (20 Dec 2026), through the tool's own code: Settings Test ("key works:
   84,849 credits left"), search, page read, page list (200 pages, 27 service pages), AI site info (services,
   areas, phone, online booking) and a citation audit (5 listings found, 5 core sites missing) — 11 credits.
-- Waiting on you: put the Firecrawl key in Settings on your laptop and press **Test**; add your PageSpeed key;
-  send one "Time per step" log (then the slowest step gets fixed).
+- ✅ Slowest step fixed, using the time log of our own live run (20 Dec 2026): "domains" went from 27 s to 2 s
+  for the same 5 businesses. A domain shared by several listings (3 Roto-Rooter listings) is now checked once
+  per run, up to 4 checks run at the same time, and slow RDAP answers are not waited on so long.
+- Waiting on you: put the Firecrawl key in Settings on your laptop and press **Test**; add your PageSpeed key.
+  Your own "Time per step" log is still welcome (your laptop and network may have a different slow step).
 
 ### Phase 1 — Area picker
 - Type a ZIP → three lists: cities/towns in it (Census ZIP–place file, with % overlap), neighborhoods (OpenStreetMap, free), nearby ZIPs.
@@ -187,6 +190,10 @@ Each lead gets one or more labels, each with its own Hot rule:
 | Fake competitors | Fake listings rank above them |
 
 - Wider gate for deep checks: 20+ reviews, OR running ads, OR 10+ reviews with new reviews coming in. Chains still skipped.
+- Live-run proof (20 Dec 2026, plumber in 10001): all 5 deep checks went to big players (3 Roto-Rooter listings +
+  2 businesses with 400–1,200 reviews) and all ended "Skip". Fix: skip chains and repeat domains *before* deep
+  checks, and order the shortlist by offer fit, not by review count.
+- Never pick `privacy@` / `legal@` / `policy` addresses as the best email (live run picked `privacy.policy@rotorooter.com`).
 - My leads gets simple filter chips: Website · Ads waste · SEO · No website.
 
 ### Phase 3 — Rank Matrix + Underdog
@@ -247,5 +254,6 @@ Each lead gets one or more labels, each with its own Hot rule:
 | 2026-12-20 19:55 | Handoff section added; branch `claude/phase-1-area-picker` created | Done |
 | 2026-12-20 19:55 | Small live Google Maps run: "plumber", ZIP 10001, max 5 deep checks, no paid services | Works. 109 businesses from 1 search box (~1 min); 69 have a website; 48 have 20+ reviews and 4.0★+ |
 | 2026-12-20 19:58 | What the live run showed | All 5 deep checks went to big players: 3 Roto-Rooter listings (same chain, same domain) + Petri (1,181 reviews) + Taylor Group (412) → all "Skip" (modern sites 89–98). Proves Phase 2: skip chains / repeat domains before deep checks and pick by offer, not by review count. Ads check worked (2 Google searches, no captcha); Ads Transparency Center showed a captcha → skipped safely. Time per step: domains 27 s (slowest — RDAP timeouts), ads 8 s, emails 5 s, local SEO 4 s, websites 3 s. Email bug: `privacy.policy@rotorooter.com` was picked as best email — privacy / legal addresses must never be picked |
-| 2026-12-20 20:00 | **Now:** Phase 0 last item — make the slow domain step faster (from this real time log) | Running |
-| next | Phase 1 — area picker (see section 6) | Not started |
+| 2026-12-20 20:10 | Phase 0: faster domain step | Done — live: 27 s → 2 s for the same 5 businesses; 375 tests pass; on both phase branches |
+| 2026-12-20 20:12 | **Now:** Phase 1 step 1 — build the Census data: ZIP→city/town file (2020 ZCTA–Place relationship) + ACS 2020–2024 housing tables (B25003 owners, B25024 detached houses, B25034 year built, B25035 median year built, B25077 home value). No API key needed (bulk files) | Running |
+| next | Phase 1 step 2 — area module + Money score; step 3 — Find page card; step 4 — search selected places; step 5 — tests, docs | Not started |
