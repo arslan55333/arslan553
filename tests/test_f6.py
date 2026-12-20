@@ -45,8 +45,11 @@ def test_crawl_renders_javascript_sites_through_firecrawl(make_http):
     def handler(request):
         if request.url.host == "api.firecrawl.dev":
             body = json.loads(request.content)
-            if request.url.path == "/v1/map":
-                return httpx.Response(200, json={"success": True, "links": [f"https://ants.com/p{i}" for i in range(4)]})
+            if request.url.path == "/v2/map":          # v2: links are objects
+                return httpx.Response(200, json={"success": True, "links": [
+                    {"url": f"https://ants.com/p{i}", "title": "", "description": ""} for i in range(4)]})
+            if not request.url.path.startswith("/v2/"):
+                return httpx.Response(410, json={"success": False, "error": "API version retired"})
             return httpx.Response(200, json={"success": True, "data": {"rawHtml": GOOD.format(t=body["url"]),
                                                                        "metadata": {"statusCode": 200, "creditsUsed": 1}}})
         return httpx.Response(200, text=SPA, headers={"content-type": "text/html"})

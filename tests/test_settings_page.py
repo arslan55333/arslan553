@@ -60,7 +60,10 @@ def test_key_tests_use_free_endpoints():
         if request.url.host == "serpapi.com":
             return httpx.Response(200, json={"plan_name": "Free Plan", "plan_searches_left": 233})
         if request.url.host == "api.firecrawl.dev":
-            return httpx.Response(200, json={"success": True, "data": {"remaining_credits": 84849}})
+            if request.url.path != "/v2/team/credit-usage":
+                return httpx.Response(410, json={"success": False, "error": "API version retired"})
+            return httpx.Response(200, json={"success": True, "data": {"remainingCredits": 84849, "planCredits": 100000,
+                                                                       "billingPeriodStart": None, "billingPeriodEnd": None}})
         return httpx.Response(401, json={"error": "bad key"})
 
     async def go():
@@ -68,6 +71,6 @@ def test_key_tests_use_free_endpoints():
             return [await ss.test_key("serpapi", "k", client), await ss.test_key("firecrawl", "k", client),
                     await ss.test_key("netlify", "k", client), await ss.test_key("serpapi", "", client)]
     out = asyncio.run(go())
-    assert out[0] == (True, "Free Plan: 233 searches left this month") and out[1] == (True, "84849 credits left")
+    assert out[0] == (True, "Free Plan: 233 searches left this month") and out[1] == (True, "key works: 84,849 credits left (plan 100,000)")
     assert out[2][0] is False and out[3] == (False, "no key saved yet")
-    assert "account.json" in seen[0] and "credit-usage" in seen[1]
+    assert "account.json" in seen[0] and "/v2/team/credit-usage" in seen[1]

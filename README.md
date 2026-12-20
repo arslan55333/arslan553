@@ -259,8 +259,13 @@ Changes apply immediately, without a restart. The scan form greys out sources wh
 | `smart` (default) | `fallback`, plus `/map`: the full page list of the site and of the top 3 competitors. This gives real service / town / blog page counts and a "pages vs competitors" table in the lead page and audit report. |
 | `full` | `smart`, plus AI JSON extraction of services, areas served, owner, founded year, license, offers and online booking. Stored as the `site_info` enrichment; fills the owner name. |
 
-`max_per_run` caps credits per run. A 401, 402 or 403 from Firecrawl switches it off for the rest of the run. Every
-call is recorded in **Credits** as provider `firecrawl`.
+`max_per_run` caps credits per run. A 401, 402, 403 or 410 from Firecrawl switches it off for the rest of the run.
+Every call is recorded in **Credits** as provider `firecrawl`, with the credits Firecrawl reports (`creditsUsed`).
+
+Firecrawl API v2 (`https://api.firecrawl.dev/v2`) is used; v1 was retired in December 2026 and answers HTTP 410.
+v2 differences handled here: JSON extraction is a format object `{"type": "json", "schema", "prompt"}`, search
+results are in `data.web`, `/map` links are `{"url", "title", "description"}` objects, and `/team/credit-usage` uses
+camelCase (`remainingCredits`). The Settings **Test** button calls `/v2/team/credit-usage`.
 
 Without Firecrawl, a site that blocks bots is flagged `blocks_bots`, which is neutral, instead of `broken`.
 

@@ -2,7 +2,8 @@
 
 ## Current Status
 - Current phase: **all phases (0–10) + Rounds 2–5 built and self-tested**. Remaining: owner's live runs on a real PC/network (see "Next Steps").
-- Latest: Round 6 (Dec 2026, branch `claude/leadengine-10x`): Simple mode UI + 15 "10x" features + 3 reply fixes + Round 7. 370 tests pass. Waiting on the owner's live test (USER_GUIDE section 0) and MailWizz API key.
+- Latest: Elite Phase 0 (20 Dec 2026, branch `claude/phase-0-firecrawl-v2`): Firecrawl moved to API v2 — see PROJECT_STATUS.md.
+- Before: Round 6 (Dec 2026, branch `claude/leadengine-10x`): Simple mode UI + 15 "10x" features + 3 reply fixes + Round 7. 370 tests pass. Waiting on the owner's live test (USER_GUIDE section 0) and MailWizz API key.
 - Before: Round 5 (lead-finding engine L1–L8, Lead Hunter). 294 tests pass.
 - Last completed step: Round 4 (area explorer, reviews audit, money insights, pro landing page, citations,
   whole-site audit + content gap, rank tracking, agency detector, new-business radar). 267 tests pass.
@@ -49,6 +50,21 @@
 - [x] Phase 10 — Hardening & polish (self-tested; CI on Linux + Windows)
 
 ## Phase Log (newest first)
+### Elite Phase 0 — Firecrawl API v2 (2026-12-20, branch `claude/phase-0-firecrawl-v2`)
+
+Firecrawl removed API v1 (free plans 10 Dec 2026, everyone 17 Dec 2026; v1 now answers HTTP 410). LeadEngine used v1
+everywhere, so every Firecrawl feature failed.
+
+| What | Proof |
+|---|---|
+| `/v2` base URL; JSON site info as a format object (no `jsonOptions`); search reads `data.web`; map reads link objects; scrape title may be a list | tests/test_firecrawl.py (fake API is strict: v1 → 410, `jsonOptions` → 400) |
+| Real credits from `creditsUsed` (top level or `data.metadata`); 410 switches Firecrawl off for the run | test_v2_search_reads_web_results_and_real_credits, test_retired_api_version_stops_firecrawl_for_the_run |
+| Citation audit through Firecrawl v2 (phone + name searches, wrong phone on BBB found) | test_citation_audit_through_firecrawl_v2 |
+| Settings → Test uses `/v2/team/credit-usage` and shows "key works: 84,849 credits left (plan 100,000)" | tests/test_settings_page.py |
+| Live check through the owner's Firecrawl connector: real v2 search (`data.web`, `creditsUsed: 2`) and scrape (`metadata.creditsUsed: 1`, `links` as strings) | 3 credits |
+
+374 tests pass. New file: PROJECT_STATUS.md (done / waiting / next).
+
 ### Round 7 — speed, left menu, bring-over, free citations, personal touches (2026-12-20)
 
 | What | Proof |

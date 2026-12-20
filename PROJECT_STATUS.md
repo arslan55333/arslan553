@@ -1,0 +1,194 @@
+# LeadEngine — Project Status
+
+Last updated: 20 December 2026
+
+One page to see what is built, what is waiting, and what comes next.
+Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
+
+---
+
+## 1. Where the code is (branches)
+
+| Branch | What it is | Status |
+|---|---|---|
+| `claude/project-analysis-issues-fr1dyt` | Your live tool (GitHub default branch) | Untouched since Round 5 |
+| `claude/leadengine-10x` | Round 6 + Round 7: Simple mode, "10x" features, speed | Built, 370 tests pass — waiting for your test |
+| `claude/phase-0-firecrawl-v2` | Elite Phase 0 (Firecrawl moved to v2) + this file. Built on top of `claude/leadengine-10x` | Firecrawl part done, 374 tests pass — waiting for your test |
+
+**Rule:** new work always goes on a test branch. It joins the live tool only after you test it and say OK.
+
+**How to test a branch:** download
+`https://github.com/arslan55333/arslan553/archive/refs/heads/<branch-name>.zip`,
+unzip into a new folder, double-click `setup.bat`, then `start.bat`, then
+Settings → Bring over (brings your keys and old leads from the old folder).
+
+---
+
+## 2. What the tool does (short)
+
+1. You type a keyword ("plumber") and pick a ZIP, city, county or state.
+2. It searches Google Maps area by area and saves every business it finds.
+3. It checks the best ones: Google profile, website, emails, local SEO, Google Ads, domain, citations.
+4. It scores each lead (Hot / Warm / Cold / Skip) with plain reasons.
+5. For the leads you pick, it builds a preview website, an audit video and a personal email.
+6. Emails go out through MailWizz; replies and page views come back as alerts.
+
+---
+
+## 3. Done so far
+
+### Finding leads
+- Free Google Maps search with an adaptive grid: a search box that comes back full (~120 results) is split into 4 smaller boxes.
+- Whole city / county / state / "near this ZIP" scans; a stopped scan resumes where it left off.
+- Shared tiles for multi-ZIP scans (no searching the same area twice).
+- Ads finder (everyone paying Google), Lead Hunter, Radar (newly registered companies), market weakness per ZIP.
+- Paid sources (SerpAPI, Google Places API) are off by default and only fill gaps.
+- One business = one lead (merged by Google's place ID), even when it is found by many keywords.
+
+### Checks on each lead
+- **Google profile:** claimed or not, photos, hours, review dates, owner replies, categories.
+- **Website score 0–100:** quick check for every site; full check (PageSpeed, screenshots, site age from the Wayback Machine) for weak sites and advertisers.
+- **Emails + owner names** from the website and Facebook; MX / SMTP verification.
+- **Local SEO audit:** on-page, Google profile, authority.
+- **Google Ads:** live search ads, Local Services Ads, Maps sponsored pins, AW- tags in the site code (also inside Google Tag Manager), Ads Transparency Center → Active / Likely / Past / None.
+- **Domain Rescue:** expiring, expired, for sale (RDAP).
+- **Fake listing hunter**; national chains are skipped.
+- **Citations:** free search in our own browser (or Firecrawl / SerpAPI) + gap against the top competitors.
+- **Rank map** (geo-grid, share of top 3), reviews audit, keyword numbers + "money on the table", AI visibility (paid, off).
+
+### Scoring and CRM
+- Opportunity score with one-line reasons; "What works" learns from your replies.
+- CRM statuses (New → Preview Built → Emailed → Replied → Won / Lost), notes, never-contact-twice, CSV / Excel export.
+- Simple mode with a left menu: Find leads → My leads → one-screen lead view → Emails.
+- Team mode: logins, give out leads, call list with script and notes.
+
+### Outreach
+- Preview website per lead (their own logo and Google photo), audit report page, 60-second video (title card, Maps rank vs #1, your intro clip, optional voice), all on one public site with view tracking.
+- Personal email opener from a real detail (5-star review, ad, Maps rank, years in business); permission-first first email.
+- MailWizz Bridge, Deliverability Guard (SPF / DKIM / DMARC, auto-pause, warm-up), Reply Brain, Signals inbox, monthly client report.
+
+### Speed and setup
+- Two job lanes (browser + network), best-first batches of 15, PageSpeed pause when Google says "too many", time per step in the log.
+- Windows: `setup.bat`, `start.bat`, `backup.bat`, `schedule.bat`; Settings → Bring over from the old folder.
+
+---
+
+## 4. Waiting on you
+
+| # | What | Why |
+|---|---|---|
+| 1 | Test the branch on your laptop (the Phase 0 branch already includes everything from `claude/leadengine-10x`) | Real Google, real network |
+| 2 | PageSpeed key → Settings → Keys | Faster, complete website checks (25,000 free checks a day) |
+| 3 | Firecrawl key → Settings → Keys, then press **Test** | The tool needs its own key. The Firecrawl connector in Claude is only for Claude's own research; it does not give the key to the tool |
+| 4 | MailWizz API key → Settings → Keys (type it yourself, never in chat) | Sending |
+| 5 | Port 25 test result from the Contabo server | SMTP email verification |
+| 6 | One run's "Time per step" (Jobs page → open the run → copy the last lines) | Fix the slowest step with real numbers |
+| 7 | 1–2 minute voice recording + OK to clone your own voice | Video voice (Phase 4) |
+| 8 | Laptop RAM, GPU (NVIDIA or not) and free disk space (it was 1.9 GB) | Voice speed, parallel work |
+| 9 | 5 good and 5 bad leads from your test | Tune the score to your taste |
+| 10 | DataForSEO: yes or no (paid) | Phase 6 only |
+
+---
+
+## 5. Built but not yet tested live
+
+- Picking the listing photo on real Google Maps pages.
+- Free citation search when Google shows a captcha.
+- Voice-over (the build machine has no voice engine).
+- Firecrawl v2 with your real key (press **Test** in Settings).
+
+---
+
+## 6. Next — the Elite plan
+
+> These phases are new (December 2026). They are not the old "Phase 0–10" build steps in PROGRESS.md.
+> Each phase is built on its own test branch and goes live only after your OK.
+
+| Phase | What | Status |
+|---|---|---|
+| 0 | Firecrawl v1 → v2; PageSpeed key check; fix the slowest step from your time log | Firecrawl ✅ done · PageSpeed key and time log waiting on you |
+| 1 | Area picker + Census data + Money score | Next |
+| 2 | Lead types by offer (your suggestion) | Planned |
+| 3 | Rank Matrix + Underdog | Planned |
+| 4 | Personal audit video v2 | Planned |
+| 5 | Citation Engine v2 + Citation Bank, then Citation Builder | Planned |
+| 6 | Optional paid "Turbo" (DataForSEO) | Only with your OK |
+
+### Phase 0 — Firecrawl v2 and quick fixes
+- Why: Firecrawl removed its old v1 API for free plans on 10 December 2026 and for everyone on 17 December 2026;
+  v1 calls now get "HTTP 410". The tool still used v1 — **your live branch too**, so its Firecrawl features fail
+  until this fix goes live.
+- ✅ Done (20 Dec 2026): page reading, page list (map), search, AI site info and the Settings **Test** button now
+  use v2. Real credits are read from Firecrawl's answer. A retired-version answer (410) switches Firecrawl off for
+  the run instead of failing on every lead.
+- ✅ Tested: 374 tests pass (4 new). Live check with the real API through the Firecrawl connector: one search and
+  one page read (3 credits) — the answers match what the code reads.
+- Waiting on you: press **Test** next to the Firecrawl key in Settings; add your PageSpeed key; send one
+  "Time per step" log (then the slowest step gets fixed).
+
+### Phase 1 — Area picker
+- Type a ZIP → three lists: cities/towns in it (Census ZIP–place file, with % overlap), neighborhoods (OpenStreetMap, free), nearby ZIPs.
+- Per ZIP card: people, households, income (already there) + house age, owner-occupied homes, home value, how many businesses of your keyword we found.
+- "Money score" per ZIP from these numbers.
+- Census data is stored inside the tool (no key needed); the free Census key is only for yearly updates.
+
+### Phase 2 — Lead types by offer
+Each lead gets one or more labels, each with its own Hot rule:
+
+| Label | Hot when |
+|---|---|
+| Website rebuild | Weak or old website + new Google reviews in the last 90 days (no ads needed) |
+| No website | Active Google profile, no website (the preview site is the pitch) |
+| Ads waste | Paying for Google / LSA / Maps ads + weak landing page (any review count) |
+| Local SEO | Good website, weak ranking (see Underdog) |
+| Unclaimed listing | Owner never claimed the Google listing |
+| Fake competitors | Fake listings rank above them |
+
+- Wider gate for deep checks: 20+ reviews, OR running ads, OR 10+ reviews with new reviews coming in. Chains still skipped.
+- My leads gets simple filter chips: Website · Ads waste · SEO · No website.
+
+### Phase 3 — Rank Matrix + Underdog
+- For each keyword (you tick 5) × each point (ZIP centre + neighborhoods): one Google Maps search *from that point*. One search gives the position of every business there.
+- Lead page: one small table (keyword rows × place columns), green 1–3, amber 4–10, red 11+, "—" = not in top 20, plus one summary line. Optional weekly re-check with a trend.
+- Underdog: competitors ranked above the lead with fewer reviews or a lower rating, plus the visible differences (category, service page, area page, photos, review speed, distance). Goes into the email, the video and the lead page.
+
+### Phase 4 — Personal audit video v2
+- ~75 seconds: your real intro → their Google Maps position vs a competitor → their website like a screen recording (browser frame, moving cursor, hand-drawn circle, zoom, one sentence per issue, 4–5 biggest issues only) → their preview site on a phone → soft ending.
+- Voice: your own voice, cloned on your own computer with Chatterbox (open source, MIT licence, free).
+- Only real, measured issues with real numbers.
+- Email gets a GIF thumbnail that opens their personal video page (views are tracked).
+
+### Phase 5 — Citation Engine v2, then Citation Builder
+- Deep NAP search: phone in 4 formats, name + city, name + street, address; 50–100 results per search; keep every domain.
+- Competitor mining: citations of the top 10 per keyword → "must-have" list.
+- Open each citation page and compare name / address / phone exactly ("old phone on Yelp").
+- Duplicate listings; is the listing page indexed by Google.
+- Local footprints with Google operators per city / ZIP (add-your-business pages, chamber directories, "best plumbers in …" lists, local press releases, sponsor pages, .gov lists).
+- **Citation Bank:** every source saved with type, area, niche, submit link, authority, indexed or not, last check. Grows with every scan; reusable for client projects and your own sites; CSV export.
+- Then Citation Builder (semi-automatic, paying clients only, with the owner's OK): NAP pack → the tool fills each site's form → your team does the email / phone / postcard verification and any captcha by hand → tracker checks live / correct / indexed.
+
+### Phase 6 — Optional paid Turbo (only with your OK)
+- DataForSEO for rank grids at scale and competitor business info (extra categories, review keywords, claim status). The free browser stays the default.
+
+---
+
+## 7. Parked ideas (for later)
+
+- **Owner name, 3 more free sources:** owner's signed replies to Google reviews ("Thanks! – Mike"), the BBB profile's "Business Management" section, state business registries (e.g. Florida Sunbiz officers).
+- **Residential proxies:** only when you run 20+ ZIPs a day.
+- **Google Places API:** Google allows keeping only the place ID long-term, so it stays off for CRM data.
+- **PostgreSQL:** when the team works from several computers — on the Contabo VPS (not Supabase free: 500 MB limit).
+
+---
+
+## 8. Facts checked (December 2026)
+
+| Fact | Source |
+|---|---|
+| Firecrawl v1 removed for free plans on 10 Dec 2026 and for everyone on 17 Dec 2026 (old calls return HTTP 410) | [Firecrawl migration guide](https://docs.firecrawl.dev/migrate-to-v2) |
+| Firecrawl credits: page read 1 (cached too), JSON site info +4, map 1, search 2 per 10 results; enhanced proxy +0 | [Firecrawl billing](https://docs.firecrawl.dev/billing) |
+| PageSpeed key: 25,000 free checks per day | Google PageSpeed Insights API docs |
+| Census API: 500 queries a day without a key; the key is free | [Census API user guide](https://www.census.gov/data/developers/guidance/api-user-guide.html) |
+| DataForSEO Maps: $0.0006 per search (standard), $0.002 (live) | [DataForSEO pricing](https://dataforseo.com/pricing/serp/google-maps-serp-api) |
+| Local Falcon: $0.05 per grid point (a 5×5 scan = $1.25) | Local Falcon pricing |
+| Whitespark Citation Finder $33–149 / month; BrightLocal Citation Builder $2–3.20 per site | Whitespark and BrightLocal pricing pages |

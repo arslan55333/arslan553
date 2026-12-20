@@ -1,6 +1,7 @@
 import asyncio
 import json
 from dataclasses import replace
+from types import SimpleNamespace
 
 import httpx
 
@@ -20,22 +21,39 @@ RENDERED = """<html><head><title>Acme Plumbing Dallas</title><meta name="viewpor
 <a href="/contact">Contact</a><p>""" + "words " * 120 + "</p></body></html>"""
 
 
-def fc_handler(calls, *, status=200, pages=None):
-    """Fake api.firecrawl.dev: /scrape returns RENDERED, /map returns ``pages``."""
+def fc_handler(calls, *, status=200, pages=None, results=None):
+    """Fake api.firecrawl.dev, strict about v2 like the real one (v1 retired Dec 2026 -> HTTP 410):
+    /v2/scrape returns RENDERED (or JSON facts for a json format object), /v2/map returns ``pages`` as link objects,
+    /v2/search returns ``results`` under ``data.web``."""
     def handle(request):
         body = json.loads(request.content or b"{}")
-        calls.append((request.url.path, body.get("url"), body.get("formats")))
+        calls.append((request.url.path, body.get("url") or body.get("query"), body.get("formats")))
+        if not request.url.path.startswith("/v2/"):
+            return httpx.Response(410, json={"success": False, "error": "API version retired, use /v2"})
         if status != 200:
             return httpx.Response(status, json={"success": False, "error": "Payment required"})
-        if request.url.path == "/v1/map":
-            return httpx.Response(200, json={"success": True, "links": pages or []})
-        if body.get("formats") == ["json"]:
+        if "jsonOptions" in body:
+            return httpx.Response(400, json={"success": False, "error": "jsonOptions is not accepted in v2"})
+        if request.url.path == "/v2/map":
+            return httpx.Response(200, json={"success": True, "creditsUsed": 1, "links": [
+                {"url": u, "title": "Page", "description": ""} for u in pages or []]})
+        if request.url.path == "/v2/search":
+            web = [{"url": u, "title": t, "description": d, "position": i + 1}
+                   for i, (u, t, d) in enumerate(results or [])]
+            return httpx.Response(200, json={"success": True, "id": "s-1", "creditsUsed": 2, "data": {"web": web}})
+        fmts = body.get("formats") or []
+        json_fmt = next((f for f in fmts if isinstance(f, dict) and f.get("type") == "json"), None)
+        if "json" in fmts:          # a plain "json" string is the old v1 style
+            return httpx.Response(400, json={"success": False, "error": "json format needs a schema or prompt object"})
+        if json_fmt is not None:
+            assert json_fmt.get("schema") and json_fmt.get("prompt")
             return httpx.Response(200, json={"success": True, "data": {
                 "json": {"services": ["drain cleaning", "water heaters"], "owner_name": "Sam Acme", "founded_year": 1998,
                          "license_number": ""}, "metadata": {"creditsUsed": 5, "statusCode": 200}}})
         return httpx.Response(200, json={"success": True, "data": {
-            "rawHtml": RENDERED, "markdown": "# Plumber",
-            "metadata": {"url": body["url"], "statusCode": 200, "title": "Acme", "creditsUsed": 1}}})
+            "rawHtml": RENDERED, "markdown": "# Plumber", "links": ["https://acme-plumb.com/contact"],
+            "metadata": {"url": body["url"], "sourceURL": body["url"], "statusCode": 200,
+                         "title": ["Acme Plumbing Dallas"], "creditsUsed": 1}}})
     return handle
 
 
@@ -86,7 +104,7 @@ def test_crawler_falls_back_to_firecrawl_when_site_blocks_us(make_http, credits)
     res, used = asyncio.run(go())
     assert res.reachable and res.via_firecrawl and "Plumber in Dallas" in res.pages[0].html
     assert [p.kind for p in res.pages] == ["home", "contact"]      # only 1 sub-page through Firecrawl
-    assert used == 2 and all(path == "/v1/scrape" for path, *_ in calls)
+    assert used == 2 and all(path == "/v2/scrape" for path, *_ in calls)
     assert sum(u.calls_month for u in credits.summary() if u.provider == "firecrawl") == 2
 
 
@@ -191,7 +209,7 @@ def test_seo_audit_counts_pages_and_compares_competitors(settings, session_facto
     out = asyncio.run(go())
     assert out["facts"]["site"]["pages"] == 2 and out["facts"]["competitor_sites"][0]["pages"] == 40
     assert any("competitors above you average 40" in i for i in out["issues"])
-    assert [c[0] for c in calls] == ["/v1/map", "/v1/map"]
+    assert [c[0] for c in calls] == ["/v2/map", "/v2/map"]
 
 
 def test_site_info_full_mode(settings, session_factory, make_http):
@@ -209,8 +227,76 @@ def test_site_info_full_mode(settings, session_factory, make_http):
             n1 = await svc.site_info([bid], explicit=True)        # button on the lead page
             return n0, n1
     n0, n1 = asyncio.run(go())
-    assert (n0, n1) == (0, 1) and calls[0][2] == ["json"]
+    assert (n0, n1) == (0, 1) and calls[0][0] == "/v2/scrape"
+    fmt = calls[0][2][0]                                 # v2: JSON extraction is a format object
+    assert fmt["type"] == "json" and fmt["schema"]["properties"]["owner_name"] and fmt["prompt"]
     with session_factory() as s:
         info = Repository(s).latest_enrichment(bid, "site_info").payload
         assert info["owner_name"] == "Sam Acme" and "license_number" not in info
         assert s.get(Business, bid).owner_name == "Sam Acme"
+
+
+# ── Firecrawl API v2 (v1 retired Dec 2026) ────────────────────────────
+def test_v2_search_reads_web_results_and_real_credits(make_http, credits):
+    calls = []
+    results = [("https://www.yelp.com/biz/acme-plumbing-dallas", "Acme Plumbing - Yelp", "(214) 555-0100 Dallas TX"),
+               ("https://www.bbb.org/us/tx/dallas/profile/acme", "Acme Plumbing | BBB", "Phone (214) 555-0100")]
+
+    async def go():
+        async with make_http(fc_handler(calls, results=results)) as http:
+            fc = Firecrawl("fc-test", http, mode="fallback", credits=credits)
+            return await fc.search('"(214) 555-0100"', limit=10), fc.used
+    got, used = asyncio.run(go())
+    assert calls == [("/v2/search", '"(214) 555-0100"', None)]
+    assert [g["url"] for g in got] == [r[0] for r in results] and got[0]["title"] == "Acme Plumbing - Yelp"
+    assert used == 2                                    # creditsUsed from the answer (2 per 10 results)
+
+
+def test_v2_scrape_shape(make_http):
+    calls = []
+
+    async def go():
+        async with make_http(fc_handler(calls)) as http:
+            return await Firecrawl("fc-test", http, mode="fallback").scrape("https://acme-plumb.com", links=True)
+    page = asyncio.run(go())
+    assert calls[0][0] == "/v2/scrape" and calls[0][2] == ["rawHtml", "markdown", "links"]
+    assert page["title"] == "Acme Plumbing Dallas"      # v2 may send the title as a list
+    assert page["links"] == ["https://acme-plumb.com/contact"] and page["status"] == 200 and "Plumber" in page["html"]
+
+
+def test_retired_api_version_stops_firecrawl_for_the_run(make_http):
+    calls = []
+
+    def gone(request):
+        calls.append(request.url.path)
+        return httpx.Response(410, json={"success": False, "error": "API version retired"})
+
+    async def go():
+        async with make_http(gone) as http:
+            fc = Firecrawl("fc-test", http, mode="smart")
+            a = await fc.search("acme plumbing dallas")
+            b = await fc.map("https://acme-plumb.com")
+            return a, b, fc.enabled
+    a, b, enabled = asyncio.run(go())
+    assert a is None and b is None and not enabled and len(calls) == 1
+
+
+def test_citation_audit_through_firecrawl_v2(make_http):
+    from leadengine.enrich.citations import audit_citations
+
+    calls = []
+    results = [("https://www.yelp.com/biz/acme-plumbing-dallas", "Acme Plumbing - Dallas - Yelp",
+                "Acme Plumbing, 100 Main St, Dallas, TX 75201 (214) 555-0100"),
+               ("https://www.bbb.org/us/tx/dallas/profile/plumber/acme", "Acme Plumbing | BBB",
+                "Phone: (214) 555-0199 100 Main St Dallas TX 75201")]
+    biz = SimpleNamespace(name="Acme Plumbing", phone="(214) 555-0100", address="100 Main St, Dallas, TX 75201",
+                          city="Dallas", state="TX", domain="acme-plumb.com")
+
+    async def go():
+        async with make_http(fc_handler(calls, results=results)) as http:
+            return await audit_citations(biz, firecrawl=Firecrawl("fc-test", http, mode="fallback"))
+    out = asyncio.run(go())
+    sites = {x["site"]: x for x in out["listings"]}
+    assert [c[0] for c in calls] == ["/v2/search", "/v2/search"]          # phone + name
+    assert out["source"] == "firecrawl" and sites["Yelp"]["phone_ok"]
+    assert sites["BBB"]["phone_ok"] is False and "(214) 555-0199" in sites["BBB"]["issues"][0]

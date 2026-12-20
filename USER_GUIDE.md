@@ -465,6 +465,11 @@ What you get:
   - use these for a personal first line in your email.
 - A safety cap: one run never spends more than `max_per_run` credits (300 by default). Every call shows on the
   **Credits** page.
+- **API version:** LeadEngine uses Firecrawl's API v2. Firecrawl switched off v1 in December 2026, so older
+  copies of LeadEngine get errors from Firecrawl — use this version. After you save the key, press **Test** on
+  ⚙ Settings: it shows how many credits are left.
+- The Firecrawl connector inside Claude is separate. It lets Claude do research for you; LeadEngine still needs
+  its own key on ⚙ Settings.
 
 > **Urdu:** Firecrawl un websites ko bhi parh leta hai jo bots ko block karti hain ya sirf JavaScript se banti
 > hain. "Smart" mode rakho: is se SEO audit mein pata chalta hai ke client ki site par kitne pages hain aur

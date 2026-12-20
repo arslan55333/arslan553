@@ -205,11 +205,24 @@ async def test_key(name: str, value: str, client: httpx.AsyncClient | None = Non
                 return True, "key works"
             return False, f"HTTP {r.status_code}: {r.text[:160]}"
         if name == "firecrawl":
-            r = await client.get("https://api.firecrawl.dev/v1/team/credit-usage", headers={"Authorization": f"Bearer {value}"})
-            d = r.json() if r.status_code == 200 else {}
-            if d.get("success"):
-                return True, f"{d['data'].get('remaining_credits')} credits left"
-            return False, d.get("error") or f"HTTP {r.status_code}"
+            # v2 account endpoint (v1 was retired in December 2026 and now answers HTTP 410)
+            r = await client.get("https://api.firecrawl.dev/v2/team/credit-usage", headers={"Authorization": f"Bearer {value}"})
+            try:
+                d = r.json()
+            except ValueError:
+                d = {}
+            d = d if isinstance(d, dict) else {}
+            if r.status_code == 200 and d.get("success"):
+                info = d.get("data") or {}
+                left = info.get("remainingCredits", info.get("remaining_credits"))
+                plan = info.get("planCredits")
+                if isinstance(left, (int, float)):
+                    msg = f"key works: {int(left):,} credits left"
+                    return True, msg + (f" (plan {int(plan):,})" if isinstance(plan, (int, float)) and plan else "")
+                return True, "key works"
+            if r.status_code == 410:
+                return False, "Firecrawl retired this API version; update LeadEngine to the latest version"
+            return False, str(d.get("error") or f"HTTP {r.status_code}")[:160]
         if name == "porkbun":
             key, _, secret = value.partition("|")
             r = await client.post("https://api.porkbun.com/api/json/v3/ping", json={"apikey": key, "secretapikey": secret})

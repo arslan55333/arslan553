@@ -10,6 +10,13 @@ Modes (Settings page → Firecrawl, or ``[firecrawl] mode`` in config.toml):
 
 Every call is recorded in the credits page as provider ``firecrawl``, and ``max_per_run`` caps the credits
 one run may spend.
+
+API version: v2 (``https://api.firecrawl.dev/v2``). Firecrawl retired v1 in December 2026 (v1 calls now get
+HTTP 410). What changed for us: JSON extraction is a format object ``{"type": "json", "schema", "prompt"}``
+(no ``jsonOptions``), search results live in ``data.web``, map returns link objects ``{"url", "title",
+"description"}``, and the account endpoint answers in camelCase (``remainingCredits``).
+Credits (Firecrawl billing page): scrape 1 per page (a cached page too), JSON format +4, map 1 per call,
+search 2 per 10 results; the "enhanced" proxy that ``proxy: auto`` falls back to costs nothing extra.
 """
 
 from __future__ import annotations
@@ -24,8 +31,10 @@ from leadengine.log import get_logger
 
 log = get_logger("firecrawl")
 
-API = "https://api.firecrawl.dev/v1"
+API = "https://api.firecrawl.dev/v2"
 MODES = ("off", "fallback", "smart", "full")
+# statuses that mean "stop using Firecrawl for this run": bad key, out of credits, not allowed, API version gone
+_STOP = {401: "bad key", 402: "out of credits", 403: "key not allowed", 410: "this Firecrawl API version was retired"}
 
 INFO_SCHEMA = {
     "type": "object",
@@ -115,17 +124,19 @@ class Firecrawl:
             data = r.json()
         except ValueError:
             data = {}
-        if r.status_code in (401, 402, 403):
+        if not isinstance(data, dict):
+            data = {}
+        if r.status_code in _STOP:
             self._broken = True
             log.warning("firecrawl disabled for this run", extra={"data": {"status": r.status_code,
+                                                                             "why": _STOP[r.status_code],
                                                                              "error": str(data.get("error"))[:150]}})
         if r.status_code != 200 or not data.get("success"):
             self._record(endpoint, 0, False, f"HTTP {r.status_code}: {str(data.get('error'))[:80]}")
             return None
-        spent = int(((data.get("data") or {}).get("metadata") or {}).get("creditsUsed") or cost) \
-            if isinstance(data.get("data"), dict) else cost
+        spent = credits_used(data, cost)
         self.used += spent
-        self._record(endpoint, spent, True, body.get("url"))
+        self._record(endpoint, spent, True, body.get("url") or body.get("query"))
         return data
 
     def _record(self, endpoint: str, units: int, ok: bool, note: str | None) -> None:
@@ -141,9 +152,12 @@ class Firecrawl:
             return None
         d = data.get("data") or {}
         meta = d.get("metadata") or {}
+        title = meta.get("title")
+        if isinstance(title, list):          # v2 may give several <title> values
+            title = next((t for t in title if isinstance(t, str) and t.strip()), None)
         return {"url": meta.get("url") or meta.get("sourceURL") or url, "status": int(meta.get("statusCode") or 200),
                 "html": d.get("rawHtml") or d.get("html") or "", "markdown": d.get("markdown") or "",
-                "links": d.get("links") or [], "title": meta.get("title"), "content_type": meta.get("contentType")}
+                "links": link_urls(d.get("links")), "title": title, "content_type": meta.get("contentType")}
 
     async def map(self, url: str, *, limit: int = 500) -> list[str] | None:
         """Every page Firecrawl can find on the site (sitemap + links), up to ``limit`` (1 credit)."""
@@ -154,7 +168,7 @@ class Firecrawl:
             return self._map_cache[host]
         data = await self._post("map", {"url": url if "://" in url else "https://" + url, "limit": limit,
                                          "includeSubdomains": False}, 1)
-        links = None if data is None else [u for u in data.get("links") or [] if isinstance(u, str)]
+        links = None if data is None else link_urls(data.get("links"))
         if links is not None:
             self._map_cache[host] = links
         return links
@@ -164,20 +178,47 @@ class Firecrawl:
         data = await self._post("search", {"query": query, "limit": limit}, max(1, limit // 5))
         if not data:
             return None
+        found = data.get("data")
+        rows = found.get("web") if isinstance(found, dict) else found      # v2: {"web": [...]}; v1 was a plain list
         return [{"url": x.get("url"), "title": x.get("title") or "", "description": x.get("description") or ""}
-                for x in data.get("data") or [] if isinstance(x, dict) and x.get("url")]
+                for x in rows or [] if isinstance(x, dict) and x.get("url")]
 
     async def extract_info(self, url: str) -> dict[str, Any] | None:
-        """Structured business facts from the homepage (full mode only; JSON extraction ≈ 5 credits)."""
+        """Structured business facts from the homepage (full mode only; JSON format = 1 + 4 = 5 credits)."""
         if not self.can_extract:
             return None
-        data = await self._post("scrape", {"url": url, "formats": ["json"], "onlyMainContent": False,
-                                           "timeout": self.timeout_ms,
-                                           "jsonOptions": {"schema": INFO_SCHEMA, "prompt": INFO_PROMPT}}, 5)
+        fmt = {"type": "json", "schema": INFO_SCHEMA, "prompt": INFO_PROMPT}
+        data = await self._post("scrape", {"url": url, "formats": [fmt], "onlyMainContent": False,
+                                           "timeout": self.timeout_ms}, 5)
         if not data:
             return None
         info = (data.get("data") or {}).get("json") or {}
+        if not isinstance(info, dict):
+            return None
         return {k: v for k, v in info.items() if v not in (None, "", [], 0)}
+
+
+def link_urls(items: Any) -> list[str]:
+    """Page links as plain URLs. v2 ``/map`` gives ``{"url", "title", "description"}`` objects; scrape gives strings."""
+    out = []
+    for x in items or []:
+        u = x if isinstance(x, str) else (x.get("url") if isinstance(x, dict) else None)
+        if isinstance(u, str) and u:
+            out.append(u)
+    return out
+
+
+def credits_used(data: dict[str, Any], estimate: int) -> int:
+    """What a call really cost: ``creditsUsed`` at the top (search, map) or in ``data.metadata`` (scrape)."""
+    inner = data.get("data")
+    meta = (inner.get("metadata") or {}) if isinstance(inner, dict) else {}
+    for value in (data.get("creditsUsed"), meta.get("creditsUsed")):
+        try:
+            if value is not None and int(value) >= 0:
+                return int(value)
+        except (TypeError, ValueError):
+            continue
+    return estimate
 
 
 def build_firecrawl(settings: Settings, http: HttpClient | None, credits=None) -> Firecrawl | None:
