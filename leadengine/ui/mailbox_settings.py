@@ -69,6 +69,8 @@ def register(app, ctx: dict[str, Any]) -> None:
     def extra_list() -> list[dict[str, Any]]:
         return [dict(m) for m in (settings.section("outreach").get("mailboxes") or []) if isinstance(m, dict)]
 
+    register_import(app, ctx)
+
     @app.get("/settings/mailboxes", response_class=HTMLResponse)
     def mailboxes_page(request: Request, ok: str | None = None, error: str | None = None, tested: str | None = None):
         boxes = all_mailboxes(settings)
@@ -116,3 +118,40 @@ def register(app, ctx: dict[str, Any]) -> None:
         tests[box.key] = results
         app.state.mailbox_tests = tests
         return RedirectResponse(f"/settings/mailboxes?tested={quote(box.key)}", status_code=303)
+
+
+def register_import(app, ctx: dict[str, Any]) -> None:
+    """Settings -> Bring over keys and leads from an old LeadEngine folder."""
+    from pathlib import Path
+
+    from leadengine import settings_store as store
+    from leadengine.importer import import_database, inspect_old, merge_env, merge_settings
+
+    sf, settings, render = ctx["sf"], ctx["settings"], ctx["render"]
+
+    @app.get("/settings/import", response_class=HTMLResponse)
+    def import_page(request: Request, path: str = "", ok: str | None = None, error: str | None = None):
+        info = inspect_old(Path(path), settings.root) if path.strip() else None
+        return render(request, "import_old.html", path=path, info=info, ok=ok, error=error)
+
+    @app.post("/settings/import")
+    def import_run(path: str = Form(...), keys: bool = Form(False), leads: bool = Form(False),
+                   files: bool = Form(False), confirm: bool = Form(False)):
+        old = Path(path.strip().strip('"'))
+        done: list[str] = []
+        try:
+            if keys:
+                added = merge_env(old, settings.root)
+                if merge_settings(old, settings.root):
+                    done.append("settings")
+                done.append(f"{len(added)} key(s)")
+            if leads:
+                if not confirm:
+                    raise ValueError("tick 'I understand' to replace the leads in this folder")
+                res = import_database(settings, sf.kw["bind"], old, copy_files=files)
+                done.append(f"{res['businesses']} lead(s) (old copy saved in data/backups)")
+            store.reload_into(settings)
+        except (ValueError, OSError) as exc:
+            return RedirectResponse(f"/settings/import?path={quote(path)}&error={quote(str(exc)[:300])}", status_code=303)
+        return RedirectResponse(f"/settings/import?ok={quote('Brought over: ' + ', '.join(done or ['nothing']))}",
+                                status_code=303)

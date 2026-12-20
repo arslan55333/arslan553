@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block title %}Bring over old data{% endblock %}{% block body %}
+<p class="small"><a href="/settings">← Settings</a></p>
+<h1>📦 Bring over from your old LeadEngine folder</h1>
+<p class="sub">Open your OLD LeadEngine folder, click its address bar, copy the path (Ctrl+C) and paste it here.</p>
+{% if ok %}<p class="ok">✓ {{ ok }}</p>{% endif %}{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<div class="card"><form method="get" action="/settings/import" class="row" style="gap:8px">
+<input name="path" value="{{ path }}" placeholder="C:\Users\...\Downloads\4\arslan553-claude-project-analysis-issues-fr1dyt" style="flex:1;padding:10px;border:1px solid var(--line);border-radius:8px">
+<button class="btn">Check this folder</button></form></div>
+{% if info %}<div class="card" style="margin-top:16px">
+{% for p in info.problems %}<p class="warn">{{ p }}</p>{% endfor %}
+{% if info.ok %}<h2>Found in the old folder</h2><ul class="clean">
+<li>Keys: <b>{{ info['keys']|length }}</b>{% if info['keys'] %} <span class="small muted">({{ info['keys'][:8]|join(', ') }}{{ ' …' if info['keys']|length > 8 }})</span>{% endif %}</li>
+<li>Leads database: <b>{{ info.businesses if info.has_db else 'none' }}</b>{% if info.has_db %} businesses{% endif %}</li>
+<li>Pictures, previews, reports: <b>{{ (info.files_bytes / 1048576)|round(1) }} MB</b> (free on this computer: {{ (info.free_bytes / 1048576)|round|int }} MB)</li></ul>
+<form method="post" action="/settings/import" class="grid" style="gap:8px;margin-top:10px"><input type="hidden" name="path" value="{{ path }}">
+<label><input type="checkbox" name="keys" value="1" checked> Keys and settings (only fills what is empty here - nothing is overwritten)</label>
+{% if info.has_db %}<label><input type="checkbox" name="leads" value="1"> Old leads - <b>replaces</b> the leads in this folder (the current ones are saved in data/backups first)</label>
+<label style="margin-left:22px"><input type="checkbox" name="files" value="1" checked> also copy their pictures, previews and reports</label>
+<label style="margin-left:22px"><input type="checkbox" name="confirm" value="1"> I understand the leads here will be replaced</label>{% endif %}
+<div><button class="btn">Bring over</button> <span class="small muted">Don't run a search while this runs.</span></div></form>{% endif %}</div>{% endif %}
+{% endblock %}
