@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-20 19:55 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-20 20:00 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -245,5 +245,7 @@ Each lead gets one or more labels, each with its own Hot rule:
 | 2026-12-20 19:20 | Phase 0: Firecrawl moved to API v2 | 374 tests pass, pushed to `claude/phase-0-firecrawl-v2` |
 | 2026-12-20 19:40 | Owner allowed all domains for the build machine; live test with his Firecrawl key | Key works (84,849 credits); search, page read, page list, site info, citations all work (11 credits) |
 | 2026-12-20 19:55 | Handoff section added; branch `claude/phase-1-area-picker` created | Done |
-| 2026-12-20 19:55 | **Now:** small live Google Maps run (1 ZIP, max 5 deep checks, no paid services) | Running |
+| 2026-12-20 19:55 | Small live Google Maps run: "plumber", ZIP 10001, max 5 deep checks, no paid services | Works. 109 businesses from 1 search box (~1 min); 69 have a website; 48 have 20+ reviews and 4.0★+ |
+| 2026-12-20 19:58 | What the live run showed | All 5 deep checks went to big players: 3 Roto-Rooter listings (same chain, same domain) + Petri (1,181 reviews) + Taylor Group (412) → all "Skip" (modern sites 89–98). Proves Phase 2: skip chains / repeat domains before deep checks and pick by offer, not by review count. Ads check worked (2 Google searches, no captcha); Ads Transparency Center showed a captcha → skipped safely. Time per step: domains 27 s (slowest — RDAP timeouts), ads 8 s, emails 5 s, local SEO 4 s, websites 3 s. Email bug: `privacy.policy@rotorooter.com` was picked as best email — privacy / legal addresses must never be picked |
+| 2026-12-20 20:00 | **Now:** Phase 0 last item — make the slow domain step faster (from this real time log) | Running |
 | next | Phase 1 — area picker (see section 6) | Not started |
