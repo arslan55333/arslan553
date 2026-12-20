@@ -222,10 +222,12 @@ def register(app, ctx: dict[str, Any]) -> None:
             msg = "Type a service (e.g. plumber)" if not service.strip() else ("; ".join(a.notes) or "Area not found")
             return RedirectResponse(f"/find?error={quote(msg)}", status_code=303)
         full = depth == "full"
-        job_id = jobs.enqueue(sf, "discover", {
-            "keyword": service.strip().lower(), "zips": a.zips, "label": a.label,
-            "options": {"provider_name": "playwright", "towns": False, "emails": True, "website": True,
-                        "ads": full, "activity": False, "fill": True, "refresh": False, "scope": "all"}})
+        options = {"provider_name": "playwright", "towns": False, "emails": True, "website": True,
+                   "ads": full, "activity": full, "fill": True, "refresh": False, "scope": "all"}
+        if not full:
+            options["max_checks"] = int(settings.section("discovery").get("quick_max_checks", 25))
+        job_id = jobs.enqueue(sf, "discover", {"keyword": service.strip().lower(), "zips": a.zips, "label": a.label,
+                                               "options": options})
         return RedirectResponse(f"/find?job={job_id}", status_code=303)
 
     @app.get("/x/job/{job_id}", response_class=HTMLResponse)
@@ -297,7 +299,10 @@ def register(app, ctx: dict[str, Any]) -> None:
                 repo = Repository(s)
                 has_preview = repo.latest_enrichment(bid, "preview", fresh_only=False) is not None
                 has_drafts = repo.latest_enrichment(bid, "outreach", fresh_only=False) is not None
+                web = repo.latest_enrichment(bid, "website", fresh_only=False)
                 s.commit()
+                if b.website and (web is None or (web.payload or {}).get("quick")):
+                    jobs.enqueue(sf, "enrich", {"ids": [bid], "kinds": ["website"], "full": True})
                 if b.best_email or b.phone:
                     if not has_preview:
                         jobs.enqueue(sf, "preview", {"ids": [bid], "style": None, "deploy": True})

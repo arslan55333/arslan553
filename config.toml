@@ -37,7 +37,9 @@ towns = false             # also search "keyword in <town>" for towns in/around 
 shortlist_min_reviews = 20
 shortlist_min_rating = 4.0
 check_scope = "all"       # all = deep-check every business found (dense cities!) | area = only inside the ZIP
-max_checks = 60           # cap on deep checks per ZIP (best-reviewed first)
+max_checks = 60           # cap on deep checks per ZIP (Maps advertisers first, then sites, then most reviewed)
+deep_batch = 15           # deep checks run in batches; each batch is scored at once, so leads appear early
+quick_max_checks = 25     # "Quick" in Find leads: deep-check only the best 25 per ZIP, no ads check
 activity = true           # open shortlisted place pages: review dates, owner replies, claimed, photos
 fill_missing = true       # use the paid provider only for shortlisted leads missing phone/website
 fill_provider = "serpapi"
@@ -65,7 +67,10 @@ shortlist_only = true     # `emails` command: only businesses passing the discov
 # Website Score (Phase 4)
 [website]
 timeout_seconds = 15
-concurrency = 3           # websites analysed in parallel
+concurrency = 6           # websites analysed in parallel (waiting on the network, so more is fine)
+render_parallel = 3       # ... of which at most this many take screenshots at the same time (uses the CPU)
+tiers = true              # quick check for every site, full check (PageSpeed, screenshots, Wayback) only for weak sites + advertisers
+full_below = 70           # quick score below this -> full check (good sites are weak web-design leads anyway)
 pagespeed = true          # Google PageSpeed Insights (add PAGESPEED_API_KEY in .env for volume)
 wayback = true            # Wayback Machine: when the site first appeared
 screenshot = true         # full-page + mobile screenshots with Playwright (data/screenshots/)

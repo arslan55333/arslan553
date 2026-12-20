@@ -71,16 +71,26 @@ def _parse_der(der: bytes) -> dict[str, Any]:
 
 # ── PageSpeed Insights ───────────────────────────────────────────────
 async def pagespeed(http: HttpClient, url: str, api_key: str = "", strategy: str = "mobile") -> dict[str, Any] | None:
+    import time
+
+    # after Google says "too many requests", this run skips PageSpeed for a while instead of waiting on every site
+    if time.monotonic() < getattr(http, "_psi_paused_until", 0.0):
+        return {"error": "skipped - Google PageSpeed limit reached (add a free PAGESPEED_API_KEY)"}
     params = {"url": url, "strategy": strategy, "category": "performance"}
     if api_key:
         params["key"] = api_key
     try:
-        r = await http.request("GET", PSI_URL, params=params, timeout=90, retries=1)
+        r = await http.request("GET", PSI_URL, params=params, timeout=60, retries=0)
     except Exception as exc:
         log.warning("pagespeed failed", extra={"data": {"url": url, "error": str(exc)[:120]}})
         return None
     if r.status_code != 200:
         log.warning("pagespeed HTTP error", extra={"data": {"url": url, "status": r.status_code}})
+        if r.status_code == 429:
+            try:
+                http._psi_paused_until = time.monotonic() + (300 if api_key else 900)
+            except AttributeError:
+                pass
         return {"error": f"HTTP {r.status_code}" + (" (add PAGESPEED_API_KEY)" if r.status_code == 429 else "")}
     data = r.json()
     lh = data.get("lighthouseResult") or {}
@@ -109,7 +119,7 @@ async def wayback_span(http: HttpClient, domain: str) -> dict[str, Any] | None:
         try:
             r = await http.request("GET", CDX_URL, params={"url": domain, "output": "json", "fl": "timestamp",
                                                            "limit": limit, "filter": "statuscode:200"},
-                                   timeout=30, retries=1)
+                                   timeout=12, retries=0)
             rows = r.json() if r.status_code == 200 else []
         except Exception:
             return None

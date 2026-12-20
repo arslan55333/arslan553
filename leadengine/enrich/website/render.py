@@ -48,7 +48,8 @@ JS_PROPS_JS = r"""
 
 class WebsiteRenderer:
     def __init__(self, *, headless: bool = True, timeout_ms: int = 25_000, executable_path: str = "",
-                 max_height: int = 6000) -> None:
+                 max_height: int = 6000, max_parallel: int = 3) -> None:
+        self._sem = asyncio.Semaphore(max(1, max_parallel))     # pages rendered at the same time (CPU bound)
         self.headless = headless
         self.timeout_ms = timeout_ms
         self.executable_path = executable_path
@@ -81,6 +82,11 @@ class WebsiteRenderer:
 
     async def render(self, url: str, shot_path: Path | None, js_props: list[str] | None = None,
                      ignore_https_errors: bool = True) -> dict[str, Any]:
+        async with self._sem:
+            return await self._render(url, shot_path, js_props, ignore_https_errors)
+
+    async def _render(self, url: str, shot_path: Path | None, js_props: list[str] | None = None,
+                      ignore_https_errors: bool = True) -> dict[str, Any]:
         browser = await self._ensure()
         out: dict[str, Any] = {"ok": False}
         desktop = await browser.new_context(viewport={"width": 1366, "height": 900},

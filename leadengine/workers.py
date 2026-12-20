@@ -13,7 +13,7 @@ from leadengine.jobs import Handler, JobContext
 from leadengine.normalize import normalize_zip
 
 DISCOVER_OPTIONS = ("provider_name", "towns", "activity", "fill", "emails", "website", "ads", "refresh", "max_cells",
-                    "scope", "grid")
+                    "scope", "grid", "max_checks")
 
 
 def make_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[str, Handler]:
@@ -94,7 +94,8 @@ def make_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[str, Ha
                         summary = await service.find_emails(ids, refresh=bool(ctx.params.get("refresh")))
                         out["emails_found"] = getattr(summary, "with_email", None)
                     elif kind == "website":
-                        rows = await service.score_websites(ids, refresh=bool(ctx.params.get("refresh")), on_progress=ctx.log)
+                        rows = await service.score_websites(ids, refresh=bool(ctx.params.get("refresh")), on_progress=ctx.log,
+                                                            full=bool(ctx.params.get("full")))
                         out["websites_scored"] = len(rows)
                     elif kind == "seo":
                         rows = await service.seo_audits(ids, refresh=bool(ctx.params.get("refresh")), on_progress=ctx.log)

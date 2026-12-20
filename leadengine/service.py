@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import re
+import time
 
 import asyncio
 from dataclasses import dataclass, field, replace
@@ -58,6 +59,13 @@ class EmailRunSummary:
     no_website: int = 0
     unreachable: int = 0
     rows: list[dict] = field(default_factory=list)   # per business, for display
+
+
+def _merge_email_summary(a: EmailRunSummary, b: EmailRunSummary) -> EmailRunSummary:
+    return EmailRunSummary(checked=a.checked + b.checked, cached=a.cached + b.cached, with_email=a.with_email + b.with_email,
+                           valid=a.valid + b.valid, guesses_only=a.guesses_only + b.guesses_only,
+                           no_website=a.no_website + b.no_website, unreachable=a.unreachable + b.unreachable,
+                           rows=a.rows + b.rows)
 
 
 @dataclass
@@ -230,6 +238,7 @@ class LeadService:
         emails: bool | None = None,
         website: bool | None = None,
         ads: bool | None = None,
+        max_checks: int | None = None,
         cell_km: float | None = None,
         max_depth: int | None = None,
         max_cells: int | None = None,
@@ -337,8 +346,9 @@ class LeadService:
             area_only = str(scope or cfg.get("check_scope", "all")).lower() == "area"
             shortlist = [b for b, _ in outcome.results if (in_area(b) or not area_only)
                          and (b.review_count or 0) >= min_reviews and (b.rating or 0) >= min_rating]
-            shortlist.sort(key=lambda b: -(b.review_count or 0))
-            cap = int(cfg.get("max_checks", 60))
+            # best first: running Maps ads, then businesses with a website (emailable), then most reviewed
+            shortlist.sort(key=lambda b: (b.id not in sponsored_ids, not b.website, -(b.review_count or 0)))
+            cap = int(max_checks if max_checks is not None else cfg.get("max_checks", 60))
             if len(shortlist) > cap:
                 say(f"  {len(shortlist)} qualify; deep-checking the {cap} best-reviewed (max_checks in config.toml)")
                 shortlist = shortlist[:cap]
@@ -348,7 +358,9 @@ class LeadService:
                     + (" inside the ZIP" if area_only else " (whole search area)"))
 
             if activity and shortlist and isinstance(provider, PlaywrightMapsProvider):
+                t_act = time.monotonic()
                 checked, cached = await self.enrich_activity(repo, provider, shortlist)
+                say(f"  Google listing activity: {checked} checked, {cached} cached ({time.monotonic() - t_act:.0f}s)")
                 outcome.activity_checked, outcome.activity_cached = checked, cached
                 session.commit()
             if fill and shortlist:
@@ -364,37 +376,54 @@ class LeadService:
                     on_found([live_row_from_business(b) for b in (r2.get_business(i) for i in ids) if b])
 
         push([b.id for b, _ in outcome.results])
-        if emails and shortlist_ids:
-            say(f"Finding emails for {len(shortlist_ids)} shortlisted websites...")
-            outcome.emails = await self.find_emails(shortlist_ids)
-            push(shortlist_ids)
-        if website and shortlist_ids:
-            say(f"Scoring {len(shortlist_ids)} shortlisted websites...")
-            outcome.websites = await self.score_websites(shortlist_ids, on_progress=say)
-            push(shortlist_ids)
-            if cfg.get("seo", True):
-                say("Local SEO checks...")
-                await self.seo_audits(shortlist_ids, on_progress=say)
-            if self.settings.section("domains").get("enabled", True):
-                say("Domain checks (expired / expiring / for sale)...")
-                await self.domain_checks(shortlist_ids, on_progress=say)
-            if str(self.settings.section("firecrawl").get("mode", "smart")) == "full" and self.settings.firecrawl_api_key:
-                say("Reading services / owner / years from websites (Firecrawl)...")
-                await self.site_info(shortlist_ids, on_progress=say)
-        if ads and shortlist_ids:
-            say(f"Checking Google Ads for {len(shortlist_ids)} shortlisted businesses...")
-            outcome.ads = await self.detect_ads(shortlist_ids, keyword=keyword, on_progress=say)
+        # Deep checks in small batches (best leads first): the first labelled leads show up after minutes, not
+        # after the whole ZIP. Each step's time is written to the log so slow steps are easy to see.
+        batch = max(1, int(cfg.get("deep_batch", 15)))
+        timings: dict[str, float] = {}
+
+        async def step(name: str, coro):
+            t0 = time.monotonic()
+            try:
+                return await coro
+            finally:
+                timings[name] = timings.get(name, 0.0) + time.monotonic() - t0
+
+        for start in range(0, len(shortlist_ids), batch):
+            part = shortlist_ids[start:start + batch]
+            if len(shortlist_ids) > batch:
+                say(f"Deep checks {start + 1}-{start + len(part)} of {len(shortlist_ids)} (best first)...")
+            if emails:
+                say(f"Finding emails for {len(part)} websites...")
+                got = await step("emails", self.find_emails(part))
+                outcome.emails = got if outcome.emails is None else _merge_email_summary(outcome.emails, got)
+            if website:
+                say(f"Scoring {len(part)} websites...")
+                outcome.websites = (outcome.websites or []) + await step(
+                    "websites", self.score_websites(part, on_progress=say))
+                if cfg.get("seo", True):
+                    await step("local SEO", self.seo_audits(part, on_progress=say))
+                if self.settings.section("domains").get("enabled", True):
+                    await step("domains", self.domain_checks(part, on_progress=say))
+                if str(self.settings.section("firecrawl").get("mode", "smart")) == "full" and self.settings.firecrawl_api_key:
+                    await step("site info", self.site_info(part, on_progress=say))
+            if ads:
+                say(f"Checking Google Ads for {len(part)} businesses...")
+                outcome.ads = (outcome.ads or []) + await step(
+                    "google ads", self.detect_ads(part, keyword=keyword, on_progress=say))
+            self.rescore(part)
+            push(part)
         scope = str(self.settings.section("reviews").get("scope", "targets"))
         if shortlist_ids and scope in ("targets", "shortlist"):
             from leadengine.scoring.targets import is_target
 
-            self.rescore(shortlist_ids)
             with self._sf() as session:
                 rv_ids = [b.id for b in (Repository(session).get_business(i) for i in shortlist_ids)
                           if b and (scope == "shortlist" or is_target(b))]
             if rv_ids:
                 say(f"Reviews audit for {len(rv_ids)} business(es)...")
-                await self.review_audits(rv_ids, on_progress=say)
+                await step("reviews", self.review_audits(rv_ids, on_progress=say))
+        if timings:
+            say("Time per step: " + ", ".join(f"{k} {v:.0f}s" for k, v in sorted(timings.items(), key=lambda kv: -kv[1])))
         # Opportunity score for everything found in this run (cheap, no network)
         with self._sf() as session:
             ids = [b.id for b, _ in Repository(session).search_results(outcome.search_id)]
@@ -586,8 +615,13 @@ class LeadService:
         return fixed
 
     async def score_websites(self, business_ids: list[int], *, refresh: bool = False, render: bool | None = None,
-                             vision: bool | None = None, on_progress: Callable[[str], None] | None = None) -> list[dict]:
-        """Analyse each business website (cached per business) and store the score."""
+                             vision: bool | None = None, on_progress: Callable[[str], None] | None = None,
+                             full: bool = False) -> list[dict]:
+        """Analyse each business website (cached per business) and store the score.
+
+        Two tiers (``[website] tiers = true``): a quick check (one page read, no PageSpeed / screenshots / Wayback)
+        for every site, and the full check only where it matters - weak sites (quick score below ``full_below``) and
+        businesses running ads. ``full=True`` (e.g. Contact now) always runs the full check."""
         from dataclasses import replace as dc_replace
 
         from leadengine.enrich.website.analyzer import WebsiteAnalyzer
@@ -604,7 +638,15 @@ class LeadService:
         renderer = None
         if cfg.get("screenshot", True):
             pw = settings.provider("playwright").extra
-            renderer = WebsiteRenderer(headless=pw.get("headless", True), executable_path=pw.get("executable_path", ""))
+            renderer = WebsiteRenderer(headless=pw.get("headless", True), executable_path=pw.get("executable_path", ""),
+                                       max_parallel=int(cfg.get("render_parallel", 3)))
+        tiers = bool(cfg.get("tiers", True)) and not full
+        full_below = int(cfg.get("full_below", 70))
+        light = None
+        if tiers:
+            light_cfg = {**cfg, "pagespeed": False, "wayback": False, "screenshot": False, "vision": False}
+            light = WebsiteAnalyzer(dc_replace(self.settings, sections={**self.settings.sections, "website": light_cfg}),
+                                    self.http, renderer=None, llm=None, firecrawl=None)
         llm = None
         if cfg.get("vision", False):
             try:
@@ -619,14 +661,29 @@ class LeadService:
             repo = Repository(session)
             businesses = [b for b in (repo.get_business(i) for i in business_ids) if b is not None]
 
+            def wants_full(biz: Business, quick: dict) -> bool:
+                if not biz.website or set(quick.get("flags") or []) & {"broken", "parked", "server_default_page"}:
+                    return False
+                if biz.ads_status in ("Active", "Likely"):
+                    return True
+                return quick.get("score") is None or quick["score"] < full_below
+
             async def one(biz: Business) -> None:
                 async with sem:
                     async def compute():
+                        if light is not None:
+                            quick = await light.analyze(biz.website, key=str(biz.id), name=biz.name)
+                            if not wants_full(biz, quick):
+                                say(f"  quick check {biz.website or '(no website)'}: {quick.get('score')}")
+                                return {**quick, "quick": True}
                         say(f"  analysing {biz.website or '(no website)'}")
                         return await analyzer.analyze(biz.website, key=str(biz.id), name=biz.name)
+                    old = repo.latest_enrichment(biz.id, "website")
+                    redo = refresh or (bool(old) and bool((old.payload or {}).get("quick"))
+                                       and (full or biz.ads_status in ("Active", "Likely")))
                     try:
                         payload, hit = await cached_enrichment(
-                            repo, biz.id, "website", self.settings.ttl("website"), compute, refresh=refresh,
+                            repo, biz.id, "website", self.settings.ttl("website"), compute, refresh=redo,
                             source="analyzer", ttl_for=lambda p: 1.0 if "broken" in (p.get("flags") or [])
                             else self.settings.ttl("website"))
                     except Exception as exc:
@@ -645,6 +702,8 @@ class LeadService:
                 await asyncio.gather(*(one(b) for b in businesses))
             finally:
                 await analyzer.aclose()
+                if light is not None:
+                    await light.aclose()
         return rows
 
 
