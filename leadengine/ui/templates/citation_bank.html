@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block title %}Citation Bank{% endblock %}{% block body %}
+<div class="row" style="justify-content:space-between;align-items:center"><div><h1>🏦 Citation Bank</h1>
+<p class="sub">{{ total }} listing sites seen so far. Every citation check adds to it — national directories once, local ones per town and niche.
+<span class="help" title="Businesses = how many businesses we saw listed there. Competitors = how many of them were competitors in a citation gap check. Sites with many competitors are must-haves for that area and niche.">?</span></p></div>
+<div class="row" style="gap:6px"><form method="post" action="/citations/bank/backfill"><button class="btn ghost small" title="Add the citation checks saved before the bank existed">Fill from saved checks</button></form>
+<a class="btn small" href="/citations/bank.csv?kind={{ kind }}&area={{ area|urlencode }}&niche={{ niche|urlencode }}&q={{ q|urlencode }}">⬇ CSV</a></div></div>
+{% if ok %}<p class="ok">✓ {{ ok }}</p>{% endif %}
+<form class="row" method="get" action="/citations/bank" style="gap:8px;flex-wrap:wrap;margin:8px 0">
+ <select name="kind"><option value="">All kinds</option>{% for k in kinds %}<option value="{{ k }}" {{ 'selected' if k == kind }}>{{ kind_names[k] }} ({{ by_kind.get(k, 0) }})</option>{% endfor %}</select>
+ <input name="area" value="{{ area }}" placeholder="Area, e.g. Katy, TX">
+ <input name="niche" value="{{ niche }}" placeholder="Niche, e.g. plumber">
+ <input name="q" value="{{ q }}" placeholder="Site name or domain">
+ <button class="btn ghost">Filter</button></form>
+{% if not rows %}<div class="card"><p>Nothing here yet. Run a citation check on a lead (lead page → All details → Citations), or press “Fill from saved checks”.</p></div>
+{% else %}<div class="card scroll"><table class="small"><tr><th>Site</th><th>Kind</th><th>Area</th><th>Niche</th><th>Businesses</th><th>Competitors</th><th>Links</th><th>Last seen</th></tr>
+{% for r in rows %}<tr><td><b>{{ r.label or r.domain }}</b>{% if r.core %} <span class="tag good">core</span>{% endif %}<div class="muted">{{ r.domain }}</div></td>
+<td>{{ kind_names.get(r.kind, r.kind) }}</td><td>{{ r.area or 'national' }}</td><td>{{ r.niche or 'any' }}</td>
+<td class="num">{{ r.businesses }}</td><td class="num">{{ r.competitors }}</td>
+<td><a href="{{ r.example_url }}" target="_blank" rel="noopener">example</a>{% if r.submit_url %} · <a href="{{ r.submit_url }}" target="_blank" rel="noopener">submit</a>{% endif %}</td>
+<td>{{ r.last_seen.strftime('%d %b %Y') if r.last_seen else '' }}</td></tr>{% endfor %}</table></div>{% endif %}
+{% endblock %}

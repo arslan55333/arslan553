@@ -1545,6 +1545,9 @@ class LeadService:
                 repo = Repository(session)
                 repo.set_enrichment(bid, "citations", out, ttl_days=30, source=out["source"])
                 repo.get_business(bid).citation_score = out["score"]
+                from leadengine.enrich.citation_bank import record
+                record(session, out.get("listings") or [], business_id=bid, city=biz.city, state=biz.state,
+                       niche=next(iter(repo.keywords_for(bid)), None))
                 session.commit()
             rows.append({"id": bid, "name": biz.name, **out})
         return rows
@@ -1569,6 +1572,8 @@ class LeadService:
         from leadengine.enrich.citations import audit_citations
         from leadengine.insights import competitor_gap
 
+        from leadengine.enrich.citation_bank import record
+
         with self._sf() as session:
             repo = Repository(session)
             biz = repo.get_business(bid)
@@ -1580,11 +1585,8 @@ class LeadService:
                 if cb is None:
                     continue
                 cached = repo.latest_enrichment(cb.id, "citations")
-                if cached is not None:
-                    comps.append((cb.name, cached.payload))
-                else:
-                    session.expunge(cb)
-                    comps.append((cb, None))
+                session.expunge(cb)
+                comps.append((cb, cached.payload if cached is not None else None))
         found: dict[str, list[str]] = {}
         for item, payload in comps:
             if payload is None:
@@ -1600,12 +1602,13 @@ class LeadService:
                 with self._sf() as session:
                     Repository(session).set_enrichment(item.id, "citations", payload, ttl_days=30, source=payload["source"])
                     session.commit()
-                name = item.name
-            else:
-                name = item
+            with self._sf() as session:      # Citation Bank: what the competitors in this area + niche use
+                record(session, payload.get("listings") or [], business_id=item.id, city=item.city, state=item.state,
+                       niche=kw, competitor=True)
+                session.commit()
             for row in payload.get("listings") or []:
                 if row.get("directory"):
-                    found.setdefault(row["site"], []).append(name)
+                    found.setdefault(row["site"], []).append(item.name)
         have = {x["site"] for x in mine.get("listings") or []}
         need = 2 if len(comps) >= 3 else 1
         return sorted(({"site": site, "competitors": len(set(who)), "who": sorted(set(who))}

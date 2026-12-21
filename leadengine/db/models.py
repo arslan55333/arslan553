@@ -410,6 +410,31 @@ class RankGrid(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 
+class CitationSource(Base):
+    """Citation Bank (Elite Phase 5): a site where local businesses get listed. Area / niche are "" for national
+    directories (Yelp, BBB …), else e.g. "Katy, TX" / "plumber" for local sources."""
+
+    __tablename__ = "citation_sources"
+    __table_args__ = (UniqueConstraint("domain", "area", "niche"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    domain: Mapped[str] = mapped_column(String(255), index=True)
+    area: Mapped[str] = mapped_column(String(120), default="", index=True)
+    niche: Mapped[str] = mapped_column(String(80), default="", index=True)
+    label: Mapped[str | None] = mapped_column(String(160))
+    kind: Mapped[str | None] = mapped_column(String(30), index=True)   # directory | social | chamber | best_list ...
+    core: Mapped[bool] = mapped_column(Boolean, default=False)
+    example_url: Mapped[str | None] = mapped_column(Text)
+    submit_url: Mapped[str | None] = mapped_column(Text)
+    businesses: Mapped[int] = mapped_column(Integer, default=0)      # distinct businesses seen listed there
+    competitors: Mapped[int] = mapped_column(Integer, default=0)     # ... of them competitors (from gap checks)
+    seen_ids: Mapped[Any] = mapped_column(JSON, nullable=True)
+    competitor_ids: Mapped[Any] = mapped_column(JSON, nullable=True)
+    indexed: Mapped[bool | None] = mapped_column(Boolean)
+    first_seen: Mapped[datetime | None] = mapped_column(DateTime)
+    last_seen: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+
+
 class RankMatrix(Base):
     """Elite Phase 3: Google Maps searched for a few keywords from a few places around one lead."""
 
