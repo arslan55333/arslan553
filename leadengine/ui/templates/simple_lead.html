@@ -4,6 +4,7 @@
 <div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px"><div>
 <span class="light {{ c.light }}">{{ c.light_text }}{% if b.opportunity_score is not none %} · score {{ b.opportunity_score }}{% endif %}</span>
 <h1 style="margin:6px 0">{{ b.name }}</h1>
+{% if law %}<p class="small" style="margin:2px 0 8px"><b>{{ law.country }}</b> · {% if law.ok %}<span class="ok">✓ cold email allowed</span> <span class="muted">({{ law.why }})</span>{% else %}<span class="warn">✗ no cold email</span> - {{ law.why }}{% endif %}</p>{% endif %}
 <p class="sub" style="margin-bottom:6px">{{ b.lead_reason or '' }}</p>
 <div class="tags">{% for cls, t in c.tags %}<span class="tag {{ cls }}">{{ t }}</span>{% endfor %}</div></div>
 <div class="row" style="gap:6px"><a class="btn ghost" href="/leads/{{ b.id }}">All details (advanced)</a></div></div>

@@ -95,6 +95,12 @@ def approve(session: Session, business_id: int, angle: str, *, to: str | None = 
         raise OutreachError(f"{to} failed verification")
     if reason := is_suppressed(session, to):
         raise OutreachError(f"{to} is on the do-not-contact list ({reason})")
+    if not force:                                  # Phase 7: cold-email law of the lead's country
+        from leadengine.outreach.country_rules import email_check
+
+        allowed, why = email_check(session, biz, to)
+        if not allowed:
+            raise OutreachError(why)
     _guard_first_contact(session, biz, force)
     existing = session.scalars(select(OutboundEmail).where(OutboundEmail.business_id == business_id,
                                                            OutboundEmail.status.in_(("approved", "scheduled"))))
@@ -212,6 +218,12 @@ def row_problem(session: Session, row: OutboundEmail) -> str | None:
     status = crm.current_status(session, biz.id)
     if row.angle == "reply":                     # an answer to the lead's own reply (Reply Brain)
         return "lead is Lost" if status == "Lost" else None
+    if (biz.country or "US").upper() != "US":
+        from leadengine.outreach.country_rules import email_check
+
+        allowed, why = email_check(session, biz, row.to_email)
+        if not allowed:
+            return why
     if row.step == 0:
         if status in crm.CONTACTED:
             return f"already contacted (status: {status})"

@@ -290,7 +290,9 @@ class PlaywrightMapsProvider(Provider):
         url = f"{self.base_url}/maps/search/{quote(text)}"
         if query.has_coordinates:
             url += f"/@{query.lat:.6f},{query.lng:.6f},{query.zoom or 13}z"
-        return url + "?hl=en&gl=us"
+        from leadengine.geo.countries import gl_for
+
+        return url + f"?hl=en&gl={gl_for(query.region)}"
 
     async def search(self, query: SearchQuery) -> ProviderResult:
         attempts = max(1, int(self.opt("max_attempts", 3)))

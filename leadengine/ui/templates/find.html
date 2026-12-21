@@ -5,11 +5,13 @@
 <form method="post" action="/find" class="bigform">
  <label><b>1. What service?</b> <span class="help" title="The kind of business you want as a client, e.g. plumber, roofing contractor, dentist">?</span>
   <input name="service" list="services" placeholder="e.g. plumber" required autocomplete="off"
-   hx-get="/find/area" hx-trigger="change" hx-target="#areaPreview" hx-include="[name=area],[name=max_zips],[name=order]">
+   hx-get="/find/area" hx-trigger="change" hx-target="#areaPreview" hx-include="[name=area],[name=max_zips],[name=order],[name=country]">
   <datalist id="services">{% for k in services %}<option value="{{ k }}">{% endfor %}</datalist></label>
+ <label><b>Country</b> <span class="help" title="Outside the US the tool searches by postal code (UK: M1, Canada: M5V, Australia: 2000, Germany: 10115) or town name. Each country has its own email rules - see the lead page.">?</span>
+  <select name="country" hx-get="/find/area" hx-trigger="change" hx-target="#areaPreview" hx-include="[name=area],[name=max_zips],[name=order],[name=service]">{% for code, name in countries %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></label>
  <label><b>2. Where?</b> <span class="help" title="A ZIP code (75201), several ZIPs, a city (Dallas, TX), a county (Dallas County, TX), a whole state (TX) or 'near 75201 15 mi'">?</span>
   <input name="area" placeholder="e.g. Dallas, TX  or  75201" required autocomplete="off"
-   hx-get="/find/area" hx-trigger="keyup changed delay:500ms" hx-target="#areaPreview" hx-include="[name=max_zips],[name=order],[name=service]"></label>
+   hx-get="/find/area" hx-trigger="keyup changed delay:500ms" hx-target="#areaPreview" hx-include="[name=max_zips],[name=order],[name=service],[name=country]"></label>
  <label><b>3. How deep?</b> <span class="help" title="Full also searches Google to see who pays for ads. It is slower but finds the best leads (they already spend money on marketing).">?</span>
   <select name="depth"><option value="full">Full (ads too)</option><option value="quick">Quick</option></select></label>
  <button class="btn bigbtn">Find leads →</button>

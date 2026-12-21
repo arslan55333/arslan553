@@ -181,6 +181,10 @@ class LeadService:
             try:
                 with session.begin_nested():  # one bad record must not break the run
                     click_url = None
+                    if zip_code and "-" in zip_code and not rec.country:     # Phase 7: search outside the US
+                        from leadengine.geo.countries import country_of_code
+
+                        rec.country = country_of_code(zip_code)
                     real, was_ad = unwrap_ad_url(rec.website)
                     if was_ad:                    # "Website" of a sponsored listing = Google's ad click link
                         click_url, rec.website, rec.sponsored = rec.website, real, True
@@ -2329,6 +2333,7 @@ class LeadService:
         cfg = self.settings.section("rank")
         with self._sf() as session:
             biz = Repository(session).get_business(business_id)
+            lead_cc = (biz.country or "US") if biz else "US"
             if biz is None or biz.lat is None:
                 raise LeadEngineError("that business has no map location yet")
             found_kw = session.scalar(select(Search.keyword).join(SearchResult, SearchResult.search_id == Search.id)
@@ -2353,7 +2358,7 @@ class LeadService:
             p = places[c["place"]]
             async with sem:
                 try:
-                    res = await provider.search(SearchQuery(keyword=c["kw"], lat=p["lat"], lng=p["lng"], zoom=zoom,
+                    res = await provider.search(SearchQuery(keyword=c["kw"], lat=p["lat"], lng=p["lng"], zoom=zoom, country=lead_cc,
                                                             max_results=int(cfg.get("depth", 20))))
                     c["records"] = res.records
                 except Exception as exc:  # noqa: BLE001 - one failed search (captcha, timeout) must not stop the rest
@@ -2368,6 +2373,8 @@ class LeadService:
             repo = Repository(session)
             for c in cells:
                 recs = c.pop("records", None) or []
+                for r in recs:
+                    r.country = r.country or (lead_cc if lead_cc != "US" else None)
                 ranked, _ = self._store(session, repo, recs, c["kw"], None)
                 c["ranks"] = [b.id for b, _ in sorted(ranked, key=lambda t: t[1])]
             session.commit()
@@ -2491,6 +2498,15 @@ def fill_location(biz: Business) -> bool:
     """Maps cards often lack city/ZIP ("91-01 120th St"); take them from the nearest ZIP centre."""
     if (biz.city and biz.zip_code) or biz.lat is None or biz.lng is None:
         return False
+    if (biz.country or "US") != "US":                       # Phase 7: nearest postal code of that country
+        from leadengine.geo.countries import nearby
+
+        hit = nearby(biz.country, biz.lat, biz.lng, 8.0)
+        if not hit:
+            return False
+        biz.city = biz.city or hit[0][0].city
+        biz.state = biz.state or hit[0][0].region
+        return True
     z = zip_directory().nearest(biz.lat, biz.lng)
     if z is None:
         return False

@@ -45,6 +45,25 @@ PLAIN = [(r"sending is off", "Sending is turned off - use the 'Turn sending on' 
          (r"sender_email", "Add your sending email in Settings (or add a mailbox in Settings → Mailboxes)."),
          (r"smtp_host", "Add a mailbox in Settings → Mailboxes so emails can be sent."),
          (r"allowed_from_domains|not allowed to send", "A mailbox uses a domain that is not on your allowed list.")]
+def foreign_area_card(cc: str, area: str, max_zips: int, service: str) -> str:
+    """Area preview outside the US: the postal codes that will be searched (no Census money score there)."""
+    from html import escape
+
+    from leadengine.geo import countries
+
+    rows, problem = countries.pick_codes(cc, area, max(1, min(300, max_zips)))
+    if problem:
+        return f'<p class="warn small">{escape(problem)}</p>'
+    items = "".join(f"<li><b>{escape(r.code)}</b> · {escape(r.label)}</li>" for r in rows[:15])
+    more = f"<li class='muted'>… and {len(rows) - 15} more</li>" if len(rows) > 15 else ""
+    rule = {"pecr": "UK: cold email only to limited companies / LLPs (PECR) - the lead page shows which ones.",
+            "casl": "Canada (CASL): only emails published on the business's own website.",
+            "spam_act": "Australia (Spam Act): only emails published on the business's own website.",
+            "uwg": "Germany (UWG §7): no cold email - the tool makes a printed letter with a QR code instead."}
+    note = rule.get(countries.get(cc).email_rule, "")
+    return (f'<div class="areacard"><div class="ok small">✓ {len(rows)} postal code(s) in {escape(countries.get(cc).name)}'
+            f'</div><ul class="clean small">{items}{more}</ul><div class="small muted">Money score: US only for now '
+            f'(it uses US Census data). {escape(note)}</div></div>')
 
 
 def plain(problem: str) -> str:
@@ -208,7 +227,9 @@ def register(app, ctx: dict[str, Any]) -> None:
             past = list(dict.fromkeys(s.scalars(select(Search.keyword).order_by(Search.id.desc()).limit(300))))
             recent = list(s.scalars(select(Job).where(Job.kind.in_(["discover", "hunt"]))
                                     .order_by(Job.id.desc()).limit(8)))
-        return render(request, "find.html", services=list(dict.fromkeys(past[:40] + COMMON_SERVICES)),
+        from leadengine.geo.countries import CHOICES as country_choices
+
+        return render(request, "find.html", countries=country_choices, services=list(dict.fromkeys(past[:40] + COMMON_SERVICES)),
                       recent=recent, job_id=job, error=error)
 
     def found_per_zip(keyword: str, zips: list[str]) -> dict[str, int]:
@@ -227,13 +248,16 @@ def register(app, ctx: dict[str, Any]) -> None:
         return {z: n for z, n in rows if z}
 
     @app.get("/find/area", response_class=HTMLResponse)
-    def find_area(request: Request, area: str = "", max_zips: int = 25, order: str = "population", service: str = ""):
+    def find_area(request: Request, area: str = "", max_zips: int = 25, order: str = "population", service: str = "",
+                  country: str = "US"):
         from leadengine.geo.areas import pick_zips, zip_card
         from leadengine.geo.housing import money_score, money_weights
         from leadengine.geo.zipdata import zip_directory
 
         if not area.strip():
             return HTMLResponse("")
+        if country.upper() != "US":
+            return HTMLResponse(foreign_area_card(country.upper(), area, max_zips, service))
         weights = money_weights(settings)
         a = pick_zips(area, max_zips=max(1, min(300, max_zips)), order=order, weights=weights)
         card = zip_card(a.zips[0], weights=weights) if len(a.zips) == 1 else None
@@ -285,11 +309,20 @@ def register(app, ctx: dict[str, Any]) -> None:
     def find_submit(service: str = Form(...), area: str = Form(...), depth: str = Form("full"),
                     max_zips: int = Form(25), order: str = Form("population"),
                     places: Annotated[list[str] | None, Form()] = None,
-                    extra_zips: Annotated[list[str] | None, Form()] = None):
+                    extra_zips: Annotated[list[str] | None, Form()] = None, country: str = Form("US")):
+        from types import SimpleNamespace
+
+        from leadengine.geo import countries
         from leadengine.geo.areas import pick_zips
         from leadengine.geo.housing import money_weights
 
-        a = pick_zips(area, max_zips=max(1, min(300, max_zips)), order=order, weights=money_weights(settings))
+        cc = country.upper() if country.upper() in countries.COUNTRIES else "US"
+        if cc != "US":                                   # Phase 7: postal codes from GeoNames
+            rows, problem = countries.pick_codes(cc, area, max(1, min(300, max_zips)))
+            a = SimpleNamespace(zips=[r.key for r in rows], label=f"{area.strip()} ({countries.get(cc).name})",
+                                notes=[problem] if problem else [])
+        else:
+            a = pick_zips(area, max_zips=max(1, min(300, max_zips)), order=order, weights=money_weights(settings))
         if not service.strip() or not a.zips:
             msg = "Type a service (e.g. plumber)" if not service.strip() else ("; ".join(a.notes) or "Area not found")
             return RedirectResponse(f"/find?error={quote(msg)}", status_code=303)
@@ -452,6 +485,13 @@ def register(app, ctx: dict[str, Any]) -> None:
             checks = cross_check(b, enr["website"])
             if stale_leads(s, [bid], int(settings.section("accuracy").get("max_age_days", 30))):
                 checks.append("this lead's data is more than 30 days old - press 'All details' → re-check before emailing")
+            from leadengine.geo import countries as _countries
+            from leadengine.outreach.country_rules import email_check
+
+            law = None
+            if (b.country or "US").upper() != "US":
+                ok_mail, why = email_check(s, b)
+                law = {"country": _countries.get(b.country).name, "ok": ok_mail, "why": why}
         drafts = enr["outreach"] or {}
         variants = drafts.get("variants") or []
         best = next((v for v in variants if v.get("angle") == drafts.get("recommended")), variants[0] if variants else None)
@@ -459,7 +499,7 @@ def register(app, ctx: dict[str, Any]) -> None:
                       running=running, seen=seen, views=views, best=best, drafts=drafts, ok=ok, error=error,
                       checks=checks, team_users=team_users, money=money,
                       reasons=SKIP_REASONS, reply_words=REPLY_WORDS, matrix=matrix, matrix_kws=matrix_kws,
-                      must=must[:12])
+                      must=must[:12], law=law)
 
     @app.post("/my-leads/{bid}/citations")
     def lead_citations(bid: int):

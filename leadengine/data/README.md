@@ -22,3 +22,9 @@ Both power the area picker and the money score (`leadengine/geo/housing.py`). Re
 > Housing: U.S. Census Bureau, American Community Survey 5-year 2020–2024, tables B25003, B25024,
 > B25034, B25035, B25077 (table-based summary file, public domain).
 > Cities / towns per ZIP: U.S. Census Bureau, 2020 ZCTA to Place relationship file (public domain).
+
+## postal_world.csv.gz (Phase 7)
+Postal codes for the United Kingdom (outward codes), Canada (FSAs), Australia and Germany, built by
+`scripts/build_postal_data.py` from the GeoNames postal-code files (https://www.geonames.org/, Creative Commons
+Attribution licence, commercial use allowed). One row per code: the average of the GeoNames points, the 2 most common
+place names, region and county.

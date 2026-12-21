@@ -68,7 +68,14 @@ def normalize_keyword(keyword: str) -> str:
 
 
 def normalize_zip(zip_code: str) -> str:
-    """Return a 5-digit US ZIP or raise ``ValueError``."""
+    """Return a 5-digit US ZIP (or a foreign code like ``GB-M1``, Phase 7) or raise ``ValueError``."""
+    if zip_code and "-" in zip_code and zip_code.strip()[:2].isalpha():
+        from leadengine.geo.countries import normalize_code
+
+        code = normalize_code(zip_code)
+        if code:
+            return code
+        raise ValueError(f"Not a valid postal code: {zip_code!r}")
     digits = _NON_DIGIT.sub("", zip_code or "")[:5]
     if len(digits) != 5:
         raise ValueError(f"Not a valid US ZIP code: {zip_code!r}")

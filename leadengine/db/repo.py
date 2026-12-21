@@ -34,7 +34,7 @@ from leadengine.normalize import (
 _MERGE_FIELDS = (
     "name", "phone", "website", "address", "city", "state", "zip_code", "lat", "lng",
     "rating", "review_count", "hours", "google_maps_url", "business_status", "claimed",
-    "photo_count", "last_review_at", "recent_review_dates", "owner_response_rate",
+    "photo_count", "last_review_at", "recent_review_dates", "owner_response_rate", "country",
 )
 
 
@@ -83,7 +83,12 @@ class Repository:
         secondary source) only fields that are still empty are filled.
         """
         now = utcnow()
-        if not (rec.city and rec.state and rec.zip_code):
+        if rec.country and rec.country != "US" and not (rec.city and rec.zip_code):
+            from leadengine.geo.countries import parse_address
+
+            city, state, zip_code = parse_address(rec.address, rec.country)
+            rec.city, rec.state, rec.zip_code = rec.city or city, rec.state or state, rec.zip_code or zip_code
+        elif not (rec.city and rec.state and rec.zip_code):
             city, state, zip_code = parse_us_address(rec.address)
             rec.city = rec.city or city
             rec.state = rec.state or state

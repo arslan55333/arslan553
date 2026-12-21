@@ -20,6 +20,13 @@ class SearchQuery:
     max_results: int = 20
     zoom: int | None = None                                          # map zoom for this search cell
     bounds: tuple[float, float, float, float] | None = None          # (south, west, north, east)
+    country: str | None = None                                       # Phase 7: GB / CA / AU / DE (None = from ZIP / US)
+
+    @property
+    def region(self) -> str:
+        from leadengine.geo.countries import country_of_code
+
+        return (self.country or country_of_code(self.zip_code)).upper()
 
     def location_text(self) -> str:
         """Human-readable place used inside search queries."""
@@ -52,6 +59,7 @@ class BusinessRecord:
     review_count: int | None = None
     categories: list[str] = field(default_factory=list)
     hours: Any = None
+    country: str | None = None
     google_maps_url: str | None = None
     business_status: str | None = None
     claimed: bool | None = None

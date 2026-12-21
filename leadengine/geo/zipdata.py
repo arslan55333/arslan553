@@ -89,7 +89,10 @@ class ZipDirectory:
         return self._rows.values()
 
     def get(self, zip_code: str) -> ZipInfo | None:
-        return self._rows.get(zip_code)
+        hit = self._rows.get(zip_code)
+        if hit is None and zip_code and "-" in zip_code:      # Phase 7: "GB-M1", "CA-M5V", "AU-2000", "DE-10115"
+            return foreign_zip(zip_code)
+        return hit
 
     def nearby(self, lat: float, lng: float, radius_km: float) -> list[tuple[ZipInfo, float]]:
         """ZIPs whose centroid lies within ``radius_km``, nearest first."""
@@ -129,6 +132,19 @@ class ZipDirectory:
             if other.label not in names and other.state == z.state:
                 names.append(other.label)
         return names
+
+
+@lru_cache(maxsize=4096)
+def foreign_zip(code: str) -> ZipInfo | None:
+    """A postal code outside the US as a ZipInfo (no Census numbers: population etc. are None)."""
+    from leadengine.geo.countries import postal
+
+    r = postal(code)
+    if r is None:
+        return None
+    return ZipInfo(zip=r.key, lat=r.lat, lng=r.lng, land_sqmi=None, city=r.city, state=r.region, county=r.admin2,
+                   metro_area="", timezone=r.timezone, population=None, households=None,
+                   median_household_income=None, median_home_value=None)
 
 
 @lru_cache(maxsize=1)
