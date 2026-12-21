@@ -160,8 +160,9 @@ def test_discover_end_to_end_with_activity_fill_and_cache(pw_settings, session_f
     first, second = run(go())
     assert not first.from_cache and first.grid.cells_run == 1 and first.grid.cells_split == 0
     assert len(first.results) == 12 and first.sponsored == 1
-    # shortlist = >=60 reviews and >=4.0 stars -> fake businesses #8..#12
-    assert first.shortlisted == 5 and first.activity_checked == 5
+    # shortlist = >=60 reviews and >=4.0 stars -> fake businesses #8..#12, plus the paid (sponsored) listing:
+    # Maps advertisers get deep checks with any review count (Elite Phase 2)
+    assert first.shortlisted == 6 and first.activity_checked == 6
     # #8 and #12 have no website, #10 no phone -> exactly 3 paid lookups (max_fill = 3)
     assert first.paid_calls == 3 and first.filled == 3
     assert second.from_cache and second.activity_cached == second.shortlisted and second.activity_checked == 0

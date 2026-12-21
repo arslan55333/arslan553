@@ -30,10 +30,18 @@ CAT_CMS, CAT_JS_LIB, CAT_ANALYTICS, CAT_ADS, CAT_PAGE_BUILDER = 1, 59, 10, 36, 5
 CAT_WIDGETS, CAT_LIVE_CHAT, CAT_BOOKING, CAT_REVIEWS, CAT_TAG_MANAGER = 5, 52, 72, 90, 42
 CAT_RETARGETING, CAT_CALL_TRACKING, CAT_FORMS, CAT_PARKING = 77, 32, 110, 109
 
+_WP_CSS_VERSION = (r"/wp-includes/css/(?:dist/block-library/style|dashicons)(?:\.min)?\.css"
+                   r"\?ver=(\d+\.\d+(?:\.\d+)?)\;version:\1")
+_WP_JS_VERSION = (r"/wp-includes/js/(?:wp-emoji-release|wp-embed|comment-reply|admin-bar)\.min\.js"
+                  r"\?ver=(\d+\.\d+(?:\.\d+)?)\;version:\1")
 BUILTIN: dict[str, dict[str, Any]] = {
     # CMS / builders
+    # Version only from core files whose ?ver= is the WordPress version. Not from any /wp-includes/ file: the
+    # bundled jQuery is /wp-includes/js/jquery/jquery.min.js?ver=3.7.1, which once made modern sites
+    # "WordPress 3.7.1 (before 2018)".
     "WordPress": {"cats": [CAT_CMS], "meta": {"generator": r"^WordPress ?([\d.]+)?\;version:\1"},
-                  "html": [r"/wp-(?:content|includes)/"], "scriptSrc": [r"/wp-includes/.*?ver=([\d.]+)\;version:\1"]},
+                  "html": [r"/wp-(?:content|includes)/", _WP_CSS_VERSION],
+                  "scriptSrc": [r"/wp-includes/", _WP_JS_VERSION]},
     "Wix": {"cats": [CAT_CMS], "meta": {"generator": r"Wix\.com"}, "html": [r"static\.wixstatic\.com"],
             "headers": {"x-wix-request-id": ""}},
     "Squarespace": {"cats": [CAT_CMS], "html": [r"static1\.squarespace\.com|Static\.SQUARESPACE_CONTEXT"]},

@@ -90,6 +90,9 @@ class Business(Base):
     lead_label: Mapped[str | None] = mapped_column(String(10), index=True)     # Hot | Warm | Cold | Skip
     lead_reason: Mapped[str | None] = mapped_column(Text)
     scored_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Lead types by offer (Elite Phase 2): [{"key", "name", "level": hot|warm, "why"}], hot first
+    offers: Mapped[Any] = mapped_column(JSON, nullable=True)
+    offer_tags: Mapped[str | None] = mapped_column(String(160))     # " website:hot seo:warm " for filtering
 
     # Activity signals (Phase 2 Maps scraping)
     photo_count: Mapped[int | None] = mapped_column(Integer)

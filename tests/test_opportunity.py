@@ -70,7 +70,8 @@ def test_rescore_and_filters(settings, session_factory, make_http):
                                                   phone="2145550001", website="https://hot.com", zip_code="75201"))
         hot.ads_status, hot.website_score, hot.best_email, hot.email_status = "Active", 15, "a@hot.com", "valid"
         cold = repo.upsert_business(BusinessRecord(name="Cold Co", provider="t", place_id="C", rating=4.1,
-                                                   review_count=8, phone="2145550002", zip_code="75201"))
+                                                   review_count=8, phone="2145550002", zip_code="75201",
+                                                   website="https://cold.com"))     # a site of 75: nothing to sell
         cold.ads_status, cold.website_score = "None", 75
         done = repo.upsert_business(BusinessRecord(name="Done Co", provider="t", place_id="D", rating=4.9,
                                                    review_count=300, phone="2145550003", zip_code="75201"))

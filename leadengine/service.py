@@ -1022,6 +1022,12 @@ class LeadService:
             nets = network_sizes(everyone)
             dups = duplicate_groups(everyone)
             doms = repo.latest_enrichments(ids, "domain")
+            from leadengine.scoring.offers import config as offer_config
+            from leadengine.scoring.offers import fakes_above, offer_tags, offers_for
+            ocfg = offer_config(self.settings.section("offers"))
+            seos = repo.latest_enrichments(ids, "seo")
+            sponsored = set(repo.latest_enrichments(ids, "maps_sponsored"))
+            fakes = fakes_above(session, ids)
             places_cache: dict[str | None, set[str]] = {}
             from leadengine.enrich.emails.filters import is_non_contact
             for biz in businesses:
@@ -1046,11 +1052,17 @@ class LeadService:
                 web = webs.get(biz.id)
                 checked = {k for k, have in (("website", webs), ("emails", done["emails"]), ("ads", done["ads"]))
                            if biz.id in have}
+                n_fake, fake_kw = fakes.get(biz.id, (0, None))
+                offers = offers_for(biz, today=today, web=web.payload if web else None,
+                                    seo=seos[biz.id].payload if biz.id in seos else None,
+                                    sponsored=biz.id in sponsored, fakes_above=n_fake, keyword=fake_kw, cfg=ocfg)
                 opp = score_business(biz, today=today, website_reasons=(web.payload or {}).get("reasons") if web else None,
                                      lead_status=statuses.get(biz.id), weights=weights, rules=rules, checked=checked,
                                      chain=chain_name(biz, domain_cities),
-                                     spam=(sp["reasons"][0] if sp["label"] == "likely_fake" else None))
+                                     spam=(sp["reasons"][0] if sp["label"] == "likely_fake" else None), offers=offers)
                 biz.opportunity_score, biz.lead_label, biz.lead_reason = opp.score, opp.label, opp.reason
+                biz.offers = [o.as_dict() for o in offers] or None
+                biz.offer_tags = offer_tags(offers)
                 biz.scored_at = utcnow()
                 out.append({"id": biz.id, "name": biz.name, "score": opp.score, "label": opp.label,
                             "reason": opp.reason, "parts": opp.parts})

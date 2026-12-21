@@ -158,3 +158,136 @@ def test_cached_privacy_best_email_is_replaced_and_old_leads_repaired(settings, 
     svc.rescore([bid])
     with session_factory() as s:
         assert s.get(Business, bid).best_email == "office@old.com"
+
+
+# ── offer labels ─────────────────────────────────────────────────────
+def _offers(b, **kw):
+    from leadengine.scoring.offers import offers_for
+
+    return {o.key: o for o in offers_for(b, today=TODAY, **kw)}
+
+
+RECENT = {"last_review_at": datetime(2026, 12, 1), "recent_review_dates": ["2026-12-01", "2026-11-20", "2026-10-30"]}
+
+
+def test_website_rebuild_offer_hot_needs_recent_reviews_not_ads():
+    weak = _offers(biz(1, website_score=38, phone="1", **RECENT), web={"reasons": ["not mobile friendly (no viewport)"]})
+    assert weak["website"].level == "hot" and "weak website (38): not mobile friendly" in weak["website"].why
+    assert "3 new reviews in 90 days" in weak["website"].why
+    assert _offers(biz(2, website_score=38))["website"].level == "warm"                 # no activity known
+    old_cms = _offers(biz(3, website_score=81, **RECENT), web={"reasons": ["WordPress 4.2.2 (before 2018)"]})
+    assert old_cms["website"].level == "hot" and "old / broken parts: WordPress 4.2.2" in old_cms["website"].why
+    stale = "copyright 2019 (~7 years without updates)"
+    assert "website" not in _offers(biz(4, website_score=81), web={"reasons": [stale]})
+    fair = _offers(biz(5, website_score=62), web={"reasons": ["no click-to-call button, no quote/booking form"]})
+    assert fair["website"].level == "warm"
+    assert "website" not in _offers(biz(6, website_score=92), web={"reasons": []})
+    assert "website" not in _offers(biz(7))                                             # site not checked yet
+
+
+def test_no_website_offer():
+    fb = _offers(biz(1, site=None, website="https://facebook.com/joe", website_flags=["facebook_only"], phone="1",
+                     review_count=12, **RECENT))
+    assert fb["no_website"].level == "hot" and "only a Facebook page, 12 reviews" in fb["no_website"].why
+    assert _offers(biz(2, site=None, phone="1", review_count=6))["no_website"].level == "warm"
+    assert "no_website" not in _offers(biz(3, site=None, review_count=50))              # no phone: can't pitch
+    assert "no_website" not in _offers(biz(4, site=None, phone="1", review_count=3))
+
+
+def test_ads_waste_offer():
+    a = _offers(biz(1, ads_status="Active", landing_score=40, website_score=85), web={"reasons": []})
+    assert a["ads_waste"].level == "hot" and "Google Ads, landing page scores 40" in a["ads_waste"].why
+    assert _offers(biz(2, lsa=True, website_score=70))["ads_waste"].why.startswith("pays for Local Services Ads")
+    assert _offers(biz(2, lsa=True, website_score=70))["ads_waste"].level == "warm"
+    assert _offers(biz(3, site=None, ads_status="Likely", phone="1"))["ads_waste"].level == "hot"
+    maps = _offers(biz(4, website_score=55), sponsored=True)
+    assert maps["ads_waste"].level == "hot" and "Maps ads" in maps["ads_waste"].why
+    assert "ads_waste" not in _offers(biz(5, ads_status="Past", website_score=30))
+    assert "ads_waste" not in _offers(biz(6, ads_status="Active", website_score=88))
+
+
+def test_local_seo_unclaimed_and_fake_competitor_offers():
+    issue = "no LocalBusiness schema markup (helps Google)"
+    seo = _offers(biz(1, website_score=85, seo_score=30, **RECENT), seo={"issues": [issue]})
+    assert seo["seo"].level == "hot" and "weak local SEO (30): no LocalBusiness schema markup" in seo["seo"].why
+    assert _offers(biz(2, website_score=85, seo_score=45))["seo"].level == "warm"
+    assert "seo" not in _offers(biz(3, website_score=45, seo_score=30))                 # weak site: rebuild first
+    un = _offers(biz(4, claimed=False, review_count=15, **RECENT))
+    assert un["unclaimed"].level == "hot" and "not claimed" in un["unclaimed"].why
+    assert _offers(biz(5, claimed=False, review_count=15))["unclaimed"].level == "warm"
+    assert "unclaimed" not in _offers(biz(6, claimed=None))
+    fakes = _offers(biz(7), fakes_above=3, keyword="plumber")
+    assert fakes["fake_competitors"].level == "hot" and "3 likely fake listing(s)" in fakes["fake_competitors"].why
+    assert _offers(biz(8), fakes_above=1)["fake_competitors"].level == "warm"
+
+
+def test_offers_hot_first_tags_and_disabled_offers():
+    from leadengine.scoring.offers import offer_tags, offers_for
+
+    b = biz(1, website_score=75, seo_score=45, claimed=False, review_count=15, ads_status="Active", **RECENT)
+    out = offers_for(b, today=TODAY)
+    assert [o.level for o in out] == sorted((o.level for o in out), key=["hot", "warm"].index)
+    assert offer_tags(out) == " unclaimed:hot ads_waste:warm seo:warm " and offer_tags([]) is None
+    only = offers_for(b, today=TODAY, cfg={"enabled": ["seo"]})
+    assert [o.key for o in only] == ["seo"]
+
+
+def test_label_follows_the_best_offer():
+    from leadengine.scoring.offers import offers_for
+    from leadengine.scoring.opportunity import score_business
+
+    modern_bad_seo = biz(1, website_score=90, seo_score=30, phone="1", **RECENT)
+    offers = offers_for(modern_bad_seo, today=TODAY)
+    opp = score_business(modern_bad_seo, today=TODAY, offers=offers)
+    assert opp.label == "Hot" and opp.reason.startswith("Local SEO: weak local SEO (30)")       # not "modern -> Skip"
+    nothing = biz(2, website_score=72, phone="1")
+    assert score_business(nothing, today=TODAY, offers=[]).label == "Cold"
+    assert "no offer fits" in score_business(nothing, today=TODAY, offers=[]).reason
+    modern = biz(3, website_score=91, phone="1")
+    assert score_business(modern, today=TODAY, offers=[]).reason.startswith("skip: website already modern (91), no "
+                                                                            "other offer fits")
+    chain = score_business(biz(4, website_score=30, phone="1", **RECENT), today=TODAY, chain="roto-rooter",
+                           offers=offers_for(biz(4, website_score=30, **RECENT), today=TODAY))
+    assert chain.label == "Skip"
+    no_ads_weak = biz(5, website_score=35, phone="1", **RECENT)                       # old rule: Hot needed ads
+    assert score_business(no_ads_weak, today=TODAY, offers=offers_for(no_ads_weak, today=TODAY)).label == "Hot"
+
+
+def test_fake_listings_above_a_business_are_counted(settings, session_factory):
+    from leadengine.db.repo import Repository
+    from leadengine.models import BusinessRecord, SearchQuery
+    from leadengine.scoring.offers import fakes_above
+
+    with session_factory() as s:
+        repo = Repository(s)
+        rows = []
+        for i in range(6):
+            b = repo.upsert_business(BusinessRecord(name=f"B{i}", provider="t", provider_id=f"b{i}"))
+            b.spam_score = 70 if i < 3 else 5
+            rows.append((b, i + 1))
+        repo.record_search(SearchQuery(keyword="plumber", zip_code="10001"), "t", rows, exhausted=True, api_calls=1)
+        s.commit()
+        ids = [b.id for b, _ in rows]
+        got = fakes_above(s, ids)
+    assert got[ids[3]] == (3, "plumber") and got[ids[5]] == (3, "plumber") and ids[0] not in got
+    assert got[ids[1]] == (1, "plumber")
+
+
+def test_wordpress_version_is_not_read_from_the_bundled_jquery():
+    from leadengine.enrich.website.tech import BUILTIN, Fingerprints
+
+    fp = Fingerprints(BUILTIN)
+
+    def wp(**kw):
+        return next((t.version for t in fp.detect(**kw) if t.name == "WordPress"), "missing")
+
+    jq = "https://acme.com/wp-includes/js/jquery/jquery.min.js?ver=3.7.1"
+    assert wp(script_srcs=[jq]) is None                          # live bug: "WordPress 3.7.1 (before 2018)"
+    assert wp(script_srcs=[jq, "https://acme.com/wp-includes/js/comment-reply.min.js?ver=6.4.2"]) == "6.4.2"
+    assert wp(html="<link href='/wp-includes/css/dist/block-library/style.min.css?ver=6.5.3'>") == "6.5.3"
+    assert wp(meta={"generator": "WordPress 4.9.8"}, html="/wp-content/themes/x") == "4.9.8"
+    # website checks saved before the fix: the false reason no longer makes a "Website rebuild" lead
+    saved = {"reasons": ["WordPress 3.7.1 (before 2018)"], "tech": [{"name": "jQuery", "version": "3.7.1"}]}
+    assert "website" not in _offers(biz(1, website_score=94, **RECENT), web=saved)
+    real_old = {"reasons": ["WordPress 4.2.2 (before 2018)"], "tech": [{"name": "jQuery", "version": "1.11.3"}]}
+    assert _offers(biz(2, website_score=84, **RECENT), web=real_old)["website"].level == "hot"

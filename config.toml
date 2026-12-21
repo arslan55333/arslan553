@@ -121,6 +121,23 @@ call_rate = 0.25          # "money on the table" assumptions: share of clicks th
 close_rate = 0.3          # ... and share of calls that become a job
 people_per_household = 2.5
 
+# Lead types by offer (Elite Phase 2): each lead gets the offers that fit, each with its own Hot rule.
+# Hot = any offer is hot. A modern website is no longer "Skip" when another offer (e.g. Local SEO) fits.
+[offers]
+enabled = ["website", "no_website", "ads_waste", "seo", "unclaimed", "fake_competitors"]
+weak_site = 50            # Website rebuild: score below this = weak site (hot with a review in the last active_days)
+fair_site = 65            # ... a site below this that looks old / has no call button or quote form = warm
+modern_site = 80
+active_days = 90          # a Google review in this many days = an active business
+no_website_hot_reviews = 10   # No website: hot with this many reviews + a recent review + a phone
+no_website_warm_reviews = 5
+landing_weak = 60         # Ads waste: pays for ads and the landing page / site scores below this = hot
+seo_hot = 35              # Local SEO (only on a decent site, see seo_min_site): below this + active = hot
+seo_weak = 50             # ... below this = warm
+seo_min_site = 60
+unclaimed_hot_reviews = 10    # Unclaimed listing: hot with this many reviews + a recent review
+fakes_hot = 3             # Fake competitors: this many likely fake listings above them = hot
+
 # Area picker "money score" (0-100) for home services, from bundled Census data (no key). Each part is a
 # national percentile; these are the weights of each part (0 = ignore it). See USER_GUIDE "Area picker".
 [area_money]

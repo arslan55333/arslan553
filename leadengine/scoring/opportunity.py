@@ -118,8 +118,10 @@ def _reachability(b: Business, emails_checked: bool = True) -> tuple[float, str 
 def score_business(b: Business, *, today: date, website_reasons: list[str] | None = None,
                    lead_status: str | None = None, weights: dict | None = None, rules: dict | None = None,
                    checked: set[str] | None = None, chain: str | None = None,
-                   spam: str | None = None) -> Opportunity:
-    """``checked``: which deep checks ran for this lead ({"emails", "website", "ads"}); None = assume all."""
+                   spam: str | None = None, offers: list | None = None) -> Opportunity:
+    """``checked``: which deep checks ran for this lead ({"emails", "website", "ads"}); None = assume all.
+    ``offers``: the offers that fit (``leadengine.scoring.offers``). When given, the label follows the best offer
+    (Hot / Warm) and a modern website is no longer a reason to skip a lead that fits another offer."""
     weights = {**DEFAULT_WEIGHTS, **(weights or {})}
     rules = {**DEFAULT_RULES, **(rules or {})}
     parts: dict[str, dict[str, Any]] = {}
@@ -163,15 +165,20 @@ def score_business(b: Business, *, today: date, website_reasons: list[str] | Non
         skip = f"already contacted ({lead_status})"
     elif b.rating is not None and b.rating < rules["min_rating"]:
         skip = f"low rating {b.rating:.1f}"
-    elif b.website_score is not None and b.website_score >= rules["modern_site"] and not (
+    elif not offers and b.website_score is not None and b.website_score >= rules["modern_site"] and not (
             set(b.website_flags or []) & {"broken", "parked"}):
-        skip = f"website already modern ({b.website_score})"
+        skip = f"website already modern ({b.website_score})" + (", no other offer fits" if offers is not None else "")
     elif not b.phone and not b.best_email:
         skip = "no way to contact"
 
     has_ads = b.ads_status in ("Active", "Likely") or bool(b.lsa)
     if skip:
         label = "Skip"
+    elif offers:
+        label = "Hot" if any(o.level == "hot" for o in offers) else "Warm"
+    elif offers is not None and (checked is None or "website" in checked):
+        label = "Cold"                          # every check ran and none of your offers fits
+        notes.insert(0, "no offer fits")
     elif score >= rules["hot"] and (has_ads or not rules.get("require_ads_for_hot")):
         label = "Hot"
     elif score >= rules["warm"]:
@@ -179,6 +186,10 @@ def score_business(b: Business, *, today: date, website_reasons: list[str] | Non
     else:
         label = "Cold"
     reason = ", ".join(notes) or "not enough data yet"
+    if offers and not skip:
+        best = offers[0]
+        more = [o.name for o in offers[1:3]]
+        reason = f"{best.name}: {best.why}" + (f" · also {', '.join(more)}" if more else "") + f" · {reason}"
     if skip:
         reason = f"skip: {skip}" + (f" ({reason})" if notes else "")
     return Opportunity(score, label, reason[:300], parts, skip)
