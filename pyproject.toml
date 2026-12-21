@@ -30,6 +30,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+voice = ["kokoro-onnx>=0.4.9"]   # natural voice for the videos (setup.bat installs it separately)
 selenium = ["selenium>=4.20"]
 sheets = ["gspread>=6.0"]
 dev = ["pytest>=8"]

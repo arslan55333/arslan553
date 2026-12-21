@@ -307,7 +307,8 @@ def parse_place_dom(dom: dict[str, Any], now: datetime) -> dict[str, Any]:
     return {
         "name": (dom.get("name") or "").strip() or None,
         "rating": rating,
-        "review_count": reviews,
+        "review_count": 0 if dom.get("no_reviews") else reviews,
+        "no_reviews": bool(dom.get("no_reviews")),
         "category": dom.get("category") or None,
         "address": dom.get("address") or None,
         "website": unwrap_google_redirect(dom.get("website")) or None,

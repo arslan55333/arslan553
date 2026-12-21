@@ -1,2 +1,2 @@
-<p><b>⏳ Working on it…</b></p><ul class="clean small">{% for j in running %}<li>{{ '▶' if j.status == 'running' else '•' }} {{ JOB_WORDS.get(j.kind, j.kind) }}{{ ' (waiting)' if j.status == 'queued' }}</li>{% endfor %}</ul>
+<p><b>⏳ Working on it…</b></p><ul class="clean small">{% for j in running %}<li>{{ '▶' if j.status == 'running' else '•' }} {{ JOB_WORDS.get(j.kind, j.kind) }}{{ ' (waiting)' if j.status == 'queued' }}{% if j.status == 'running' and j.progress %}<span class="muted"> - {{ j.progress[-1]|string|trim|truncate(110) }}</span>{% endif %}</li>{% endfor %}</ul>
 <p class="small muted">This page updates by itself.</p>

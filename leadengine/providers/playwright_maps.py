@@ -101,8 +101,21 @@ PLACE_JS = r"""
   const q = (s) => main.querySelector(s);
   const txt = (s) => { const e = q(s); return e ? (e.innerText || '').trim() : null; };
   const attr = (s, a) => { const e = q(s); return e ? e.getAttribute(a) : null; };
-  const star = q('div.F7nice span[aria-label*="star" i], span[role="img"][aria-label*="star" i]');
-  const rev = q('div.F7nice span[aria-label*="review" i], button[aria-label*="reviews" i]');
+  // The rating of THIS place sits right under its name. Further down Google lists other businesses ("People also
+  // search for") with their own stars: taking the first star on the page gave a business without reviews the
+  // rating of a competitor (found 22 Dec 2026).
+  const h1 = Array.from(main.querySelectorAll('h1')).find(e => (e.innerText || '').trim());
+  const near = e => { if (!h1) return false; const a = h1.getBoundingClientRect(), b = e.getBoundingClientRect();
+    return b.height > 0 && b.top >= a.top - 6 && b.top < a.bottom + 84 && b.left < a.left + 340; };
+  const pick = s => Array.from(main.querySelectorAll(s)).find(near) || null;
+  const star = q('div.F7nice span[aria-label*="star" i]') || pick('span[role="img"][aria-label*="star" i]');
+  const rev = q('div.F7nice span[aria-label*="review" i]') || pick('button[aria-label*="reviews" i], span[aria-label*="reviews" i]');
+  // photos of other businesses start below this heading
+  const also = Array.from(main.querySelectorAll('h2, h3, div, span')).find(e => !e.childElementCount && /^(people also search for|similar places|at this place)/i.test((e.textContent || '').trim()));
+  const floor = also ? also.getBoundingClientRect().top : Infinity;
+  const ours = i => i.getBoundingClientRect().top < floor;
+  const tabs = Array.from(main.querySelectorAll('button[role="tab"]')).map(e => (e.innerText || e.getAttribute('aria-label') || '').trim());
+  const none = !!h1 && !star && !rev && tabs.length > 0 && !tabs.some(t => /^reviews/i.test(t));   // loaded, and no reviews yet
   const claim = Array.from(main.querySelectorAll('a, button')).some(
     e => /claim this business|own this business\?/i.test((e.innerText || '') + ' ' + (e.getAttribute('aria-label') || '')));
   const photos = Array.from(main.querySelectorAll('button, div')).map(e => e.getAttribute('aria-label') || '')
@@ -112,6 +125,7 @@ PLACE_JS = r"""
     name: txt('h1'),
     rating_label: [star && star.getAttribute('aria-label'), rev && (rev.getAttribute('aria-label') || rev.innerText)].filter(Boolean).join(' '),
     rating_text: txt('div.F7nice span[aria-hidden="true"]'),
+    no_reviews: none,
     category: txt('button[jsaction*="category"]') || txt('button.DkEaL'),
     address: addr ? addr.replace(/^Address:\s*/i, '').trim() : txt('button[data-item-id="address"]'),
     website: attr('a[data-item-id="authority"]', 'href'),
@@ -123,11 +137,11 @@ PLACE_JS = r"""
     hours_rows: Array.from(main.querySelectorAll('[aria-label]')).map(e => e.getAttribute('aria-label') || '')
       .filter(l => /^(mon|tues|wednes|thurs|fri|satur|sun)day\b.*(\d|closed|24 hours)/i.test(l)).slice(0, 14),
     // photos shown on the listing (Google-hosted), used in the free preview
-    imgs: Array.from(new Set(Array.from(main.querySelectorAll('img')).map(i => i.currentSrc || i.src || '')
+    imgs: Array.from(new Set(Array.from(main.querySelectorAll('img')).filter(ours).map(i => i.currentSrc || i.src || '')
       .filter(u => /googleusercontent\.com\/(p|gps-cs-s|geougc-cs)\//.test(u)))).slice(0, 14),
     // the listing's top photo (Google-hosted), used as a hero picture in the free preview
     hero_img: (Array.from(main.querySelectorAll('button[aria-label^="Photo of" i] img, button[jsaction*="heroHeaderImage"] img, img'))
-      .map(i => i.currentSrc || i.src || '').find(u => /googleusercontent\.com\/(p|gps-cs-s|geougc-cs)\//.test(u)) || null),
+      .filter(ours).map(i => i.currentSrc || i.src || '').find(u => /googleusercontent\.com\/(p|gps-cs-s|geougc-cs)\//.test(u)) || null),
   };
 }
 """
@@ -547,6 +561,10 @@ class PlaywrightMapsProvider(Provider):
                     log.warning("Google Maps place pages show a limited view here; skipping place details "
                                 "(review dates, owner replies) for the rest of this run")
                 raise ProviderError(self.name, "place page did not render (limited view)")
+            try:                                   # the tabs tell whether there are reviews at all
+                await page.wait_for_selector('div[role="main"] button[role="tab"]', timeout=4000)
+            except Exception:                      # older layout without tabs
+                pass
             await page.wait_for_timeout(800)
             dom = await page.evaluate(PLACE_JS)
             items: list[dict] = []
@@ -671,6 +689,8 @@ def activity_payload(details: dict[str, Any]) -> dict[str, Any]:
         "last_review_at": last.isoformat() if last else None,
         "owner_response_rate": details.get("owner_response_rate"),
         "owner_replies": details.get("owner_replies") or [],
-        "review_count": details.get("review_count"),
-        "rating": details.get("rating"),
+        "review_count": 0 if details.get("no_reviews") else details.get("review_count"),
+        "rating": None if details.get("no_reviews") else details.get("rating"),
+        "no_reviews": bool(details.get("no_reviews")),
+        "v": 2,                                    # 2 = stars and photos only from the business's own part of the page
     }

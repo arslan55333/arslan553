@@ -291,6 +291,27 @@ def greeting_for(b: Business) -> str:
     return f"Hi {name}" if name else "Hi there"
 
 
+def natural_voice(settings: Settings, say: Callable[[str], None] = lambda m: None):
+    """The free natural voice (Kokoro, on this computer) for the walk-through video, or None = captions only."""
+    from leadengine.media import kokoro
+
+    cfg = settings.section("video")
+    if not cfg.get("talk", True):
+        return None
+    if not kokoro.installed():
+        say("  the natural voice is not installed - run setup.bat again (this video gets captions only)")
+        return None
+    size = "small" if cfg.get("talk_model") == "small" else "full"
+    if not kokoro.ready(settings.root, size):
+        try:
+            kokoro.download(settings.root, size, say)
+        except Exception as exc:               # noqa: BLE001
+            say(f"  {exc} - this video gets captions only")
+            return None
+    name, speed = str(cfg.get("talk_voice") or "am_michael"), float(cfg.get("talk_speed") or 1.0)
+    return lambda text, path: kokoro.speak(settings.root, text, path, voice=name, speed=speed, size=size)
+
+
 def make_voice(settings: Settings, say: Callable[[str], None] = lambda m: None):
     cfg = settings.section("video")
     if not cfg.get("voice", False):
@@ -304,6 +325,14 @@ def make_voice(settings: Settings, say: Callable[[str], None] = lambda m: None):
     return lambda text, path: tts.speak(text, path, voice=name, rate=rate)
 
 
+def face_path(settings: Settings) -> Path | None:
+    """Your picture or short clip for the round window in the corner (Settings -> Video)."""
+    raw = settings.section("video").get("face")
+    p = Path(str(raw)) if raw else None
+    p = p if p is None or p.is_absolute() else settings.root / p
+    return p if p and p.exists() else None
+
+
 def intro_path(settings: Settings) -> Path | None:
     raw = settings.section("video").get("intro_clip")
     if not raw:
@@ -313,14 +342,26 @@ def intro_path(settings: Settings) -> Path | None:
     return p if p.exists() else None
 
 
+def video_style(cfg: dict[str, Any]) -> str:
+    """v3 = the walk-through that looks and sounds like a person recorded it (also for the old saved value "v2");
+    v2 = the older silent one ("v2-old"); phone = the first phone recording."""
+    raw = str(cfg.get("style", "v3")).lower()
+    return {"phone": "phone", "v2-old": "v2"}.get(raw, "v3")
+
+
 async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[int], *,
-                       say: Callable[[str], None] = lambda m: None, browser=None, voice=None) -> dict[str, Any]:
+                       say: Callable[[str], None] = lambda m: None, browser=None, voice=None, maps=None) -> dict[str, Any]:
+    """``maps``: a Google Maps provider for the walk-through (made here when it isn't given)."""
     from leadengine.preview.hosting import PublicSite, hosting_mode
 
     cfg = settings.section("video")
     out_root = settings.root / "data" / "videos"
     made, skipped, failed = 0, 0, 0
-    voice = voice if voice is not None else make_voice(settings, say)
+    style = video_style(cfg)
+    if style == "v3":
+        voice = voice if voice is not None else await asyncio.to_thread(natural_voice, settings, say)
+    else:
+        voice = voice if voice is not None else make_voice(settings, say)
     intro = intro_path(settings)
     agency = settings.section("preview").get("brand_name") or settings.section("outreach").get("agency") or ""
     own = browser is None
@@ -334,13 +375,21 @@ async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[
             args["proxy"] = {"server": os.environ["LEADENGINE_BROWSER_PROXY"]}
         browser = await pw.chromium.launch(**args)
     host = PublicSite(settings) if hosting_mode(settings) == "single" else None
-    use_v2 = str(cfg.get("style", "v2")).lower() == "v2"
-    if use_v2:
+    use_v2, use_v3 = style == "v2", style == "v3"
+    own_maps = None
+    if use_v2 or use_v3:
         from leadengine.media.ffmpeg import ffmpeg_exe
 
         if not ffmpeg_exe():
             say("ffmpeg is missing - making the simple phone video instead (run setup.bat again for the new style)")
-            use_v2 = False
+            use_v2 = use_v3 = False
+    if use_v3 and maps is None:
+        try:
+            from leadengine.providers.playwright_maps import PlaywrightMapsProvider
+
+            maps = own_maps = PlaywrightMapsProvider(settings, None)
+        except Exception as exc:               # noqa: BLE001 - film without the Google part
+            say(f"  Google Maps part skipped ({str(exc)[:80]})")
     rows: list[dict[str, Any]] = []
     try:
         for bid in ids:
@@ -353,11 +402,16 @@ async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[
                 prev = (e.payload if (e := repo.latest_enrichment(bid, "preview", fresh_only=False)) else None) or {}
                 preview_url = prev.get("url") or (Path(prev["path"]).resolve().as_uri() if prev.get("path")
                                                   and Path(prev["path"]).exists() else None)
-                if not b.website and not preview_url:
+                if not b.website and not preview_url and not use_v3:
                     skipped += 1
                     say(f"  {b.name}: no website and no preview yet - build the preview first")
                     continue
-                v2 = None                                   # facts for the v2 (Loom-style) video
+                v2 = v3 = None                              # facts for the v2 / v3 (walk-through) video
+                if use_v3:
+                    from leadengine.preview import video_v3
+
+                    v3 = video_v3.facts_for(s, b, settings)
+                    s.expunge(b)
                 if use_v2:
                     from leadengine.preview import video_v2
 
@@ -368,24 +422,36 @@ async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[
                     if cfg.get("title_card", True) else None
                 slug = prev.get("slug") or f"{slugify(b.name)}-{slugify(b.city or '', 20)}".strip("-") + f"-{b.id}"
                 name, website = b.name, b.website
+            if v3 is not None and not preview_url:
+                say(f"  {name}: no page yet - the video is better with one (Make the website design first)")
             try:
-                if v2 is not None:
-                    from leadengine.preview import video_v2
+                if v3 is not None:
+                    from leadengine.preview import video_v3
 
-                    res = await asyncio.wait_for(video_v2.make_video(
-                        browser, out_root / slug, v2, website=web, site_url=website, preview_url=preview_url,
-                        fps=int(cfg.get("fps", 20)), voice=voice, intro_clip=intro, say=say), timeout=600)
+                    say(f"  {name}: making the video (about 2-4 minutes)")
+                    res = await asyncio.wait_for(video_v3.make_film(
+                        browser, maps, b, out_root / slug, v3, website=web, preview_url=preview_url, voice=voice, fps=int(cfg.get("fps", 20)),
+                        face=face_path(settings), intro_clip=intro, say=say), timeout=1500)
                 else:
-                    res = await asyncio.wait_for(record_video(
-                        browser, out_root / slug, site_url=website, preview_url=preview_url, site_captions=site_caps,
-                        preview_captions=prev_caps, seconds_each=float(cfg.get("seconds_per_caption", 4)),
-                        title=title, voice=voice, intro_clip=intro), timeout=420)
+                    if v2 is not None:
+                        from leadengine.preview import video_v2
+
+                        res = await asyncio.wait_for(video_v2.make_video(
+                            browser, out_root / slug, v2, website=web, site_url=website, preview_url=preview_url,
+                            fps=int(cfg.get("fps", 20)), voice=voice, intro_clip=intro, say=say), timeout=600)
+                    else:
+                        res = await asyncio.wait_for(record_video(
+                            browser, out_root / slug, site_url=website, preview_url=preview_url, site_captions=site_caps,
+                            preview_captions=prev_caps, seconds_each=float(cfg.get("seconds_per_caption", 4)),
+                            title=title, voice=voice, intro_clip=intro), timeout=420)
             except Exception as exc:                  # noqa: BLE001
                 failed += 1
                 say(f"  {name}: video failed ({str(exc)[:100]})")
                 continue
             folder = out_root / slug
-            if v2 is None:                             # v2 writes its own player page
+            if v3 is not None:
+                (folder / "index.html").write_text(video_v3.player_page(name, prev.get("url")), encoding="utf-8")
+            elif v2 is None:                           # v2 writes its own player page
                 (folder / "index.html").write_text(player_page(name, bool(res.get("mp4"))), encoding="utf-8")
             payload = {**res, "slug": slug, "page": str(folder / "index.html"), "url": None}
             if host is not None:
@@ -401,6 +467,8 @@ async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[
             say(f"  {name}: video ready ({res['seconds']} s{', voice' if res.get('voice') else ''}"
                 f"{', your intro' if res.get('intro') else ''})")
     finally:
+        if own_maps is not None:
+            await own_maps.aclose()
         if own:
             await browser.close()
             await pw.stop()

@@ -31,6 +31,9 @@ echo [2/5] Zaroori packages install ho rahe hain...
 python -m pip install --upgrade pip >nul
 python -m pip install -e ".[dev]"
 if errorlevel 1 goto fail
+echo       Natural voice for the videos (optional)...
+python -m pip install "kokoro-onnx>=0.4.9"
+if errorlevel 1 echo       Voice could not be installed - videos will have captions only.
 
 echo [3/5] Browser (Chromium) download ho raha hai...
 python -m playwright install chromium ffmpeg

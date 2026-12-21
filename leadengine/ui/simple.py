@@ -213,10 +213,10 @@ def lead_jobs(session, bid: int) -> list[Job]:
     return [j for j in rows if bid in ((j.params or {}).get("ids") or [])]
 
 
-JOB_WORDS = {"preview": "Building the free website preview", "outreach": "Writing the emails",
+JOB_WORDS = {"preview": "Making the website design", "outreach": "Writing the emails",
              "enrich": "Checking the lead (emails, website, Google Ads)", "send": "Sending emails",
              "discover": "Finding businesses", "replies": "Checking for replies", "mailwizz": "Talking to MailWizz",
-             "audit": "Building the audit report", "video": "Recording the video audit", "personal": "Building the personal page", "owner_more": "Looking for the owner's name",
+             "audit": "Building the audit report", "video": "Making the video", "personal": "Building the personal page", "owner_more": "Looking for the owner's name",
              "rank_matrix": "Searching Google Maps for the Rank Matrix"}
 
 

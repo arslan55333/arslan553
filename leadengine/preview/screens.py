@@ -1,0 +1,233 @@
+"""Real screens for the video: the Google Maps search a customer would do, the lead's own Google listing, the
+homepages of the businesses above them, their website and the new design. Free, with the same browser the tool
+searches Maps with. Every picture is what the owner would see if they looked themselves."""
+
+from __future__ import annotations
+
+import asyncio
+import re
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+from PIL import Image
+
+from leadengine.log import get_logger
+
+log = get_logger("screens")
+VIEW = {"width": 1280, "height": 656}              # the page area of the 1280x720 video (64 px browser bar on top)
+ID_RE = re.compile(r"0x[0-9a-f]+:0x[0-9a-f]+", re.I)
+
+CARDS_JS = r"""() => {
+  const feed = document.querySelector('div[role="feed"]'); if (!feed) return null;
+  const fr = feed.getBoundingClientRect(); const rows = [];
+  for (const a of feed.querySelectorAll('a[href*="/maps/place/"]')) {
+    const card = a.closest('div[jsaction]') || a.parentElement; const r = (card || a).getBoundingClientRect(); if (r.height < 40) continue;
+    const rel = e => { if (!e) return null; const b = e.getBoundingClientRect(); return b.width ? {x: b.left - fr.left, y: b.top - fr.top + feed.scrollTop, w: b.width, h: b.height} : null; };
+    const star = card.querySelector('span[role="img"][aria-label*="star" i]'); const site = card.querySelector('a[data-value="Website"], a[aria-label*="website" i]');
+    const txt = card.innerText || '';
+    rows.push({href: a.href, name: a.getAttribute('aria-label') || '', stars: star ? star.getAttribute('aria-label') : null,
+      sponsored: /(^|\n)\s*Sponsored\s*(\n|$)/.test(txt) || !!card.querySelector('[aria-label="Sponsored"]'),
+      box: rel(card), starBox: rel(star ? star.parentElement : null), siteBox: rel(site), site: !!site, url: site ? site.href : null,
+      side: rel([...card.querySelectorAll('a[data-value="Directions"], button[data-value="Directions"], button[aria-label*="irections"]')][0])});
+  }
+  return {rows, feed: {x: fr.left, y: fr.top, w: fr.width, h: Math.min(fr.height, innerHeight - fr.top)}, height: feed.scrollHeight,
+          end: /reached the end of the list/i.test(feed.innerText),
+          search: (() => { const i = document.querySelector('#searchboxinput, input[name="q"], input[role="combobox"]'); if (!i) return null; const b = i.getBoundingClientRect(); return {x: b.left, y: b.top, w: b.width, h: b.height, v: i.value}; })()};
+}"""
+
+LISTING_JS = r"""() => {
+  const main = document.querySelector('div[role="main"]') || document.body; const box = e => { if (!e) return null; const r = e.getBoundingClientRect(); return r.width > 3 ? {x: r.left, y: r.top, w: r.width, h: r.height} : null; };
+  const q = s => main.querySelector(s); const claim = [...main.querySelectorAll('a, button')].find(e => /claim this business|own this business\?/i.test((e.innerText || '') + ' ' + (e.getAttribute('aria-label') || '')));
+  const cover = [...main.querySelectorAll('button img, img')].map(i => ({i, r: i.getBoundingClientRect()})).find(x => x.r.width > 250 && x.r.height > 120);
+  const act = [...main.querySelectorAll('button[data-value="Directions"], button[aria-label^="Directions"]')][0];
+  return {name: box(q('h1')), stars: box(q('div.F7nice')), claim: box(claim), site: box(q('a[data-item-id="authority"]')), has_site: !!q('a[data-item-id="authority"]'),
+          tabs: [...main.querySelectorAll('button[role="tab"]')].map(t => (t.innerText || '').trim()),
+          hours: !!q('[aria-label*="open hours" i], [data-item-id="oh"]'), cover: box(cover && cover.i), street: !!(cover && /streetview/.test(cover.i.src || '')),
+          actions: box(act && act.parentElement && act.parentElement.parentElement), scroll: main.scrollHeight};
+}"""
+
+
+async def _calm(page, secs: float = 9) -> None:
+    """Wait until Google's icons, stars and map pins are drawn, and get rid of hover bubbles."""
+    try:
+        await page.wait_for_function("() => document.fonts.status === 'loaded' && [...document.fonts].some(f => /Symbols/.test(f.family) && f.status === 'loaded')",
+                                     timeout=secs * 1000)
+    except Exception:                               # noqa: BLE001 - older look without the icon font
+        pass
+    await page.mouse.move(1010, 610)
+    await page.evaluate("""() => { document.activeElement && document.activeElement.blur && document.activeElement.blur();
+      if (!document.getElementById('le-hide')) { const s = document.createElement('style'); s.id = 'le-hide'; s.textContent = 'button[aria-label="Back to top"],button[aria-label*="ack to top" i]{display:none!important}'; document.head.append(s); }
+      for (const e of document.querySelectorAll('div,span')) if (!e.childElementCount && /^(Collapse|Expand) side panel$/.test((e.textContent || '').trim())) { let x = e; for (let i = 0; i < 4 && x.parentElement && x.parentElement.getBoundingClientRect().width < 190; i++) x = x.parentElement; x.style.visibility = 'hidden'; } }""")
+    await page.wait_for_timeout(1600)
+
+
+async def _context(provider):
+    """Like the tool's normal Maps browser, but pictures and fonts are allowed (this one is for looking at)."""
+    ctx = await provider._new_context(None, None)
+    await ctx.unroute_all()
+    return ctx
+
+
+def same_place(a: str | None, b: str | None) -> bool:
+    x, y = ID_RE.search(a or ""), ID_RE.search(b or "")
+    return bool(x and y and x.group(0).lower() == y.group(0).lower())
+
+
+async def maps_list(provider, b, keyword: str, out: Path, *, most: int = 45) -> dict[str, Any] | None:
+    """Search Google Maps for "<keyword> in <town>" and keep: the first screen, the whole results list as one long
+    picture, and where each business is on it."""
+    where = ", ".join(x for x in (b.city, b.state) if x)
+    query = f"{keyword} in {where}" if where else keyword
+    ctx = await _context(provider)
+    try:
+        page = await ctx.new_page()
+        await page.set_viewport_size(VIEW)
+        await page.goto(f"{provider.base_url}/maps/search/{quote(query)}?hl=en&gl={(b.country or 'us').lower()}", wait_until="domcontentloaded")
+        await provider._check_blocked(page)
+        await provider._accept_consent(page)
+        await page.wait_for_selector('div[role="feed"] a[href*="/maps/place/"]', timeout=20000)
+        await _calm(page)
+        await page.screenshot(path=str(out / "maps.jpg"), type="jpeg", quality=86)
+        found, data = None, None
+        for _ in range(16):
+            data = await page.evaluate(CARDS_JS)
+            real = [r for r in data["rows"] if not r["sponsored"]]
+            found = next((i for i, r in enumerate(real) if same_place(r["href"], b.google_maps_url) or r["name"].strip().lower() == b.name.strip().lower()), None)
+            if found is not None or data["end"] or len(real) >= most:
+                break
+            await page.evaluate("() => { const f = document.querySelector('div[role=\"feed\"]'); f.scrollTo(0, f.scrollHeight); }")
+            await page.wait_for_timeout(1300)
+        feed = data["feed"]
+        last = real[found] if found is not None else real[min(len(real), 12) - 1]
+        need = int(min(9000, last["box"]["y"] + last["box"]["h"] + feed["h"] * 0.55))
+        # one long picture of the list, taken screen by screen
+        sheet, y = Image.new("RGB", (round(feed["w"]), need), "white"), 0
+        while y < need:
+            top = await page.evaluate("(y) => { const f = document.querySelector('div[role=\"feed\"]'); f.scrollTo(0, y); return f.scrollTop; }", y)
+            await page.evaluate("() => { for (const e of document.querySelectorAll('button, div, span')) if (!e.childElementCount && (e.textContent || '').trim() === 'Back to top') (e.closest('button') || e.parentElement).style.visibility = 'hidden'; }")
+            await page.wait_for_timeout(260)
+            tmp = out / "part.png"
+            await page.screenshot(path=str(tmp), clip={"x": feed["x"], "y": feed["y"], "width": round(feed["w"]), "height": int(feed["h"])})
+            part = await asyncio.to_thread(lambda p=tmp: Image.open(p).convert("RGB").copy())
+            cut = 18 if top > 0 else 0                   # Google draws a shadow along the top edge while scrolling
+            sheet.paste(part.crop((0, cut, part.width, part.height - 2)), (0, round(top) + cut))
+            if top < y - 2:                              # the list is shorter than we thought
+                sheet = sheet.crop((0, 0, sheet.width, min(need, round(top) + part.height)))
+                break
+            y += int(feed["h"]) - 26
+        sheet.save(out / "list.jpg", quality=86)
+        (out / "part.png").unlink(missing_ok=True)
+        data = await page.evaluate(CARDS_JS)
+        real = [r for r in data["rows"] if not r["sponsored"]]
+        found = next((i for i, r in enumerate(real) if same_place(r["href"], b.google_maps_url) or r["name"].strip().lower() == b.name.strip().lower()), None)
+
+        def card(i: int) -> dict[str, Any]:
+            r = real[i]
+            m = re.search(r"([\d.]+)\s*stars?\s*([\d,]+)?", r["stars"] or "", re.I)
+            return {"rank": i + 1, "name": r["name"], "box": r["box"], "stars_box": r["starBox"], "site_box": r["siteBox"], "side": r["side"],
+                    "site": r["site"], "rating": float(m.group(1)) if m else None, "reviews": int((m.group(2) or "0").replace(",", "")) if m else None}
+        others = [{"name": r["name"], "url": r["url"], "rank": i + 1} for i, r in enumerate(real[:14]) if i != found and r["url"]]
+        return {"query": query, "keyword": keyword, "others": others, "where": where, "feed": feed, "search": data["search"], "height": sheet.height, "seen": len(real),
+                "rank": found + 1 if found is not None else None, "lead": card(found) if found is not None else None,
+                "top": [card(i) for i in range(min(3, len(real))) if i != found], "sites": sum(1 for r in real[:10] if r["site"]), "of": min(10, len(real))}
+    except Exception as exc:                       # noqa: BLE001 - the video goes on without this scene
+        log.warning("maps screen failed", extra={"data": {"name": b.name, "error": str(exc)[:200]}})
+        return None
+    finally:
+        await ctx.close()
+
+
+async def listing(provider, b, out: Path) -> dict[str, Any] | None:
+    """The lead's own Google listing, as a customer sees it."""
+    if not b.google_maps_url:
+        return None
+    ctx = await _context(provider)
+    try:
+        page = await ctx.new_page()
+        await page.set_viewport_size(VIEW)
+        await page.goto(b.google_maps_url + ("&" if "?" in b.google_maps_url else "?") + "hl=en", wait_until="domcontentloaded")
+        await provider._check_blocked(page)
+        await provider._accept_consent(page)
+        await page.wait_for_function("() => [...document.querySelectorAll('h1')].some(h => (h.innerText || '').trim().length > 1)", timeout=12000)
+        await _calm(page)
+        info = await page.evaluate(LISTING_JS)
+        info["no_reviews"] = bool(info["tabs"]) and not info["stars"] and not any(t.lower().startswith("review") for t in info["tabs"])
+        await page.screenshot(path=str(out / "listing.jpg"), type="jpeg", quality=86)
+        # the claim link and the website row can sit below the first screen: a second picture, scrolled
+        main = "document.querySelector('div[role=\"main\"]')"
+        if info["claim"] and info["claim"]["y"] > VIEW["height"] - 40:
+            dy = await page.evaluate(f"(y) => {{ let e = {main}; while (e && e.scrollHeight <= e.clientHeight + 10) e = e.querySelector(':scope > div') || null; const s = e || document.scrollingElement; const b = s.scrollTop; s.scrollTop = y; return s.scrollTop - b; }}",
+                                     info["claim"]["y"] - 330)
+            await page.wait_for_timeout(500)
+            if dy > 5:
+                info["low"] = await page.evaluate(LISTING_JS)
+                info["dy"] = dy
+                await page.screenshot(path=str(out / "listing2.jpg"), type="jpeg", quality=86)
+        return info
+    except Exception as exc:                       # noqa: BLE001
+        log.warning("listing screen failed", extra={"data": {"name": b.name, "error": str(exc)[:200]}})
+        return None
+    finally:
+        await ctx.close()
+
+
+NEW_PAGE_JS = r"""() => { const o = {}; const add = (k, s) => { const e = document.querySelector(s); if (!e) return; const r = e.getBoundingClientRect(); if (r.height > 4) o[k] = {x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height}; };
+  add('hero', 'main > .hero, .hero'); add('h1', 'h1'); add('call', '.bigphone, .plate, .ph, .hero .btn, .headcall'); add('form', '#visit, form'); add('signs', '#signs'); add('services', '#services'); add('reviews', '#reviews');
+  add('areas', '#areas'); add('photos', '.photos'); add('faq', '#faq'); add('quote', '#reviews blockquote, .book li p'); add('week', '.week, .doorsign'); o.height = document.documentElement.scrollHeight; return o; }"""
+
+
+async def new_page(browser, url: str, out: Path) -> dict[str, Any] | None:
+    """The new design: the whole page on a computer, and on a phone (first screens with the call bar)."""
+    try:
+        ctx = await browser.new_context(viewport=VIEW, locale="en-US")
+        page = await ctx.new_page()
+        await page.goto(url, wait_until="load", timeout=30000)
+        await page.add_style_tag(content=".concept,.callbar{display:none!important}")
+        await page.evaluate("async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { scrollTo(0, y); await new Promise(r => setTimeout(r, 90)); } scrollTo(0, 0); }")   # wake up lazy pictures and the map
+        await page.wait_for_timeout(2200)
+        boxes = await page.evaluate(NEW_PAGE_JS)
+        h = int(min(9000, boxes["height"]))
+        await page.screenshot(path=str(out / "newpage.jpg"), type="jpeg", quality=84, full_page=True, clip={"x": 0, "y": 0, "width": VIEW["width"], "height": h})
+        await ctx.close()
+        ctx = await browser.new_context(viewport={"width": 390, "height": 800}, device_scale_factor=2, is_mobile=True, has_touch=True, locale="en-US")
+        page = await ctx.new_page()
+        await page.goto(url, wait_until="load", timeout=30000)
+        await page.add_style_tag(content=".concept,.callbar{display:none!important}body{padding-bottom:0!important}")
+        await page.wait_for_timeout(1000)
+        ph = int(min(3600, await page.evaluate("() => document.documentElement.scrollHeight")))
+        await page.screenshot(path=str(out / "newphone.jpg"), type="jpeg", quality=80, full_page=True, clip={"x": 0, "y": 0, "width": 390, "height": ph})
+        await page.add_style_tag(content=".callbar{display:grid!important;position:static!important;width:390px}")
+        bar = page.locator(".callbar")
+        if await bar.count():
+            await bar.first.screenshot(path=str(out / "newbar.png"))
+        await ctx.close()
+        return {"boxes": boxes, "height": h, "phone_height": ph, "bar": (out / "newbar.png").exists()}
+    except Exception as exc:                       # noqa: BLE001
+        log.warning("new page screen failed", extra={"data": {"url": url, "error": str(exc)[:200]}})
+        return None
+
+
+async def homepage_top(browser, url: str, out: Path, trade: str = "plumber") -> dict[str, Any] | None:
+    """First screen of a homepage and which sections it shows (for the businesses above the lead)."""
+    from leadengine.sitebuild.sections import PAGE_JS, detect, usable
+
+    ctx = await browser.new_context(viewport=VIEW, locale="en-US", user_agent=(
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"))
+    try:
+        page = await ctx.new_page()
+        await page.goto(url, wait_until="domcontentloaded", timeout=25000)
+        await page.wait_for_timeout(2800)
+        data = await page.evaluate(PAGE_JS)
+        if not usable(data):
+            return None
+        await page.evaluate("""() => { for (const e of document.querySelectorAll('button, a')) { const t = (e.innerText || '').trim().toLowerCase(); if (/^(accept( all)?( cookies)?|got it|i agree|allow all|decline|reject all)$/.test(t)) { e.click(); break; } } }""")
+        await page.wait_for_timeout(500)
+        await page.screenshot(path=str(out), type="jpeg", quality=80)
+        if out.stat().st_size < 12000:                 # a blank page is tiny
+            return None
+        return {k: v["ev"] for k, v in detect(data, trade).items() if v["has"]}
+    except Exception:                               # noqa: BLE001
+        return None
+    finally:
+        await ctx.close()

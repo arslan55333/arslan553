@@ -364,9 +364,15 @@ max_site_checks = 100
 max_age_days = 30         # warn on a lead page when its data is older than this (re-check before emailing)
 
 [video]
-style = "v2"              # v2 = Loom-style 1280x720 walk-through (Maps vs competitor, cursor + circles on their
-                          # site, preview on a phone, GIF for emails) | phone = the old 60-second phone recording
-fps = 20                  # v2 frames per second (20 is smooth; 15 renders faster on slow laptops)
+style = "v3"              # v3 = looks and sounds like a person recorded it: the real Google Maps search, their listing,
+                          # the websites above them, their own site with the problems circled, the new design
+                          # (60-110 s) | v2-old = the silent walk-through | phone = the first phone recording
+talk = true               # v3: a natural free voice explains it (Kokoro, runs on this computer; ~350 MB once)
+talk_voice = "am_michael" # am_michael | am_fenrir | am_puck (men) | af_heart | af_bella (women) | bm_george | bf_emma (UK)
+talk_speed = 1.0          # 0.9 slower ... 1.1 faster
+talk_model = "full"       # full (best) | small (90 MB download, a little rougher)
+face = ""                 # your picture or a short clip of you, shown in a round window (Settings -> Video)
+fps = 20                  # frames per second (20 is smooth; 15 is faster to make on slow laptops)
 seconds_per_caption = 4   # phone style: how long each caption stays on screen
 title_card = true         # start with "Hi Mike - I made this short video for <business>"
 rank_line = true          # say where they rank on Google Maps and who is #1 (only when they are not top 3)

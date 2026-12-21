@@ -189,7 +189,7 @@ def house_marks(services: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def short_name(name: str, limit: int = 32) -> str:
     """The name as you'd paint it on a van: no LLC, nothing after a dash or bar, never cut in the middle of a word."""
-    s = re.sub(r",?\s+(llc|l\.l\.c\.|inc|ltd|limited|corp|co|gmbh|pty)\.?$", "", name.strip(), flags=re.I)
+    s = re.sub(r",?\s+(llc|l\.l\.c\.|inc|ltd|limited|corp|lp|llp|pllc|gmbh|pty)\.?$", "", name.strip(), flags=re.I)
     if len(s) > limit:
         s = re.split(r"\s+[-|\u2013\u2014:]\s+|\s*[|,(]\s*", s)[0]
     if len(s) > limit:

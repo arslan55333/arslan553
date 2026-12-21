@@ -1152,7 +1152,7 @@ class LeadService:
                 url, name = biz.google_maps_url, biz.name
                 study = Repository(s).latest_enrichment(bid, "rival_sections")
                 has_site = bool(biz.website) and not is_shared_domain(biz.domain or "")
-            if provider is not None and url and "photos" not in have:
+            if provider is not None and url and have.get("v", 1) < 2:
                 say(f"  {name}: reading hours, photos and reviews from the Google listing")
                 for _ in range(2):                     # the reviews tab sometimes needs a second try
                     try:
@@ -1160,11 +1160,14 @@ class LeadService:
                     except Exception as exc:
                         log.warning("listing check failed", extra={"data": {"name": name, "error": str(exc)[:150]}})
                         break
-                    have = {**have, **{k: v for k, v in got.items() if v not in (None, [], {})},
-                            "photos": got.get("photos") or have.get("photos") or []}
+                    keep = [] if got.get("no_reviews") else have.get("top_reviews") or []
+                    have = {**have, **{k: v for k, v in got.items() if v not in (None, [], {})}, "photos": got.get("photos") or [],
+                            "hero_photo": got.get("hero_photo"), "top_reviews": got.get("top_reviews") or keep}
+                    if got.get("no_reviews"):
+                        have.update({"rating": None, "review_count": 0})
                     if have.get("top_reviews") or not (have.get("review_count") or 0) > 4:
                         break
-                if "photos" in have:
+                if have.get("v", 1) >= 2:
                     with self._sf() as s:
                         biz = s.get(Business, bid)
                         apply_activity(biz, have)
@@ -2620,6 +2623,10 @@ def apply_activity(biz: Business, payload: dict) -> None:
         biz.owner_response_rate = payload["owner_response_rate"]
     if payload.get("hours"):
         biz.hours = payload["hours"]
+    if payload.get("no_reviews"):                       # the listing itself shows none: an older number was wrong
+        biz.rating, biz.review_count = None, 0
+    elif payload.get("rating") and payload.get("review_count"):
+        biz.rating, biz.review_count = payload["rating"], payload["review_count"]
 
 
 def _record_json(rec: BusinessRecord) -> dict:

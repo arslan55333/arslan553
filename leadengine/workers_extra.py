@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -82,8 +83,27 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
             await pw.stop()
 
     async def video(ctx: JobContext) -> dict[str, Any]:
-        from leadengine.preview.video import build_videos
-        return await build_videos(settings, sf, list(ctx.params.get("ids") or []), say=ctx.log)
+        from leadengine.db.repo import Repository
+        from leadengine.preview.video import build_videos, video_style
+
+        ids = list(ctx.params.get("ids") or [])
+        if video_style(settings.section("video")) == "v3":        # the video ends with the new page: make it first
+            def has_page(repo: Repository, i: int) -> bool:
+                e = repo.latest_enrichment(i, "preview", fresh_only=False)
+                p = (e.payload or {}) if e else {}
+                return bool(p.get("url") or (p.get("path") and Path(p["path"]).exists()))
+
+            with sf() as s:
+                todo = [i for i in ids if not has_page(Repository(s), i)]
+            if todo:
+                ctx.log("Making the website design first")
+                async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
+                    service = LeadService(settings, sf, http, CreditTracker(sf, settings))
+                    try:
+                        await service.build_previews(todo, deploy=True, on_progress=ctx.log)
+                    finally:
+                        await service.aclose()
+        return await build_videos(settings, sf, ids, say=ctx.log)
 
     async def client_reports(ctx: JobContext) -> dict[str, Any]:
         from leadengine.report.monthly import build_client_reports

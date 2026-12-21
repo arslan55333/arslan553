@@ -240,19 +240,42 @@ def register(app, ctx: dict[str, Any]) -> None:
         from leadengine.media.ffmpeg import ffmpeg_exe
         from leadengine.preview.video import intro_path
 
-        return render(request, "video_settings.html", cfg=settings.section("video"), intro=intro_path(settings),
+        from leadengine.media import kokoro
+        from leadengine.preview.video import face_path, video_style
+
+        cfg = settings.section("video")
+        return render(request, "video_settings.html", cfg=cfg, intro=intro_path(settings), face=face_path(settings),
+                      style=video_style(cfg), voices=kokoro.VOICES, talk_ok=kokoro.installed(),
+                      talk_ready=kokoro.ready(settings.root, "small" if cfg.get("talk_model") == "small" else "full"),
                       engine=tts.engine(), ffmpeg=bool(ffmpeg_exe()), ok=ok, error=error)
 
     @app.post("/settings/video")
     async def video_settings_save(intro: UploadFile | None = File(None), remove_intro: bool = Form(False),
                                   voice: str = Form("false"), title_card: str = Form("true"),
                                   rank_line: str = Form("true"), voice_rate: int = Form(0),
-                                  style: str = Form("v2"), fps: int = Form(20)):
+                                  style: str = Form("v3"), fps: int = Form(20), talk: str = Form("am_michael"),
+                                  talk_speed: float = Form(1.0), face: UploadFile | None = File(None),
+                                  remove_face: bool = Form(False)):
         from leadengine import settings_store as store
 
         vals: dict[str, Any] = {"voice": voice == "true", "title_card": title_card == "true",
                                 "rank_line": rank_line == "true", "voice_rate": max(-5, min(5, voice_rate)),
-                                "style": "phone" if style == "phone" else "v2", "fps": 15 if fps <= 15 else 20}
+                                "style": style if style in ("phone", "v2-old") else "v3", "fps": 15 if fps <= 15 else 20,
+                                "talk": talk != "off", "talk_speed": max(0.8, min(1.2, talk_speed))}
+        if talk != "off":
+            vals["talk_voice"] = talk
+        if remove_face:
+            vals["face"] = ""
+        if face is not None and face.filename:
+            ext = (face.filename.rsplit(".", 1)[-1] or "jpg").lower()
+            data = await face.read(60 * 1024 * 1024)
+            if ext not in ("jpg", "jpeg", "png", "webp", "mp4", "mov", "webm", "m4v") or len(data) >= 60 * 1024 * 1024:
+                return RedirectResponse("/settings/video?error=" + quote("Upload a picture (jpg, png) or a short clip (mp4, mov) under 60 MB"),
+                                        status_code=303)
+            dest = settings.root / "data" / "video" / f"face.{ext}"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+            vals["face"] = str(dest.relative_to(settings.root))
         if remove_intro:
             vals["intro_clip"] = ""
         if intro is not None and intro.filename:

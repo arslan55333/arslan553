@@ -1,23 +1,26 @@
 {% extends "base.html" %}{% block title %}Video settings{% endblock %}{% block body %}
 <p class="small"><a href="/settings">← Settings</a></p>
-<h1>🎬 Video audit settings</h1>
-<p class="sub">How each lead's video audit looks. Everything here is free.</p>
+<h1>🎬 Video settings</h1>
+<p class="sub">The video searches Google Maps like a customer, opens their listing and the websites above them, shows the problems on their own site, then your new design. Everything is free and made on this computer.</p>
 {% if ok %}<p class="ok">✓ {{ ok }}</p>{% endif %}{% if error %}<p class="error">{{ error }}</p>{% endif %}
-<form method="post" action="/settings/video" enctype="multipart/form-data" class="grid g2" style="gap:16px">
-<div class="card"><h2>Your intro (5-10 seconds)</h2>
- <p class="small">Record yourself once on your phone: <i>“Hi, I'm [your name] from [your agency] - I made this quick video about your business.”</i> It plays first in every video. People reply much more to a real face.</p>
+<form method="post" action="/settings/video" enctype="multipart/form-data"><div class="grid g2" style="gap:16px">
+<div class="card"><h2>Voice</h2>
+ {% if not talk_ok %}<p class="warn small">The voice is not installed yet. Run setup.bat again, then come back here.</p>{% elif not talk_ready %}<p class="small muted">The first video downloads the voice once (about 350 MB).</p>{% else %}<p class="ok small">✓ Voice is ready on this computer</p>{% endif %}
+ <table class="small">{% set now = cfg.talk_voice or 'am_michael' %}{% for k, name in voices.items() %}<tr><td><label style="font-size:14px;color:inherit;margin:0"><input type="radio" name="talk" value="{{ k }}" {{ 'checked' if (cfg.talk is not defined or cfg.talk) and now == k }}> {{ name }}</label></td><td><audio controls preload="none" src="/static/voices/{{ k }}.mp3" style="height:32px;width:220px"></audio></td></tr>{% endfor %}
+ <tr><td colspan="2"><label style="font-size:14px;color:inherit;margin:0"><input type="radio" name="talk" value="off" {{ 'checked' if cfg.talk is defined and not cfg.talk }}> No voice, captions only</label></td></tr></table>
+ <label>Speed <select name="talk_speed">{% for v, t in ((0.92, 'A little slower'), (1.0, 'Normal'), (1.08, 'A little faster')) %}<option value="{{ v }}" {{ 'selected' if (cfg.talk_speed or 1.0)|float == v }}>{{ t }}</option>{% endfor %}</select></label></div>
+<div class="card"><h2>Your face in the corner</h2>
+ <p class="small">A picture of you, or a 5-9 second clip of you looking at the screen. It sits in a round window at the bottom left, like in a screen recording.</p>
+ {% if face %}<p class="ok small">✓ Using {{ face.name }}</p><label class="small"><input type="checkbox" name="remove_face" value="1"> remove it</label>{% endif %}
+ <input type="file" name="face" accept="image/*,video/*">
+ <h2 style="margin-top:22px">Your own intro (optional)</h2>
+ <p class="small">A 5-10 second clip that plays before every video: “Hi, I'm [your name] from [your agency].”</p>
  {% if intro %}<p class="ok small">✓ Using {{ intro.name }}</p><label class="small"><input type="checkbox" name="remove_intro" value="1"> remove it</label>{% endif %}
  <input type="file" name="intro" accept="video/*">
- {% if not ffmpeg %}<p class="warn small">ffmpeg is missing - run setup.bat again to use an intro clip.</p>{% endif %}</div>
-<div class="card"><h2>Video style</h2>
- <label>Style <select name="style"><option value="v2" {{ 'selected' if (cfg.style or 'v2') == 'v2' }}>New: Google Maps + website walk-through (1280×720, with a GIF for emails)</option><option value="phone" {{ 'selected' if cfg.style == 'phone' }}>Old: 60-second phone recording</option></select></label>
- <label>Smoothness <select name="fps"><option value="20" {{ 'selected' if (cfg.fps or 20) == 20 }}>Smooth (20 frames a second)</option><option value="15" {{ 'selected' if cfg.fps == 15 }}>Faster to make (15) - for slow laptops</option></select></label>
- <p class="small muted">The new style shows: where they rank on Google Maps next to a smaller competitor, their website with only the problems that are really there circled, then your free new design on a phone.</p></div>
-<div class="card"><h2>Voice and personal touches</h2>
- <label>Computer voice reads the captions <select name="voice"><option value="false" {{ 'selected' if not cfg.voice }}>Off</option><option value="true" {{ 'selected' if cfg.voice }}>On</option></select></label>
- <p class="small muted">Voice on this computer: {{ {'windows': 'Windows voices ✓', 'say': 'macOS voices ✓', 'espeak': 'espeak ✓'}.get(engine, 'none found') }}. It sounds like a computer - try it on one lead first.</p>
- <label>Voice speed (-5 slow … 5 fast) <input type="number" name="voice_rate" min="-5" max="5" value="{{ cfg.voice_rate or 0 }}" style="width:80px"></label>
- <label>Start with “Hi Mike - I made this for …” card <select name="title_card"><option value="true" {{ 'selected' if cfg.title_card is not defined or cfg.title_card }}>On</option><option value="false" {{ 'selected' if cfg.title_card is defined and not cfg.title_card }}>Off</option></select></label>
- <label>Say where they rank on Google Maps (and who is #1) <select name="rank_line"><option value="true" {{ 'selected' if cfg.rank_line is not defined or cfg.rank_line }}>On</option><option value="false" {{ 'selected' if cfg.rank_line is defined and not cfg.rank_line }}>Off</option></select></label></div>
-<div><button class="btn">Save</button></div></form>
+ {% if not ffmpeg %}<p class="warn small">ffmpeg is missing. Run setup.bat again.</p>{% endif %}</div>
+<div class="card"><h2>Style</h2>
+ <label>Video <select name="style"><option value="v3" {{ 'selected' if style == 'v3' }}>Walk-through with voice (best)</option><option value="v2-old" {{ 'selected' if style == 'v2' }}>Older: short, silent walk-through</option><option value="phone" {{ 'selected' if style == 'phone' }}>Oldest: phone recording</option></select></label>
+ <label>Smoothness <select name="fps"><option value="20" {{ 'selected' if (cfg.fps or 20) == 20 }}>Smooth</option><option value="15" {{ 'selected' if cfg.fps == 15 }}>Faster to make, for slow laptops</option></select></label>
+ <input type="hidden" name="voice" value="{{ 'true' if cfg.voice else 'false' }}"><input type="hidden" name="voice_rate" value="{{ cfg.voice_rate or 0 }}"><input type="hidden" name="title_card" value="{{ 'false' if cfg.title_card is defined and not cfg.title_card else 'true' }}"><input type="hidden" name="rank_line" value="{{ 'false' if cfg.rank_line is defined and not cfg.rank_line else 'true' }}"></div></div>
+<p><button class="btn">Save</button></p></form>
 {% endblock %}
