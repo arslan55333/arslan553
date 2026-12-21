@@ -135,7 +135,7 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 4 | MailWizz API key → Settings → Keys (type it yourself, never in chat) | Sending |
 | 5 | Port 25 test result from the Contabo server | SMTP email verification |
 | 6 | One run's "Time per step" (Jobs page → open the run → copy the last lines) | Fix the slowest step with real numbers |
-| 7 | 1–2 minute voice recording (phone is fine) + OK to clone your own voice; optional 5–10 s hello clip | Video voice + intro (Phase 4; the video works without them) |
+| 7 | 1–2 minute voice recording (phone is fine) + OK to clone your own voice; optional 5–10 s hello clip — **he said he will send it on 22 Dec 2026; remind him if it hasn't come** | Video voice + intro (Phase 4; the video works without them) |
 | 8 | Laptop RAM, GPU (NVIDIA or not) and free disk space (it was 1.9 GB) | Voice speed, parallel work |
 | 9 | 5 good and 5 bad leads from your test | Tune the score to your taste |
 | 10 | DataForSEO: yes or no (paid) | Phase 6 only |
