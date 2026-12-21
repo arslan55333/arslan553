@@ -144,10 +144,11 @@ def offers_for(b, *, today: date, web: dict | None = None, seo: dict | None = No
                 if flags & {"broken", "parked", "server_default_page"} else "only a social / directory page"
                 if "social_or_directory_only" in flags else "no website")
         reviews = b.review_count or 0
+        head = f"{reviews} reviews" if what == "no website" else f"{what}, {reviews} reviews"
         if active and reviews >= int(c["no_website_hot_reviews"]):
-            out.append(Offer("no_website", "hot", f"{what}, {reviews} reviews{act_part} - the preview site is the pitch"))
+            out.append(Offer("no_website", "hot", f"{head}{act_part} - the preview site is the pitch"))
         elif reviews >= int(c["no_website_warm_reviews"]):
-            out.append(Offer("no_website", "warm", f"{what}, {reviews} reviews{act_part}"))
+            out.append(Offer("no_website", "warm", f"{head}{act_part}"))
 
     ads = b.ads_status in ("Active", "Likely") or bool(b.lsa) or sponsored
     if "ads_waste" in enabled and ads:

@@ -7,12 +7,16 @@
 {% for t in todo %}<div class="actnow"><div><b>{{ t.icon }} {{ t.text }}</b>{% if t.detail %}<div class="small muted">{{ t.detail }}</div>{% endif %}</div>
 <a class="btn" href="{{ t.href }}">{{ t.button }}</a></div>{% endfor %}</div>{% endif %}
 <form class="row" method="get" action="/my-leads" style="gap:8px;flex-wrap:wrap">
- <input type="hidden" name="show" value="{{ show }}">
+ <input type="hidden" name="show" value="{{ show }}">{% if offer %}<input type="hidden" name="offer" value="{{ offer }}">{% endif %}
  <input name="q" value="{{ q }}" placeholder="Search name, city, ZIP, phone…" style="flex:1;min-width:200px;padding:9px;border:1px solid var(--line);border-radius:8px">
  {% if keywords %}<select name="keyword" onchange="this.form.submit()"><option value="">All services</option>{% for k in keywords %}<option value="{{ k }}" {{ 'selected' if k == keyword }}>{{ k }}</option>{% endfor %}</select>{% endif %}
  <button class="btn ghost">Search</button></form>
-<div class="filters">{% for key, label in shows %}<a class="{{ 'on' if key == show }}" href="/my-leads?show={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if keyword %}&keyword={{ keyword|urlencode }}{% endif %}">{{ label }}</a>{% endfor %}
+<div class="filters">{% for key, label in shows %}<a class="{{ 'on' if key == show }}" href="/my-leads?show={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if keyword %}&keyword={{ keyword|urlencode }}{% endif %}{% if offer %}&offer={{ offer }}{% endif %}">{{ label }}</a>{% endfor %}
 <span class="help" title="Best leads = Hot or Warm, not skipped, not won/lost. Running ads + weak site = they already pay Google but their website is poor - the easiest people to sell to.">?</span></div>
+{% set base = '/my-leads?show=' ~ show ~ ('&q=' ~ q|urlencode if q else '') ~ ('&keyword=' ~ keyword|urlencode if keyword else '') %}
+<div class="chips offerchips"><b class="small">What to sell:</b> <a class="chip {{ 'on' if not offer }}" href="{{ base }}">All</a>
+{% for key, label in offer_chips %}{% if offer_counts[key] or offer == key %}<a class="chip {{ 'on' if offer == key }}" href="{{ base }}&offer={{ key }}">{{ label }} · {{ offer_counts[key] }}</a>{% endif %}{% endfor %}
+<span class="help" title="Each lead gets the offers that fit it, each with its own rule. Website rebuild: weak or old site. No website: active listing, no real site. Ads waste: pays for ads, weak landing page. Local SEO: good site, weak local SEO. Unclaimed listing: owner never claimed Google. Fake competitors: fake listings rank above them. 🔥 = hot for that offer.">?</span></div>
 <p class="small muted">{{ count }} lead(s){% if pages > 1 %} · page {{ page }} of {{ pages }}{% endif %}</p>
 {% if not cards %}<div class="card"><p>No leads here yet. Try another filter, or <a href="/find">find new leads</a>.</p></div>{% endif %}
 <div class="leadcards">{% for c in cards %}{% set b = c.b %}
@@ -21,6 +25,7 @@
  <div class="in"><span class="light {{ c.light }}">{{ c.light_text }}{% if b.opportunity_score is not none %} · {{ b.opportunity_score }}{% endif %}</span>
   <h3><a href="/my-leads/{{ b.id }}">{{ b.name }}</a></h3>
   <div class="small muted">{{ b.city or '' }}{{ ', ' ~ b.state if b.state }} {{ b.zip_code or '' }}{% if b.decision %} · <b>{{ {'contact': 'Contacting', 'maybe': 'Maybe later', 'skip': 'Skipped'}[b.decision] }}</b>{% endif %}</div>
+  {% if c.offers %}<div class="tags">{% for o in c.offers %}<span class="tag offer {{ o.level }}" title="{{ o.why }}">{{ '🔥 ' if o.level == 'hot' }}{{ o.name }}</span>{% endfor %}</div>{% endif %}
   <div class="tags">{% for cls, t in c.tags %}<span class="tag {{ cls }}">{{ t }}</span>{% endfor %}</div>
   {% if b.lead_reason %}<div class="small" style="color:#374151">{{ b.lead_reason[:120] }}</div>{% endif %}
   <div class="row" style="gap:6px;margin-top:4px">
@@ -30,6 +35,6 @@
     <input type="hidden" name="choice" value="skip"><input type="hidden" name="back" value="{{ request.url.path }}?{{ request.url.query }}">
     <select name="reason">{% for r in reasons %}<option>{{ r }}</option>{% endfor %}</select> <button class="btn small">Skip</button></form></details>
   </div></div></div>{% endfor %}</div>
-{% if pages > 1 %}<div class="row" style="margin-top:16px;gap:8px">{% if page > 1 %}<a class="btn ghost" href="/my-leads?show={{ show }}&q={{ q|urlencode }}&keyword={{ keyword|urlencode }}&page={{ page - 1 }}">← Back</a>{% endif %}
-{% if page < pages %}<a class="btn ghost" href="/my-leads?show={{ show }}&q={{ q|urlencode }}&keyword={{ keyword|urlencode }}&page={{ page + 1 }}">More →</a>{% endif %}</div>{% endif %}
+{% if pages > 1 %}<div class="row" style="margin-top:16px;gap:8px">{% if page > 1 %}<a class="btn ghost" href="/my-leads?show={{ show }}&q={{ q|urlencode }}&keyword={{ keyword|urlencode }}&offer={{ offer }}&page={{ page - 1 }}">← Back</a>{% endif %}
+{% if page < pages %}<a class="btn ghost" href="/my-leads?show={{ show }}&q={{ q|urlencode }}&keyword={{ keyword|urlencode }}&offer={{ offer }}&page={{ page + 1 }}">More →</a>{% endif %}</div>{% endif %}
 {% endblock %}

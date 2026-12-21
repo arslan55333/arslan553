@@ -291,3 +291,41 @@ def test_wordpress_version_is_not_read_from_the_bundled_jquery():
     assert "website" not in _offers(biz(1, website_score=94, **RECENT), web=saved)
     real_old = {"reasons": ["WordPress 4.2.2 (before 2018)"], "tech": [{"name": "jQuery", "version": "1.11.3"}]}
     assert _offers(biz(2, website_score=84, **RECENT), web=real_old)["website"].level == "hot"
+
+
+# ── My leads: offer chips, card tags, lead page ──────────────────────
+def test_my_leads_offer_chips_filter_and_lead_page(settings, session_factory):
+    from dataclasses import replace
+
+    from fastapi.testclient import TestClient
+
+    from leadengine.db.repo import Repository
+    from leadengine.models import BusinessRecord
+    from leadengine.service import LeadService
+    from leadengine.ui.app import create_app
+
+    with session_factory() as s:
+        repo = Repository(s)
+        weak = repo.upsert_business(BusinessRecord(name="Weak Site Plumbing", provider="t", provider_id="w",
+                                                   website="https://weak.com", phone="2125550101", rating=4.7,
+                                                   review_count=80))
+        weak.website_score, weak.last_review_at = 31, datetime.now() - timedelta(days=5)
+        nosite = repo.upsert_business(BusinessRecord(name="No Site Drains", provider="t", provider_id="n",
+                                                     phone="2125550102", rating=4.8, review_count=7))
+        modern = repo.upsert_business(BusinessRecord(name="Modern But Hidden", provider="t", provider_id="m",
+                                                     website="https://modern.com", phone="2125550103", rating=4.9,
+                                                     review_count=60))
+        modern.website_score, modern.seo_score = 92, 41
+        s.commit()
+        ids = [weak.id, nosite.id, modern.id]
+    LeadService(settings, session_factory, None).rescore(ids)
+    sections = {**settings.sections, "ui": {**settings.section("ui"), "simple": True}}
+    with TestClient(create_app(replace(settings, sections=sections), start_runner=False)) as c:
+        page = c.get("/my-leads").text
+        assert "What to sell:" in page and "🌐 Website rebuild · 1" in page and "🆕 No website · 1" in page
+        assert "📍 Local SEO · 1" in page and "📢 Ads waste" not in page            # no lead fits it: chip hidden
+        assert "🔥 Website rebuild" in page and "Modern But Hidden" in page          # modern site, weak SEO: not Skip
+        only = c.get("/my-leads", params={"offer": "no_website"}).text
+        assert "No Site Drains" in only and "Weak Site Plumbing" not in only and "offer=no_website" in only
+        lead = c.get(f"/my-leads/{ids[0]}").text
+        assert "What to sell them" in lead and "weak website (31)" in lead

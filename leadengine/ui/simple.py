@@ -25,6 +25,8 @@ LIGHTS = {"Hot": ("hot", "🔥 Contact now"), "Warm": ("warm", "👍 Good lead")
 SHOWS = [("mine", "Mine"), ("best", "Best leads"), ("ads", "Running ads + weak site"), ("nosite", "No website"),
          ("email", "Has email"), ("contacted", "Emailed"), ("replied", "Replied"), ("won", "Won"),
          ("maybe", "Maybe later"), ("skipped", "Skipped / lost"), ("all", "All")]
+OFFER_CHIPS = [("website", "🌐 Website rebuild"), ("no_website", "🆕 No website"), ("ads_waste", "📢 Ads waste"),
+               ("seo", "📍 Local SEO"), ("unclaimed", "🔓 Unclaimed listing"), ("fake_competitors", "🚩 Fake competitors")]
 SKIP_REASONS = ["Too big / chain", "Website is already good", "Wrong type of business", "Closed / fake listing",
                 "Already a client", "Other"]
 REPLY_WORDS = {"interested": "Interested 🎉", "question": "Asked a question", "later": "Maybe later",
@@ -89,7 +91,7 @@ def card(b: Business, status: str, web: dict | None, ads: dict | None, prev: dic
         tags.append(("good", "Runs Google Ads" + (" + LSA" if b.lsa else "")))
     elif b.ads_status == "Likely":
         tags.append(("good", "Probably runs ads"))
-    if no_site:
+    if no_site and not any(isinstance(o, dict) and o.get("key") == "no_website" for o in (b.offers or [])):
         tags.append(("good", "No real website" if b.website else "No website"))
     elif b.website_score is not None:
         tags.append(("good" if b.website_score < 55 else "", f"Website {b.website_score}/100"))
@@ -105,12 +107,15 @@ def card(b: Business, status: str, web: dict | None, ads: dict | None, prev: dic
     thumb, thumb_kind = ((site_shot, "Their website") if site_shot else (ad_shot, "Their Google ad") if ad_shot
                          else (prev_shot, "Your preview") if prev_shot else (None, ""))
     light = LIGHTS.get(b.lead_label or "", ("skip", "Not checked yet"))
+    offers = [o for o in (b.offers or []) if isinstance(o, dict)] if b.lead_label != "Skip" else []
     return {"b": b, "status": status, "tags": tags, "thumb": thumb, "thumb_kind": thumb_kind, "no_site": no_site,
-            "light": light[0], "light_text": light[1]}
+            "light": light[0], "light_text": light[1], "offers": offers[:3]}
 
 
-def lead_query(show: str, q: str = "", keyword: str = "", user: str | None = None):
+def lead_query(show: str, q: str = "", keyword: str = "", user: str | None = None, offer: str = ""):
     stmt = select(Business)
+    if offer in dict(OFFER_CHIPS):      # leads that fit this offer (Hot / Warm), hot for this offer first
+        stmt = stmt.where(Business.offer_tags.like(f"% {offer}:%"), Business.lead_label.in_(["Hot", "Warm"]))
     if show == "mine":
         stmt = stmt.where(Business.assigned_to == (user or ""))
     st = select(LeadStatus.business_id).where
@@ -140,6 +145,11 @@ def lead_query(show: str, q: str = "", keyword: str = "", user: str | None = Non
         from leadengine.db.models import SearchResult
         stmt = stmt.where(Business.id.in_(select(SearchResult.business_id).join(Search, Search.id == SearchResult.search_id)
                                           .where(Search.keyword == keyword)))
+    if offer in dict(OFFER_CHIPS):
+        from sqlalchemy import case
+
+        hot_first = case((Business.offer_tags.like(f"% {offer}:hot %"), 0), else_=1)
+        return stmt.order_by(hot_first, Business.opportunity_score.desc().nulls_last(), Business.id.desc())
     return stmt.order_by(Business.opportunity_score.desc().nulls_last(), Business.id.desc())
 
 
@@ -323,14 +333,15 @@ def register(app, ctx: dict[str, Any]) -> None:
 
     # ── My leads ─────────────────────────────────────────────────────
     @app.get("/my-leads", response_class=HTMLResponse)
-    def my_leads(request: Request, show: str = "best", q: str = "", keyword: str = "", page: int = 1):
+    def my_leads(request: Request, show: str = "best", q: str = "", keyword: str = "", page: int = 1, offer: str = ""):
         per = 60
+        offer = offer if offer in dict(OFFER_CHIPS) else ""
         with sf() as s:
             total = s.scalar(select(func.count()).select_from(Business)) or 0
             if total == 0:
                 return RedirectResponse("/find", status_code=303)
             me = getattr(request.state, "user", None)
-            stmt = lead_query(show, q, keyword, me)
+            stmt = lead_query(show, q, keyword, me, offer)
             count = s.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
             rows = list(s.scalars(stmt.offset((max(1, page) - 1) * per).limit(per)))
             ids = [b.id for b in rows]
@@ -342,6 +353,10 @@ def register(app, ctx: dict[str, Any]) -> None:
                           pay.get("preview", {}).get(b.id)) for b in rows]
             todo = act_now(s)
             keywords = list(dict.fromkeys(s.scalars(select(Search.keyword).order_by(Search.id.desc()).limit(200))))[:30]
+            offer_counts = {}
+            for key, _ in OFFER_CHIPS:
+                offer_counts[key] = s.scalar(select(func.count()).select_from(
+                    lead_query(show, q, keyword, me, key).order_by(None).subquery())) or 0
             counts = {"all": total,
                       "best": s.scalar(select(func.count()).select_from(lead_query("best").subquery())) or 0,
                       "replied": s.scalar(select(func.count()).select_from(LeadStatus)
@@ -349,7 +364,8 @@ def register(app, ctx: dict[str, Any]) -> None:
         shows = SHOWS if settings.section("team").get("enabled") else SHOWS[1:]
         return render(request, "my_leads.html", cards=cards, show=show, shows=shows, q=q, keyword=keyword,
                       keywords=keywords, count=count, page=page, pages=max(1, -(-count // per)), todo=todo,
-                      counts=counts, reasons=SKIP_REASONS)
+                      counts=counts, reasons=SKIP_REASONS, offer=offer, offer_chips=OFFER_CHIPS,
+                      offer_counts=offer_counts)
 
     @app.post("/my-leads/seen")
     def my_leads_seen():

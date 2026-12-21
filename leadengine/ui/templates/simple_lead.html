@@ -7,6 +7,8 @@
 <p class="sub" style="margin-bottom:6px">{{ b.lead_reason or '' }}</p>
 <div class="tags">{% for cls, t in c.tags %}<span class="tag {{ cls }}">{{ t }}</span>{% endfor %}</div></div>
 <div class="row" style="gap:6px"><a class="btn ghost" href="/leads/{{ b.id }}">All details (advanced)</a></div></div>
+{% if b.offers and b.lead_label != 'Skip' %}<div class="card offerbox" style="margin:12px 0"><h2>What to sell them <span class="help" title="Every offer that fits this business, each with its own rule (config.toml [offers]). 🔥 = hot for that offer.">?</span></h2>
+{% for o in b.offers %}<div class="offerline"><span class="tag offer {{ o.level }}">{{ '🔥 ' if o.level == 'hot' }}{{ o.name }}</span> <span class="small">{{ o.why }}</span></div>{% endfor %}</div>{% endif %}
 {% if ok %}<p class="ok">✓ {{ ok }}</p>{% endif %}{% if error %}<p class="error">{{ error }}</p>{% endif %}
 
 <div class="proof">

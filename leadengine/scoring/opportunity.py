@@ -189,7 +189,10 @@ def score_business(b: Business, *, today: date, website_reasons: list[str] | Non
     if offers and not skip:
         best = offers[0]
         more = [o.name for o in offers[1:3]]
-        reason = f"{best.name}: {best.why}" + (f" · also {', '.join(more)}" if more else "") + f" · {reason}"
+        said = (best.name + " " + best.why).lower()
+        rest = [n for n in notes if n.lower() not in said]
+        reason = f"{best.name}: {best.why}" + (f" · also {', '.join(more)}" if more else "") + (
+            f" · {', '.join(rest)}" if rest else "")
     if skip:
         reason = f"skip: {skip}" + (f" ({reason})" if notes else "")
     return Opportunity(score, label, reason[:300], parts, skip)
