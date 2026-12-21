@@ -139,10 +139,17 @@ def check_listing(result: dict[str, Any], *, phone: str | None, address: str | N
 def analyze(results: list[dict[str, Any]], *, phone: str | None, address: str | None,
             own_domain: str | None, queries: int, source: str, name: str | None = None) -> dict[str, Any]:
     listings: dict[str, dict] = {}
+    others: dict[str, dict] = {}
     for r in results:
         row = check_listing(r, phone=phone, address=address, own_domain=own_domain, name=name)
         if row is None:
+            url = r.get("url") or ""
+            host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+            if url.startswith("http") and host and not any(h in host for h in SKIP_HOSTS) and not (
+                    own_domain and host.endswith(own_domain)) and host not in others:
+                others[host] = {"url": url, "site": host, "snippet": f"{r.get('title', '')} {r.get('description', '')}"[:200]}
             continue
+        row["found_by"] = sorted(set((listings.get(row["site"]) or {}).get("found_by", [])) | {r.get("q") or "phone"})
         key = row["site"]
         old = listings.get(key)
         # keep the listing with the most evidence; a mismatch anywhere on that site is worth reporting
@@ -165,9 +172,36 @@ def analyze(results: list[dict[str, Any]], *, phone: str | None, address: str | 
     core_total = len([d for d in CORE if d not in MANUAL])
     score = round(100 * (0.6 * len([d for d in found_core if d not in MANUAL]) / max(1, core_total)
                          + 0.4 * (1 - len(bad) / max(1, len(rows)))))
+    dupes = _duplicates(results, rows, name=name, phone=phone)
+    for d in dupes[:3]:
+        issues.append(f"{d['site']} has {d['count']} listings for this business (duplicates confuse Google)")
     return {"listings": rows, "found_core": found_core, "missing_core": missing, "manual": list(MANUAL),
             "inconsistent": len(bad), "total": len(rows), "score": max(0, min(100, score)),
-            "issues": issues, "positives": positives, "queries": queries, "source": source}
+            "issues": issues, "positives": positives, "queries": queries, "source": source,
+            "duplicates": dupes, "others": list(others.values())[:60]}
+
+
+def _duplicates(results: list[dict[str, Any]], rows: list[dict], *, name: str | None,
+                phone: str | None) -> list[dict[str, Any]]:
+    """Directories with more than one listing page for this business (same phone or same name)."""
+    my_phone = normalize_phone(phone)
+    pages: dict[str, set[str]] = {}
+    for r in results:
+        url = (r.get("url") or "").split("?")[0].rstrip("/")
+        label, _ = directory_of(url)
+        if label is None or label in SOCIAL:
+            continue
+        text = f"{r.get('title', '')} {r.get('description', '')}"
+        if ((my_phone and my_phone in phones_in(text)) or same_name(name, text)) and _listing_path(url):
+            pages.setdefault(label, set()).add(url.lower())
+    return [{"site": k, "count": len(v), "urls": sorted(v)[:5]} for k, v in sorted(pages.items()) if len(v) > 1]
+
+
+def _listing_path(url: str) -> bool:
+    """A business profile page, not a search / category page."""
+    path = urlsplit(url).path.lower()
+    return bool(re.search(r"/(biz|business|profile|company|listing|mip|us/|pro/|local/|places?/)", path)) and \
+        not re.search(r"/(search|category|categories|find|near-me|list|top-|best-)", path)
 
 
 def format_phone(p: str | None) -> str | None:
@@ -208,9 +242,9 @@ class BrowserSearch:
 
 
 async def web_search(query: str, *, firecrawl=None, http=None, serp_key: str = "", credits=None,
-                     browser: BrowserSearch | None = None) -> tuple[list[dict], str]:
+                     browser: BrowserSearch | None = None, limit: int = 10) -> tuple[list[dict], str]:
     if firecrawl is not None and firecrawl.enabled:
-        got = await firecrawl.search(query, limit=10)
+        got = await firecrawl.search(query, limit=limit)
         if got is not None:
             return got, "firecrawl"
     if serp_key and http is not None:
@@ -228,21 +262,43 @@ async def web_search(query: str, *, firecrawl=None, http=None, serp_key: str = "
     return [], "none"
 
 
-async def audit_citations(biz, *, firecrawl=None, http=None, serp_key: str = "", credits=None,
-                          browser: BrowserSearch | None = None) -> dict[str, Any] | None:
-    phone = format_phone(biz.phone)
-    queries = []
-    if phone:
-        queries.append(("phone", f'"{phone}"'))
+def phone_formats(phone: str | None) -> list[str]:
+    """(212) 555-0100, 212-555-0100, 212.555.0100 - directories print the same number in different ways."""
+    n = normalize_phone(phone)
+    if not n or len(n) != 10:
+        return [phone] if phone else []
+    return [f"({n[:3]}) {n[3:6]}-{n[6:]}", f"{n[:3]}-{n[3:6]}-{n[6:]}", f"{n[:3]}.{n[3:6]}.{n[6:]}"]
+
+
+def citation_queries(biz, *, deep: bool = False) -> list[tuple[str, str]]:
+    """Quick: the phone + name and city. Deep (Phase 5): the phone in 3 formats, name + city, name + street,
+    and the street address (to find old listings with another name or phone at the same address)."""
+    phones = phone_formats(biz.phone)
+    where = f"{biz.city or ''} {biz.state or ''}".strip()
+    out = [("phone", f'"{p}"') for p in (phones if deep else phones[:1])]
     if biz.name:
-        queries.append(("name", f'"{biz.name}" {biz.city or ""} {biz.state or ""}'.strip()))
+        out.append(("name", f'"{biz.name}" {where}'.strip()))
+    street = (biz.address or "").split(",")[0].strip()
+    if deep and biz.name and street and re.match(r"\d", street):
+        out.append(("name", f'"{biz.name}" "{street}"'))
+        out.append(("address", f'"{street}" {where}'.strip()))
+    return out
+
+
+async def audit_citations(biz, *, firecrawl=None, http=None, serp_key: str = "", credits=None,
+                          browser: BrowserSearch | None = None, deep: bool = False,
+                          limit: int | None = None) -> dict[str, Any] | None:
+    queries = citation_queries(biz, deep=deep)
     results: list[dict] = []
     source = "none"
     for kind, q in queries:
-        got, source = await web_search(q, firecrawl=firecrawl, http=http, serp_key=serp_key, credits=credits,
-                                       browser=browser)
-        results += [{**r, "q": kind} for r in got]
+        got, src = await web_search(q, firecrawl=firecrawl, http=http, serp_key=serp_key, credits=credits,
+                                    browser=browser, limit=limit or (50 if deep else 10))
+        source = src if src != "none" else source
+        results += [{**r, "q": "name" if kind == "address" else kind} for r in got]
     if source == "none":
         return None
-    return analyze(results, phone=biz.phone, address=biz.address, own_domain=biz.domain, queries=len(queries),
-                   source=source, name=biz.name)
+    out = analyze(results, phone=biz.phone, address=biz.address, own_domain=biz.domain, queries=len(queries),
+                  source=source, name=biz.name)
+    out["deep"] = deep
+    return out

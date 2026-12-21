@@ -64,8 +64,10 @@ def national(url: str) -> bool:
 
 
 def record(session: Session, listings: list[dict[str, Any]], *, business_id: int, city: str | None,
-           state: str | None, niche: str | None, competitor: bool = False) -> int:
-    """Add a citation check's listings to the bank. Returns how many sources were new."""
+           state: str | None, niche: str | None, competitor: bool = False, seen_only: bool = False) -> int:
+    """Add a citation check's listings to the bank. Returns how many sources were new.
+    ``seen_only``: pages seen in the searches that are not this business's listing (a chamber directory, a
+    "best plumbers in Katy" list, an add-your-business page): saved as sources, not counted as listings."""
     new = 0
     now = utcnow()
     area_local = ", ".join(x for x in (city, state) if x) or ""
@@ -81,6 +83,8 @@ def record(session: Session, listings: list[dict[str, Any]], *, business_id: int
         niche_key = "" if is_national else (niche or "").lower()
         label = row.get("site") or dom
         kind = kind_of(url, row.get("snippet") or "", label if row.get("directory") else None)
+        if seen_only and (is_national or kind in ("other", "social")):
+            continue                     # only useful local sources, not every random page
         src = session.scalars(select(CitationSource).where(CitationSource.domain == dom, CitationSource.area == area,
                                                            CitationSource.niche == niche_key)).first()
         if src is None:
@@ -90,6 +94,10 @@ def record(session: Session, listings: list[dict[str, Any]], *, business_id: int
             new += 1
         if _SUBMIT.search(url) and not src.submit_url:
             src.submit_url = url
+        src.last_seen = now
+        src.indexed = True                  # it came up in a web search, so the search engine has it
+        if seen_only:
+            continue
         ids = list(src.seen_ids or [])
         if business_id not in ids:
             ids = (ids + [business_id])[-500:]
@@ -101,8 +109,6 @@ def record(session: Session, listings: list[dict[str, Any]], *, business_id: int
                 comp = (comp + [business_id])[-500:]
             src.competitor_ids = comp
             src.competitors = len(comp)
-        src.last_seen = now
-        src.indexed = True if row.get("found_in_search", True) else src.indexed
     session.flush()
     return new
 

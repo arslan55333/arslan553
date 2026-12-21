@@ -112,6 +112,9 @@ serpapi_max = 20          # most SerpAPI credits one run may spend on profiles
 competitors = 3           # how many competitors to compare with (~4 Firecrawl credits each, cached 30 days); 0 = off
 free_search = true        # no Firecrawl/SerpAPI key? search Google in our own browser instead (free, slower)
 search_pause = [4, 9]     # seconds between those free searches (random), so Google doesn't show a captcha
+deep_results = 50         # 'Deep citation check': results per search (Firecrawl ~2 credits per 10; the free browser
+                          # reads one Google page). Deep = the phone in 3 formats + name + city + name + street + address
+verify_pages = 12         # deep check: open up to this many listing pages and compare name / address / phone exactly
 
 # Money insights on lead pages / reports (estimates; niche averages in leadengine/data/niches.csv)
 [money]

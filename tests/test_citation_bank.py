@@ -8,7 +8,13 @@ from fastapi.testclient import TestClient
 
 from leadengine.db.models import CitationSource
 from leadengine.db.repo import Repository
-from leadengine.enrich.citation_bank import bank_rows, kind_of, must_haves, record, site_domain
+from leadengine.enrich.citation_bank import (
+    bank_rows,
+    kind_of,
+    must_haves,
+    record,
+    site_domain,
+)
 from leadengine.models import BusinessRecord, SearchQuery
 from leadengine.ui.app import create_app
 
@@ -62,3 +68,59 @@ def test_bank_page_csv_and_backfill(settings, session_factory):
         assert csv_text.splitlines()[0].startswith("site,domain,kind,area,niche,core")
         assert "katychamber.com" in csv_text and ",plumber," in csv_text
         assert "katychamber.com" not in c.get("/citations/bank", params={"kind": "directory"}).text
+
+
+# ── deep NAP search ──────────────────────────────────────────────────
+def test_deep_queries_phone_formats_street_and_address():
+    from types import SimpleNamespace
+
+    from leadengine.enrich.citations import citation_queries, phone_formats
+
+    assert phone_formats("2815550100") == ["(281) 555-0100", "281-555-0100", "281.555.0100"]
+    b = SimpleNamespace(name="Acme Plumbing", phone="(281) 555-0100", city="Katy", state="TX",
+                        address="123 Main St, Katy, TX 77493")
+    assert citation_queries(b) == [("phone", '"(281) 555-0100"'), ("name", '"Acme Plumbing" Katy TX')]
+    deep = citation_queries(b, deep=True)
+    assert [q for _, q in deep] == ['"(281) 555-0100"', '"281-555-0100"', '"281.555.0100"', '"Acme Plumbing" Katy TX',
+                                    '"Acme Plumbing" "123 Main St"', '"123 Main St" Katy TX']
+    assert [k for k, _ in deep][-1] == "address"
+
+
+def test_deep_audit_finds_duplicates_and_keeps_local_sources(session_factory):
+    import asyncio
+    from types import SimpleNamespace
+
+    from leadengine.enrich.citations import audit_citations
+
+    seen = []
+
+    class FakeSearch:
+        enabled = True
+
+        async def search(self, q, limit=10):
+            seen.append((q, limit))
+            return [
+                {"url": "https://www.yelp.com/biz/acme-plumbing-katy", "title": "Acme Plumbing - Katy",
+                 "description": "Call (281) 555-0100. 123 Main St, Katy, TX 77493"},
+                {"url": "https://www.yelp.com/biz/acme-plumbing-katy-2", "title": "Acme Plumbing",
+                 "description": "Call (281) 555-0100"},
+                {"url": "https://www.katychamber.com/list/member/acme-plumbing-1234", "title": "Katy Area Chamber",
+                 "description": "Member directory"},
+                {"url": "https://katymagazine.com/best-plumbers-in-katy", "title": "10 Best Plumbers in Katy, TX",
+                 "description": "Our picks"},
+            ]
+
+    b = SimpleNamespace(id=1, name="Acme Plumbing", phone="(281) 555-0100", city="Katy", state="TX",
+                        address="123 Main St, Katy, TX 77493", domain="acmeplumbing.com")
+    out = asyncio.run(audit_citations(b, firecrawl=FakeSearch(), deep=True))
+    assert out["deep"] and out["queries"] == 6 and {lim for _, lim in seen} == {50}
+    assert out["duplicates"] == [{"site": "Yelp", "count": 2, "urls": ["https://www.yelp.com/biz/acme-plumbing-katy",
+                                                                       "https://www.yelp.com/biz/acme-plumbing-katy-2"]}]
+    assert any("Yelp has 2 listings for this business" in i for i in out["issues"])
+    assert {o["site"] for o in out["others"]} >= {"katychamber.com", "katymagazine.com"}
+    with session_factory() as s:
+        record(s, out["others"], business_id=1, city="Katy", state="TX", niche="plumber", seen_only=True)
+        s.commit()
+        rows = {r.domain: r for r in bank_rows(s)}
+    assert rows["katymagazine.com"].kind == "best_list" and rows["katymagazine.com"].businesses == 0
+    assert rows["katychamber.com"].kind == "chamber" and rows["katychamber.com"].indexed is True

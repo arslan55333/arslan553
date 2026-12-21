@@ -115,7 +115,8 @@ def make_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[str, Ha
                         rows = await service.site_audits(ids, refresh=bool(ctx.params.get("refresh")), on_progress=ctx.log)
                         out["sites_crawled"] = len(rows)
                     elif kind == "citations":
-                        rows = await service.citation_audits(ids, refresh=bool(ctx.params.get("refresh")), on_progress=ctx.log)
+                        rows = await service.citation_audits(ids, refresh=bool(ctx.params.get("refresh")), on_progress=ctx.log,
+                                                             deep=bool(ctx.params.get("deep")))
                         out["citations_checked"] = sum(1 for r in rows if not r.get("error"))
                     elif kind == "site_info":
                         out["site_facts"] = await service.site_info(ids, refresh=bool(ctx.params.get("refresh")),

@@ -1505,7 +1505,7 @@ class LeadService:
         return rows
 
     async def citation_audits(self, business_ids: list[int], *, refresh: bool = False, competitors: bool = True,
-                              on_progress: Callable[[str], None] | None = None) -> list[dict]:
+                              on_progress: Callable[[str], None] | None = None, deep: bool = False) -> list[dict]:
         """Citations / NAP check per business (cached 30 days): where it is listed, which important directories
         are missing, and which listings show a different phone / address. Firecrawl search (~4 credits) or
         SerpAPI (2 credits)."""
@@ -1521,15 +1521,17 @@ class LeadService:
                 if biz is None:
                     continue
                 cached = None if refresh else repo.latest_enrichment(bid, "citations")
-                if cached is not None:
+                if cached is not None and (not deep or (cached.payload or {}).get("deep")):
                     rows.append({"id": bid, "name": biz.name, "cached": True, **cached.payload})
                     continue
                 session.expunge(biz)
-            say(f"  citations: {biz.name}")
+            say(f"  citations{' (deep)' if deep else ''}: {biz.name}")
             browser = self._free_search(biz.city, biz.state)
             try:
                 out = await audit_citations(biz, firecrawl=fc, http=self.http, serp_key=self.settings.serpapi_api_key,
-                                            credits=self.credits, browser=browser)
+                                            credits=self.credits, browser=browser, deep=deep,
+                                            limit=int(self.settings.section("citations").get("deep_results", 50))
+                                            if deep else None)
             except Exception as exc:
                 say(f"    citations check failed: {str(exc)[:100]}")
                 out = None
@@ -1546,8 +1548,11 @@ class LeadService:
                 repo.set_enrichment(bid, "citations", out, ttl_days=30, source=out["source"])
                 repo.get_business(bid).citation_score = out["score"]
                 from leadengine.enrich.citation_bank import record
+                niche = next(iter(repo.keywords_for(bid)), None)
                 record(session, out.get("listings") or [], business_id=bid, city=biz.city, state=biz.state,
-                       niche=next(iter(repo.keywords_for(bid)), None))
+                       niche=niche)
+                record(session, out.get("others") or [], business_id=bid, city=biz.city, state=biz.state,
+                       niche=niche, seen_only=True)          # local sources seen on the way (chambers, lists …)
                 session.commit()
             rows.append({"id": bid, "name": biz.name, **out})
         return rows
