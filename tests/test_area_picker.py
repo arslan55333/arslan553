@@ -5,8 +5,6 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
-import pytest
-
 from leadengine.geo import housing as H
 from leadengine.geo.areas import pick_zips, zip_card
 
@@ -123,8 +121,8 @@ def test_build_script_acs_parsing_and_housing_math():
                                 "0100000US|129227496|209365|84210142|367889",
                                 "860Z200US12345|200|10|150|5"]),
          "b25024": b.parse_acs(["GEO_ID|B25024_E001|B25024_E002", "860Z200US12345|250|100"]),
-         "b25034": b.parse_acs(["GEO_ID|B25034_E001|B25034_E002|B25034_E007|B25034_E008|B25034_E009|B25034_E010|"
-                                "B25034_E011", "860Z200US12345|250|10|20|20|20|20|20"]),
+         "b25034": b.parse_acs([("GEO_ID|B25034_E001|B25034_E002|B25034_E007|B25034_E008|B25034_E009|B25034_E010|"
+                                 "B25034_E011"), "860Z200US12345|250|10|20|20|20|20|20"]),
          "b25035": b.parse_acs(["GEO_ID|B25035_E001", "860Z200US12345|1962"]),
          "b25077": b.parse_acs(["GEO_ID|B25077_E001", "860Z200US12345|-666666666"])}
     assert list(t["b25003"]) == ["12345"]                                   # national row skipped
