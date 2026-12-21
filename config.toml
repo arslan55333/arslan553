@@ -34,10 +34,16 @@ grid = "auto"             # auto = shared country-wide tiles when a scan has man
 concurrency = 3           # cells searched in parallel
 area_margin = 0.15        # search a bit beyond the ZIP edge (ads/businesses near the border)
 towns = false             # also search "keyword in <town>" for towns in/around the ZIP
-shortlist_min_reviews = 20
+shortlist_min_reviews = 20 # who gets deep checks: 20+ reviews and 4.0+ stars ...
 shortlist_min_rating = 4.0
+active_min_reviews = 10   # ... or 10+ reviews when there is no website or a review in the last active_days
+active_days = 90
+ads_min_rating = 3.5      # ... or a paid (sponsored) Maps listing with any review count, unless rated below this
+giant_reviews = 400       # businesses with more reviews are checked after the mid-size ones (usually modern sites)
+                          # chains / franchises and listings sharing one website are skipped before deep checks
 check_scope = "all"       # all = deep-check every business found (dense cities!) | area = only inside the ZIP
-max_checks = 60           # cap on deep checks per ZIP (Maps advertisers first, then sites, then most reviewed)
+max_checks = 60           # cap on deep checks per ZIP (best offer fit first: Maps advertisers, mid-size with a site,
+                          # no website, giants, known modern sites)
 deep_batch = 15           # deep checks run in batches; each batch is scored at once, so leads appear early
 quick_max_checks = 25     # "Quick" in Find leads: deep-check only the best 25 per ZIP, no ads check
 activity = true           # open shortlisted place pages: review dates, owner replies, claimed, photos

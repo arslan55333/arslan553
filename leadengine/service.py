@@ -399,18 +399,33 @@ class LeadService:
             min_reviews = int(cfg.get("shortlist_min_reviews", 20))
             min_rating = float(cfg.get("shortlist_min_rating", 4.0))
             area_only = str(scope or cfg.get("check_scope", "all")).lower() == "area"
-            shortlist = [b for b, _ in outcome.results if (in_area(b) or not area_only)
-                         and (b.review_count or 0) >= min_reviews and (b.rating or 0) >= min_rating]
-            # best first: running Maps ads, then businesses with a website (emailable), then most reviewed
-            shortlist.sort(key=lambda b: (b.id not in sponsored_ids, not b.website, -(b.review_count or 0)))
             cap = int(max_checks if max_checks is not None else cfg.get("max_checks", 60))
-            if len(shortlist) > cap:
-                say(f"  {len(shortlist)} qualify; deep-checking the {cap} best-reviewed (max_checks in config.toml)")
-                shortlist = shortlist[:cap]
+            from sqlalchemy import func as sfunc
+            from sqlalchemy import select
+
+            from leadengine.scoring.shortlist import build_shortlist
+            domain_cities = dict(session.execute(
+                select(Business.domain, sfunc.count(sfunc.distinct(Business.city)))
+                .where(Business.domain.is_not(None)).group_by(Business.domain)).all())
+            picked = build_shortlist(
+                [b for b, _ in outcome.results if in_area(b) or not area_only], sponsored_ids=sponsored_ids, cfg=cfg,
+                domain_cities=domain_cities, cap=cap,
+                skip_chains=bool(self.settings.section("opportunity").get("skip_chains", True)))
+            shortlist = picked.picked
+            if picked.chains:
+                names = sorted({c for _, c in picked.chains})
+                say(f"  skipped {len(picked.chains)} chain / franchise listing(s) before deep checks: "
+                    + ", ".join(names[:4]) + (" …" if len(names) > 4 else ""))
+            if picked.repeats:
+                say(f"  {len(picked.repeats)} listing(s) share a website with a shortlisted one - that website is "
+                    "checked once")
+            if picked.qualified > cap:
+                say(f"  {picked.qualified} qualify; deep-checking the {cap} best fits (max_checks in config.toml)")
             outcome.shortlisted = len(shortlist)
             if shortlist:
-                say(f"Shortlist: {len(shortlist)} businesses with >= {min_reviews} reviews and >= {min_rating} stars"
-                    + (" inside the ZIP" if area_only else " (whole search area)"))
+                say(f"Shortlist: {len(shortlist)} businesses ({min_reviews}+ reviews and {min_rating}+ stars, or Maps "
+                    "ads, or 10+ reviews with no website / new reviews)"
+                    + (" inside the ZIP" if area_only else " (whole search area)") + " - best offer fit first")
 
             if activity and shortlist and isinstance(provider, PlaywrightMapsProvider):
                 t_act = time.monotonic()
