@@ -232,6 +232,25 @@ You also get a list of **who owns the area** (share of top-3 spots).
 > **Urdu:** Ye wahi cheez hai jiske liye log Local Falcon jaise tools ko har mahine paise dete hain.
 > Client ko ye map dikhao: "aap sirf 5 jagah top 3 mein ho, competitor 40 jagah". Ye bohat convincing hota hai.
 
+### 📍 Rank Matrix + Underdog (lead page, Phase 3)
+
+On **My leads → open a lead → Rank Matrix → Run** (free, about 2 minutes, your own browser):
+- **Rows** = 5 keywords (the service, “emergency …”, “… company”, “best …”, “… service” — you can type your own,
+  separated by commas). **Columns** = their own location, their ZIP centre and the biggest nearby towns / ZIPs
+  inside their service area (3× the ZIP size, 3–12 km; same state first).
+- Each cell = their position on Google Maps when someone searches from there: green #1–3 (the map pack people
+  see), amber #4–10, red #11–20, — = not in the top 20. One line sums it up: “Top 3 in 11 of 25 searches …”.
+- **Underdogs** = competitors in the top 3 where this lead is not, with **fewer reviews or a lower rating**
+  (and not just because they are much closer to the searcher). For each one: where it beats them and **what it
+  has** that we can see: main category, distance, new reviews in 90 days, photos, the service in its name, a
+  website, a claimed listing, owner replies, “it beats you even right next to your own shop”.
+- The result feeds the **Local SEO** offer (hot when they are top 3 in under 34 % of the searches with smaller
+  competitors above them), the **competitor email** (“When I searched "plumber" in New York 10002 on Google Maps,
+  X came up #1 with 33 reviews — you have 145 and showed up #5.”) and the **video** title card.
+
+> **Urdu:** Ye sab se strong pitch hai: “aap ke 145 reviews hain, phir bhi 33 reviews wala aap se upar hai”.
+> Lead page par Rank Matrix chalao, phir competitor wali email bhejo. Settings: `config.toml` → `[rank]` (matrix_…).
+
 ## 2d. Area explorer: State → County → Town → ZIP (kuch miss na ho)
 
 Open the dashboard and click **Areas**.

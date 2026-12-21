@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 14:42 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 14:46 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -32,13 +32,13 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 | `claude/leadengine-10x` | live branch | Round 6 + 7 |
 | `claude/phase-0-firecrawl-v2` | 10x | Elite Phase 0 |
 | `claude/phase-1-area-picker` | phase-0 | Elite Phase 1 — done, waiting for his test |
-| `claude/phase-2-lead-types` | phase-1 | Elite Phase 2 — done, waiting for his test. **Newest branch** |
-| `claude/phase-3-rank-matrix` | phase-2 | Elite Phase 3 — not created yet. Create it from `claude/phase-2-lead-types` when Phase 3 starts |
+| `claude/phase-2-lead-types` | phase-1 | Elite Phase 2 — done, waiting for his test |
+| `claude/phase-3-rank-matrix` | phase-2 | Elite Phase 3 — done, waiting for his test. **Newest branch** |
 
 **Fresh sandbox setup:**
 ```
 git clone https://github.com/arslan55333/arslan553 && cd arslan553
-git checkout claude/phase-2-lead-types         # the newest branch in the table above
+git checkout claude/phase-3-rank-matrix        # the newest branch in the table above
 python3 -m venv ../venv && ../venv/bin/pip install -e ".[dev]" ruff
 ../venv/bin/python -m playwright install chromium
 ../venv/bin/python -m pytest -q               # 374+ tests, about 4 minutes
@@ -56,7 +56,8 @@ Push after every finished step and add a line to the Live log, so the next sessi
 | `claude/leadengine-10x` | Round 6 + Round 7: Simple mode, "10x" features, speed | Built, 370 tests pass — waiting for your test |
 | `claude/phase-0-firecrawl-v2` | Elite Phase 0 (Firecrawl moved to v2) + this file. Built on top of `claude/leadengine-10x` | Firecrawl part done and live-tested with your key; 374 tests pass — waiting for your test |
 | `claude/phase-1-area-picker` | Elite Phase 1 (area picker + money score). Built on top of `claude/phase-0-firecrawl-v2`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 2 |
-| `claude/phase-2-lead-types` | Elite Phase 2 (lead types by offer). Built on top of `claude/phase-1-area-picker`, so it has everything above | ✅ Done 21 Dec 2026 — waiting for your test (newest: test this one) |
+| `claude/phase-2-lead-types` | Elite Phase 2 (lead types by offer). Built on top of `claude/phase-1-area-picker`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 3 |
+| `claude/phase-3-rank-matrix` | Elite Phase 3 (Rank Matrix + Underdog). Built on top of `claude/phase-2-lead-types`, so it has everything above | ✅ Done 21 Dec 2026 — waiting for your test (newest: test this one) |
 
 **Rule:** new work always goes on a test branch. It joins the live tool only after you test it and say OK.
 
@@ -120,7 +121,7 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 
 | # | What | Why |
 |---|---|---|
-| 1 | Test the newest branch on your laptop: `claude/phase-2-lead-types` (it includes Phase 1, Phase 0 and `claude/leadengine-10x`) | Real Google, real network |
+| 1 | Test the newest branch on your laptop: `claude/phase-3-rank-matrix` (it includes Phases 2, 1, 0 and `claude/leadengine-10x`) | Real Google, real network |
 | 1b | On **Find leads** type a ZIP, then press **Show neighborhoods** — send a screenshot | OpenStreetMap could not be reached from Claude's sandbox; it should work on your laptop |
 | 2 | PageSpeed key → Settings → Keys | Faster, complete website checks (25,000 free checks a day) |
 | 3 | Firecrawl key → Settings → Keys, then press **Test** | The tool needs its own key. The Firecrawl connector in Claude is only for Claude's own research; it does not give the key to the tool |
@@ -153,8 +154,8 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 0 | Firecrawl v1 → v2; PageSpeed key check; fix the slowest step from the time log | Firecrawl ✅ · slowest step ✅ (domains 27 s → 2 s) · PageSpeed key waiting on you |
 | 1 | Area picker + Census data + Money score | ✅ Done (21 Dec 2026) — waiting for your test |
 | 2 | Lead types by offer (your suggestion) | ✅ Done (21 Dec 2026) — waiting for your test |
-| 3 | Rank Matrix + Underdog | **Next** |
-| 4 | Personal audit video v2 | Planned |
+| 3 | Rank Matrix + Underdog | ✅ Done (21 Dec 2026) — waiting for your test |
+| 4 | Personal audit video v2 | **Next** — needs your voice recording + laptop details (section 4, items 7–8) |
 | 5 | Citation Engine v2 + Citation Bank, then Citation Builder | Planned |
 | 6 | Optional paid "Turbo" (DataForSEO) | Only with your OK |
 
@@ -215,9 +216,16 @@ Settings → Bring over (brings your keys and old leads from the old folder).
   plumbers with 132–268 reviews. Rescore of 258 real leads: No website 44, Unclaimed 38, Local SEO 1.
 
 ### Phase 3 — Rank Matrix + Underdog
-- For each keyword (you tick 5) × each point (ZIP centre + neighborhoods): one Google Maps search *from that point*. One search gives the position of every business there.
-- Lead page: one small table (keyword rows × place columns), green 1–3, amber 4–10, red 11+, "—" = not in top 20, plus one summary line. Optional weekly re-check with a trend.
-- Underdog: competitors ranked above the lead with fewer reviews or a lower rating, plus the visible differences (category, service page, area page, photos, review speed, distance). Goes into the email, the video and the lead page.
+- ✅ Done (21 Dec 2026, branch `claude/phase-3-rank-matrix`).
+- Lead page → **Rank Matrix → Run** (free, ~2 min): 5 keywords (editable) × 5 places (their location, ZIP centre,
+  nearby towns / ZIPs inside the service area) → one Google Maps search each. Table: green 1–3, amber 4–10,
+  red 11–20, "—" = not in top 20, plus one summary line.
+- **Underdog:** competitors in the top 3 where the lead is not, with fewer reviews or a lower rating (not counted
+  when they are 1.5+ km closer to the searcher), with the visible differences: main category, distance, new reviews
+  in 90 days, photos, service in the name, website, claimed listing, owner replies.
+- Feeds the Local SEO offer, the competitor email (first line) and the video title card.
+- ✅ Live: A&E NYC Plumbing — top 3 in 11 of 25, 5 underdogs (Brooklyn Emergency Plumbing Co: 56 reviews vs 145).
+- Not built yet: the optional weekly re-check with a trend (the old Rank map watch still works for one keyword).
 
 ### Phase 4 — Personal audit video v2
 - ~75 seconds: your real intro → their Google Maps position vs a competitor → their website like a screen recording (browser frame, moving cursor, hand-drawn circle, zoom, one sentence per issue, 4–5 biggest issues only) → their preview site on a phone → soft ending.
@@ -285,6 +293,6 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 2026-12-21 14:24 | Phase 2 step 4 — My leads: offer filter chips (Website · No website · Ads waste · SEO · Unclaimed · Fake competitors) + offer tags on lead cards and the lead page | Done — chips + tags + lead page box; screenshots checked on the real leads (No website 42 · Unclaimed listing 31 · Local SEO 1) |
 | 2026-12-21 14:26 | Phase 2 step 5 — docs (USER_GUIDE, PROGRESS), full test run + lint, push, report | Docs done (USER_GUIDE 'What to sell', PROGRESS, status sections); full test run started |
 | 2026-12-21 14:26 | Phase 2 final check — full test suite + lint, push | Done — full suite 413 passed (3.7 min); no new lint issues in changed files |
-| 2026-12-21 14:42 | **Now:** Phase 3 (branch claude/phase-3-rank-matrix) — Rank Matrix + Underdog built: lead page table (5 keywords x 5 places), underdog competitors with visible differences, Local SEO offer from it, email + video line | Done — live on A&E NYC Plumbing: 25 free Google Maps searches in 129 s, top 3 in 11 of 25, 5 underdogs (e.g. Brooklyn Emergency Plumbing Co, 56 reviews vs their 145); first version searched up to 12 km (Queens) — fixed to the service area. 8 tests |
-| 2026-12-21 14:42 | **Now:** Phase 3 — docs, full test run + lint, push | Running |
+| 2026-12-21 14:42 | Phase 3 (branch claude/phase-3-rank-matrix) — Rank Matrix + Underdog built: lead page table (5 keywords x 5 places), underdog competitors with visible differences, Local SEO offer from it, email + video line | Done — live on A&E NYC Plumbing: 25 free Google Maps searches in 129 s, top 3 in 11 of 25, 5 underdogs (e.g. Brooklyn Emergency Plumbing Co, 56 reviews vs their 145); first version searched up to 12 km (Queens) — fixed to the service area. 8 tests |
+| 2026-12-21 14:42 | Phase 3 — docs, full test run + lint, push | Done — docs (USER_GUIDE 'Rank Matrix + Underdog', PROGRESS, status); full suite 421 passed (3.7 min); no new lint issues |
 | next | Phase 4 — personal audit video v2 (needs your 1-2 min voice recording + OK for voice clone, and laptop RAM/GPU) | Not started |

@@ -2,7 +2,8 @@
 
 ## Current Status
 - Current phase: **all phases (0–10) + Rounds 2–5 built and self-tested**. Remaining: owner's live runs on a real PC/network (see "Next Steps").
-- Latest: Elite Phase 2 (21 Dec 2026, branch `claude/phase-2-lead-types`): lead types by offer — see PROJECT_STATUS.md.
+- Latest: Elite Phase 3 (21 Dec 2026, branch `claude/phase-3-rank-matrix`): Rank Matrix + Underdog — see PROJECT_STATUS.md.
+- Before: Elite Phase 2 (21 Dec 2026, branch `claude/phase-2-lead-types`): lead types by offer.
 - Before: Elite Phase 1 (21 Dec 2026, branch `claude/phase-1-area-picker`): area picker + money score.
 - Before: Elite Phase 0 (20 Dec 2026, branch `claude/phase-0-firecrawl-v2`): Firecrawl moved to API v2 + faster domain step.
 - Before: Round 6 (Dec 2026, branch `claude/leadengine-10x`): Simple mode UI + 15 "10x" features + 3 reply fixes + Round 7. 370 tests pass. Waiting on the owner's live test (USER_GUIDE section 0) and MailWizz API key.
@@ -52,6 +53,16 @@
 - [x] Phase 10 — Hardening & polish (self-tested; CI on Linux + Windows)
 
 ## Phase Log (newest first)
+### Elite Phase 3 — Rank Matrix + Underdog (2026-12-21, branch `claude/phase-3-rank-matrix`)
+
+| What | Proof |
+|---|---|
+| Rank Matrix: 5 keywords × 5 places (their location, ZIP centre, nearby towns / ZIPs inside the service area), one free Google Maps search per cell | tests/test_rank_matrix.py; live: A&E NYC Plumbing, 25 searches in 129 s, 0 failed |
+| Underdogs: smaller competitors (fewer reviews or lower rating) in the top 3 where the lead is not, unless they are 1.5+ km closer to the searcher; visible differences from real data | live: 5 underdogs, e.g. Brooklyn Emergency Plumbing Co (56 reviews) beats A&E (145) in 8 searches; NYC Plumber Co — "the service is in its business name" |
+| Local SEO offer from the matrix; competitor email opens with the underdog line; video title card uses it | tests; live lead moved from "Cold (no offer fits)" to "Warm: Local SEO …" |
+| Lead page: colour table, underdog list, editable keywords + Run button (job `rank_matrix`) | UI test + screenshot on the live data |
+| Fix during the live test: the first version picked towns up to 12 km away (Queens/Brooklyn for a Manhattan shop) — only distance showed; now 3× the ZIP radius (3–12 km), same state first | test_places_stay_in_the_service_area |
+
 ### Elite Phase 2 — lead types by offer (2026-12-21, branch `claude/phase-2-lead-types`)
 
 The live run (plumber, 10001) sent all 5 deep checks to big players (3 Roto-Rooter listings + 2 businesses with
