@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 15:03 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 15:21 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -34,12 +34,13 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 | `claude/phase-1-area-picker` | phase-0 | Elite Phase 1 — done, waiting for his test |
 | `claude/phase-2-lead-types` | phase-1 | Elite Phase 2 — done, waiting for his test |
 | `claude/phase-3-rank-matrix` | phase-2 | Elite Phase 3 — done, waiting for his test |
-| `claude/phase-5-citations` | phase-3 | Elite Phase 5 — done (Engine v2 + Bank), waiting for his test. **Newest branch** |
+| `claude/phase-5-citations` | phase-3 | Elite Phase 5 — done (Engine v2 + Bank), waiting for his test |
+| `claude/phase-4-video-v2` | phase-5 | **Current work** (Elite Phase 4 video v2; his voice / intro come later). Newest branch |
 
 **Fresh sandbox setup:**
 ```
 git clone https://github.com/arslan55333/arslan553 && cd arslan553
-git checkout claude/phase-5-citations         # the newest branch in the table above
+git checkout claude/phase-4-video-v2          # the newest branch in the table above
 python3 -m venv ../venv && ../venv/bin/pip install -e ".[dev]" ruff
 ../venv/bin/python -m playwright install chromium
 ../venv/bin/python -m pytest -q               # 374+ tests, about 4 minutes
@@ -158,7 +159,7 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 1 | Area picker + Census data + Money score | ✅ Done (21 Dec 2026) — waiting for your test |
 | 2 | Lead types by offer (your suggestion) | ✅ Done (21 Dec 2026) — waiting for your test |
 | 3 | Rank Matrix + Underdog | ✅ Done (21 Dec 2026) — waiting for your test |
-| 4 | Personal audit video v2 | Waiting on your voice recording + laptop details (section 4, items 7–8) |
+| 4 | Personal audit video v2 | **In progress** (21 Dec: owner asked for the demo now; his voice + intro later) |
 | 5 | Citation Engine v2 + Citation Bank, then Citation Builder | ✅ Engine v2 + Bank done (21 Dec 2026) · Builder waits for your OK |
 | 6 | Optional paid "Turbo" (DataForSEO) | Only with your OK |
 
@@ -310,4 +311,5 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 2026-12-21 14:56 | Phase 5 step 4 — must-have list per area + niche from the bank (sites 2+ competitors use) + lead page citations card v2 (listed / page-checked / wrong NAP / duplicates / missing must-haves) + 'Deep citation check' button | Done — lead page Citations card (screenshot checked on A&E NYC Plumbing), must-haves from the bank, Deep citation check button; social profiles no longer page-checked (X gave a false 'removed?') |
 | 2026-12-21 14:57 | Phase 5 step 5 — local footprints per city / niche: Google searches like '"Katy" "add your business"', 'Katy chamber of commerce directory', 'best plumbers in Katy', 'site:.gov Katy plumber' → sources saved in the bank (button on the Citation Bank page) | Done — live (Katy TX plumbers, Firecrawl, 5 s): 22 local sources saved (Katy Magazine + Katy Christian Magazine plumber directories, katy.com business page, The Katy News directory, Katy Area Chamber, Zabalist …); the first try also saved competitors' homepages and people named Katy — fixed with a page-text check |
 | 2026-12-21 14:59 | Phase 5 step 6 — docs (USER_GUIDE, PROGRESS, status), full test run + lint, push, report | Done — docs (USER_GUIDE 'Deep citation check + Citation Bank', PROGRESS, status); full suite 430 passed (3.8 min); no new lint issues |
+| 2026-12-21 15:21 | **Now:** Phase 4 (branch claude/phase-4-video-v2, built on phase-5) — video v2 demo: Loom-style 1280x720 (title → Google Maps underdog → their website with cursor, hand-drawn circles, zoom → phone / PageSpeed → free preview on a phone → soft ending), GIF thumbnail for emails; owner's voice + intro clip plug in later | Running |
 | next | Waiting on the owner: (1) test claude/phase-5-citations on the laptop, (2) voice recording + laptop RAM/GPU for Phase 4, (3) yes/no for the Citation Builder, (4) DataForSEO yes/no (Phase 6). Optional work while waiting: Rank Matrix weekly re-check with a trend; citation competitor mining for the top 10 | Not started |
