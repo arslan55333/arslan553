@@ -330,7 +330,9 @@ async def verify_listings(out: dict[str, Any], biz, *, http=None, firecrawl=None
     page really shows. A site that blocks plain requests is read through Firecrawl when it is on (1 credit),
     otherwise it stays 'snippet only'."""
     snippet_issues = {f"{r['site']} {r['issues'][0]}" for r in out.get("listings") or [] if r.get("issues")}
-    rows = [r for r in out.get("listings") or [] if r.get("url") and "/groups/" not in r["url"]]
+    # social profiles (Facebook, X, Instagram …) are built by JavaScript: a plain page read sees an empty shell
+    rows = [r for r in out.get("listings") or [] if r.get("url") and "/groups/" not in r["url"]
+            and r.get("site") not in SOCIAL]
     rows.sort(key=lambda r: (not r.get("core"), not r.get("directory")))
     checked = blocked = 0
     for row in rows[:max(0, max_pages)]:

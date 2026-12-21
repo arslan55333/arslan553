@@ -189,3 +189,37 @@ def test_profiles_are_national_and_junk_is_skipped(session_factory):
                business_id=1, city="New York", state="NY", niche="plumber")
         rows = bank_rows(s)
     assert [(r.domain, r.area, r.kind) for r in rows] == [("linktr.ee", "", "profile")]
+
+
+def test_lead_page_citations_card_must_haves_and_deep_button(settings, session_factory):
+    from sqlalchemy import select
+
+    from leadengine.db.models import Job
+
+    with session_factory() as s:
+        repo = Repository(s)
+        b = repo.upsert_business(BusinessRecord(name="Acme Plumbing", provider="t", provider_id="a", city="Katy",
+                                                state="TX", phone="2815550100"))
+        repo.record_search(SearchQuery(keyword="plumber", zip_code="77493"), "t", [(b, 1)], exhausted=True,
+                           api_calls=1)
+        repo.set_enrichment(b.id, "citations", {
+            "listings": [YELP], "score": 55, "total": 1, "inconsistent": 1, "deep": True, "pages_checked": 1,
+            "pages_blocked": 0, "found_core": ["Yelp"],
+            "issues": ["Yelp page shows phone (281) 555-0199, not your Google number (281) 555-0100"],
+            "gap": [{"site": "BBB", "competitors": 3}]}, ttl_days=30, source="test")
+        for comp in (2, 3):
+            record(s, [YELP, CHAMBER], business_id=comp, city="Katy", state="TX", niche="plumber", competitor=True)
+        s.commit()
+        bid = b.id
+    sections = {**settings.sections, "ui": {**settings.section("ui"), "simple": True}}
+    with TestClient(create_app(replace(settings, sections=sections), start_runner=False)) as c:
+        page = c.get(f"/my-leads/{bid}").text
+        assert "📇 Citations" in page and "Score 55/100" in page and "deep check" in page
+        assert "Yelp page shows phone (281) 555-0199" in page and "BBB (3)" in page
+        must = page.split("Must-haves from the Citation Bank")[1].split("</p>")[0]
+        assert "katychamber.com (2)" in must and "Yelp" not in must          # already listed on Yelp
+        r = c.post(f"/my-leads/{bid}/citations")
+        assert "Deep citation check started" in r.text
+    with session_factory() as s:
+        job = s.scalars(select(Job).where(Job.kind == "enrich")).one()
+    assert job.params == {"ids": [bid], "kinds": ["citations"], "deep": True, "refresh": True}

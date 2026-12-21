@@ -416,7 +416,8 @@ def register(app, ctx: dict[str, Any]) -> None:
                 return RedirectResponse("/my-leads", status_code=303)
             repo = Repository(s)
             enr = {k: (e.payload if (e := repo.latest_enrichment(bid, k, fresh_only=False)) else None)
-                   for k in ("website", "ads", "preview", "outreach", "landing", "owners", "video", "ai_visibility")}
+                   for k in ("website", "ads", "preview", "outreach", "landing", "owners", "video", "ai_visibility",
+                             "citations")}
             status = crm.current_status(s, bid)
             replies = list(s.scalars(select(InboundReply).where(InboundReply.business_id == bid)
                                      .order_by(InboundReply.id.desc()).limit(5)))
@@ -440,6 +441,13 @@ def register(app, ctx: dict[str, Any]) -> None:
             matrix_kws = (matrix.keywords if matrix else None) or matrix_keywords(
                 kws[0] if kws else (b.categories or ["local service"])[0],
                 n=int(settings.section("rank").get("matrix_keywords", 5)))
+            from leadengine.enrich.citation_bank import must_haves
+            listed = {x.get("site") for x in (enr["citations"] or {}).get("listings") or []}
+            listed_domains = {(x.get("url") or "").split("/")[2].removeprefix("www.") if "//" in (x.get("url") or "")
+                              else "" for x in (enr["citations"] or {}).get("listings") or []}
+            area = ", ".join(x for x in (b.city, b.state) if x)
+            must = [m for m in must_haves(s, area=area, niche=kws[0] if kws else "", min_competitors=2)
+                    if (m.label or m.domain) not in listed and not any(d.endswith(m.domain) for d in listed_domains if d)]
             from leadengine.accuracy import cross_check, stale_leads
             checks = cross_check(b, enr["website"])
             if stale_leads(s, [bid], int(settings.section("accuracy").get("max_age_days", 30))):
@@ -450,7 +458,17 @@ def register(app, ctx: dict[str, Any]) -> None:
         return render(request, "simple_lead.html", b=b, c=c, enr=enr, status=status, replies=replies, emails=emails,
                       running=running, seen=seen, views=views, best=best, drafts=drafts, ok=ok, error=error,
                       checks=checks, team_users=team_users, money=money,
-                      reasons=SKIP_REASONS, reply_words=REPLY_WORDS, matrix=matrix, matrix_kws=matrix_kws)
+                      reasons=SKIP_REASONS, reply_words=REPLY_WORDS, matrix=matrix, matrix_kws=matrix_kws,
+                      must=must[:12])
+
+    @app.post("/my-leads/{bid}/citations")
+    def lead_citations(bid: int):
+        with sf() as s:
+            if s.get(Business, bid) is None:
+                return RedirectResponse("/my-leads", status_code=303)
+        jobs.enqueue(sf, "enrich", {"ids": [bid], "kinds": ["citations"], "deep": True, "refresh": True})
+        return RedirectResponse(f"/my-leads/{bid}?ok={quote('Deep citation check started - a few minutes')}#citations",
+                                status_code=303)
 
     @app.post("/my-leads/{bid}/rank-matrix")
     def lead_rank_matrix(bid: int, keywords: str = Form("")):
