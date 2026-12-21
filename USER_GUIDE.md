@@ -412,6 +412,30 @@ not.
 
 **Key:** Firecrawl or SerpAPI, as for Citations.
 
+### 📇 Deep citation check + 🏦 Citation Bank (Phase 5)
+
+**Lead page → Citations → Deep citation check** (a few minutes):
+- 6 searches: the phone in 3 formats ((281) 555-0100, 281-555-0100, 281.555.0100), name + city, name + street,
+  and the street address (finds old listings with another name or phone at the same address). Up to 50 results
+  per search with Firecrawl (about 60 credits in total); without a key, free Google searches in your own browser.
+- Then up to 12 listing pages are **opened** and compared exactly: “Yahoo Local page shows phone (914) 227-0803,
+  not your Google number (646) 392-7164”, another ZIP (old address), or a page that no longer shows the business.
+  Sites that block us are read through Firecrawl (1 credit each) or stay “snippet only”.
+- **Duplicates:** “MapQuest has 2 listings for this business” (duplicates confuse Google).
+- **Must-haves:** sites that 2+ competitors in the same town + niche use and this lead lacks (from the Citation
+  Bank), with the submit link when we know it.
+
+**More tools → 🏦 Citation Bank:** every listing site the tool has seen — national directories once, local ones per
+town and niche: directories, chambers, “best of” lists, add-your-business pages, .gov lists, free profiles. It shows
+how many businesses and competitors were seen on each site, an example and a submit link. Filter it, export it
+(**CSV**), use it for client projects and your own sites. **Find local listing sites in a town** runs 6 searches for one
+town + niche (live: Katy TX plumbers → 22 sources like Katy Magazine's plumber directory, katy.com/business,
+The Katy News directory, the Katy Area Chamber). **Fill from saved checks** adds older citation checks.
+
+> **Urdu:** Deep check har listing ka page khol kar phone / address milata hai — purana phone ya purana address
+> foran nazar aata hai. Citation Bank har scan ke saath barhta hai: kis town mein kahan listing banti hai, sab ek
+> jagah, CSV mein bhi. Citation Builder (forms khud bharna) aap ki OK ke baad banega.
+
 ## 3. Look at the leads (dashboard)
 
 ```bash

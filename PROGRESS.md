@@ -2,7 +2,8 @@
 
 ## Current Status
 - Current phase: **all phases (0–10) + Rounds 2–5 built and self-tested**. Remaining: owner's live runs on a real PC/network (see "Next Steps").
-- Latest: Elite Phase 3 (21 Dec 2026, branch `claude/phase-3-rank-matrix`): Rank Matrix + Underdog — see PROJECT_STATUS.md.
+- Latest: Elite Phase 5 (21 Dec 2026, branch `claude/phase-5-citations`): Citation Engine v2 + Citation Bank — see PROJECT_STATUS.md.
+- Before: Elite Phase 3 (21 Dec 2026, branch `claude/phase-3-rank-matrix`): Rank Matrix + Underdog. (Phase 4 waits for the owner's voice recording.)
 - Before: Elite Phase 2 (21 Dec 2026, branch `claude/phase-2-lead-types`): lead types by offer.
 - Before: Elite Phase 1 (21 Dec 2026, branch `claude/phase-1-area-picker`): area picker + money score.
 - Before: Elite Phase 0 (20 Dec 2026, branch `claude/phase-0-firecrawl-v2`): Firecrawl moved to API v2 + faster domain step.
@@ -53,6 +54,18 @@
 - [x] Phase 10 — Hardening & polish (self-tested; CI on Linux + Windows)
 
 ## Phase Log (newest first)
+### Elite Phase 5 — Citation Engine v2 + Citation Bank (2026-12-21, branch `claude/phase-5-citations`)
+
+| What | Proof |
+|---|---|
+| Citation Bank table + page (filter, CSV, fill from saved checks); every citation check adds its listings (competitors counted) | tests/test_citation_bank.py |
+| Deep check: phone in 3 formats, name + city, name + street, address; up to 50 results; duplicates; every other page kept for the bank | live (A&E NYC Plumbing, Firecrawl): 26 listings, MapQuest duplicate, missing Angi / BBB / Nextdoor / Yellow Pages |
+| Listing pages opened and compared exactly (browser user agent, Firecrawl fallback, social profiles skipped) | live: "Yahoo Local page shows phone (914) 227-0803, not your Google number (646) 392-7164"; 6 read, 6 blocked |
+| Lead page Citations card: score, issues, gap, must-haves from the bank, Deep check button | UI test + screenshot |
+| Local footprints per town + niche (6 searches) with a page-text check | live (Katy TX plumbers): 22 real sources; the first try also saved competitors' homepages and people named Katy — fixed |
+
+Not built: Citation Builder (form filling) — waits for the owner's OK.
+
 ### Elite Phase 3 — Rank Matrix + Underdog (2026-12-21, branch `claude/phase-3-rank-matrix`)
 
 | What | Proof |

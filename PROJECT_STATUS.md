@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 14:59 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 15:03 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -34,7 +34,7 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 | `claude/phase-1-area-picker` | phase-0 | Elite Phase 1 — done, waiting for his test |
 | `claude/phase-2-lead-types` | phase-1 | Elite Phase 2 — done, waiting for his test |
 | `claude/phase-3-rank-matrix` | phase-2 | Elite Phase 3 — done, waiting for his test |
-| `claude/phase-5-citations` | phase-3 | **Current work** (Elite Phase 5; Phase 4 waits for his voice recording). Newest branch |
+| `claude/phase-5-citations` | phase-3 | Elite Phase 5 — done (Engine v2 + Bank), waiting for his test. **Newest branch** |
 
 **Fresh sandbox setup:**
 ```
@@ -58,8 +58,8 @@ Push after every finished step and add a line to the Live log, so the next sessi
 | `claude/phase-0-firecrawl-v2` | Elite Phase 0 (Firecrawl moved to v2) + this file. Built on top of `claude/leadengine-10x` | Firecrawl part done and live-tested with your key; 374 tests pass — waiting for your test |
 | `claude/phase-1-area-picker` | Elite Phase 1 (area picker + money score). Built on top of `claude/phase-0-firecrawl-v2`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 2 |
 | `claude/phase-2-lead-types` | Elite Phase 2 (lead types by offer). Built on top of `claude/phase-1-area-picker`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 3 |
-| `claude/phase-3-rank-matrix` | Elite Phase 3 (Rank Matrix + Underdog). Built on top of `claude/phase-2-lead-types`, so it has everything above | ✅ Done 21 Dec 2026 — waiting for your test (newest finished branch: test this one) |
-| `claude/phase-5-citations` | Elite Phase 5 (Citation Engine v2 + Citation Bank). Built on top of `claude/phase-3-rank-matrix` | In progress |
+| `claude/phase-3-rank-matrix` | Elite Phase 3 (Rank Matrix + Underdog). Built on top of `claude/phase-2-lead-types`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 5 |
+| `claude/phase-5-citations` | Elite Phase 5 (Citation Engine v2 + Citation Bank). Built on top of `claude/phase-3-rank-matrix`, so it has everything above | ✅ Done 21 Dec 2026 — waiting for your test (newest: test this one) |
 
 **Rule:** new work always goes on a test branch. It joins the live tool only after you test it and say OK.
 
@@ -123,7 +123,8 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 
 | # | What | Why |
 |---|---|---|
-| 1 | Test the newest branch on your laptop: `claude/phase-3-rank-matrix` (it includes Phases 2, 1, 0 and `claude/leadengine-10x`) | Real Google, real network |
+| 1 | Test the newest branch on your laptop: `claude/phase-5-citations` (it includes Phases 3, 2, 1, 0 and `claude/leadengine-10x`) | Real Google, real network |
+| 1c | Citation Builder (the tool fills listing forms, your team verifies): yes or no | Phase 5 second half; only with your OK |
 | 1b | On **Find leads** type a ZIP, then press **Show neighborhoods** — send a screenshot | OpenStreetMap could not be reached from Claude's sandbox; it should work on your laptop |
 | 2 | PageSpeed key → Settings → Keys | Faster, complete website checks (25,000 free checks a day) |
 | 3 | Firecrawl key → Settings → Keys, then press **Test** | The tool needs its own key. The Firecrawl connector in Claude is only for Claude's own research; it does not give the key to the tool |
@@ -158,7 +159,7 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 2 | Lead types by offer (your suggestion) | ✅ Done (21 Dec 2026) — waiting for your test |
 | 3 | Rank Matrix + Underdog | ✅ Done (21 Dec 2026) — waiting for your test |
 | 4 | Personal audit video v2 | Waiting on your voice recording + laptop details (section 4, items 7–8) |
-| 5 | Citation Engine v2 + Citation Bank, then Citation Builder | **In progress** (Engine v2 + Bank; the Builder only after your OK) |
+| 5 | Citation Engine v2 + Citation Bank, then Citation Builder | ✅ Engine v2 + Bank done (21 Dec 2026) · Builder waits for your OK |
 | 6 | Optional paid "Turbo" (DataForSEO) | Only with your OK |
 
 ### Phase 0 — Firecrawl v2 and quick fixes
@@ -236,13 +237,19 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 - Email gets a GIF thumbnail that opens their personal video page (views are tracked).
 
 ### Phase 5 — Citation Engine v2, then Citation Builder
-- Deep NAP search: phone in 4 formats, name + city, name + street, address; 50–100 results per search; keep every domain.
-- Competitor mining: citations of the top 10 per keyword → "must-have" list.
-- Open each citation page and compare name / address / phone exactly ("old phone on Yelp").
-- Duplicate listings; is the listing page indexed by Google.
-- Local footprints with Google operators per city / ZIP (add-your-business pages, chamber directories, "best plumbers in …" lists, local press releases, sponsor pages, .gov lists).
-- **Citation Bank:** every source saved with type, area, niche, submit link, authority, indexed or not, last check. Grows with every scan; reusable for client projects and your own sites; CSV export.
-- Then Citation Builder (semi-automatic, paying clients only, with the owner's OK): NAP pack → the tool fills each site's form → your team does the email / phone / postcard verification and any captcha by hand → tracker checks live / correct / indexed.
+- ✅ Engine v2 + Citation Bank done (21 Dec 2026, branch `claude/phase-5-citations`):
+  - Deep check (lead page button): phone in 3 formats, name + city, name + street, address; up to 50 results per
+    search; duplicates; listing pages opened and compared exactly (old phone / old ZIP / removed).
+  - Must-haves: sites 2+ competitors in the same town + niche use (from the bank).
+  - Citation Bank (More tools): every source with kind, area, niche, example + submit link, businesses and
+    competitors seen, indexed, last seen; CSV; "Find local listing sites in a town" (6 footprint searches).
+  - ✅ Live: A&E NYC Plumbing — Yahoo Local shows an old phone, MapQuest duplicate, missing Angi / BBB / Nextdoor /
+    Yellow Pages; Katy TX plumbers — 22 local sources.
+- Not done yet: "is the listing page indexed" by a separate Google check (now: indexed = found in a search);
+  competitor mining for the top 10 (now: the top 3 from the gap check + the bank grows with every check).
+- **Citation Builder** (semi-automatic form filling for paying clients) — waits for your OK: NAP pack → the tool
+  fills each site's form → your team does the email / phone / postcard verification and any captcha by hand →
+  tracker checks live / correct / indexed.
 
 ### Phase 6 — Optional paid Turbo (only with your OK)
 - DataForSEO for rank grids at scale and competitor business info (extra categories, review keywords, claim status). The free browser stays the default.
@@ -302,5 +309,5 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 2026-12-21 14:52 | Phase 5 step 3 — open the listing pages (up to 12) and compare name / address / phone exactly (e.g. 'Yelp page shows (281) 555-0199 - Google shows (281) 555-0100'); snippet-only when a site blocks us | Done — live (A&E NYC Plumbing, Firecrawl): 26 listings; Yahoo Local page shows an old phone (914) 227-0803; MapQuest has 2 listings (duplicate); Yelp, MapQuest and Thumbtack show other ZIPs; not on Angi, BBB, Nextdoor, Yellow Pages; 6 pages read, 6 blocked. Bank cleaned up (profile sites national, shorteners / data files skipped) |
 | 2026-12-21 14:56 | Phase 5 step 4 — must-have list per area + niche from the bank (sites 2+ competitors use) + lead page citations card v2 (listed / page-checked / wrong NAP / duplicates / missing must-haves) + 'Deep citation check' button | Done — lead page Citations card (screenshot checked on A&E NYC Plumbing), must-haves from the bank, Deep citation check button; social profiles no longer page-checked (X gave a false 'removed?') |
 | 2026-12-21 14:57 | Phase 5 step 5 — local footprints per city / niche: Google searches like '"Katy" "add your business"', 'Katy chamber of commerce directory', 'best plumbers in Katy', 'site:.gov Katy plumber' → sources saved in the bank (button on the Citation Bank page) | Done — live (Katy TX plumbers, Firecrawl, 5 s): 22 local sources saved (Katy Magazine + Katy Christian Magazine plumber directories, katy.com business page, The Katy News directory, Katy Area Chamber, Zabalist …); the first try also saved competitors' homepages and people named Katy — fixed with a page-text check |
-| 2026-12-21 14:59 | **Now:** Phase 5 step 6 — docs (USER_GUIDE, PROGRESS, status), full test run + lint, push, report | Running |
-| next | Phase 5 steps: 2 — deep NAP search (phone in 3-4 formats, name + street, address, more results; keep every domain) · 3 — open the listing pages and compare NAP exactly + duplicate listings · 4 — must-have list from the top competitors + lead page card v2 + 'Deep citation check' button · 5 — local footprints per city / niche (add-your-business, chamber, best-of lists, .gov) into the Bank · 6 — tests, docs, full run. Citation Builder (form filling) only after the owner's OK | Not started |
+| 2026-12-21 14:59 | Phase 5 step 6 — docs (USER_GUIDE, PROGRESS, status), full test run + lint, push, report | Done — docs (USER_GUIDE 'Deep citation check + Citation Bank', PROGRESS, status); full suite 430 passed (3.8 min); no new lint issues |
+| next | Waiting on the owner: (1) test claude/phase-5-citations on the laptop, (2) voice recording + laptop RAM/GPU for Phase 4, (3) yes/no for the Citation Builder, (4) DataForSEO yes/no (Phase 6). Optional work while waiting: Rank Matrix weekly re-check with a trend; citation competitor mining for the top 10 | Not started |
