@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 14:50 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 14:52 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -298,5 +298,6 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 2026-12-21 14:42 | Phase 3 (branch claude/phase-3-rank-matrix) — Rank Matrix + Underdog built: lead page table (5 keywords x 5 places), underdog competitors with visible differences, Local SEO offer from it, email + video line | Done — live on A&E NYC Plumbing: 25 free Google Maps searches in 129 s, top 3 in 11 of 25, 5 underdogs (e.g. Brooklyn Emergency Plumbing Co, 56 reviews vs their 145); first version searched up to 12 km (Queens) — fixed to the service area. 8 tests |
 | 2026-12-21 14:42 | Phase 3 — docs, full test run + lint, push | Done — docs (USER_GUIDE 'Rank Matrix + Underdog', PROGRESS, status); full suite 421 passed (3.7 min); no new lint issues |
 | 2026-12-21 14:48 | Phase 5 step 1 (branch claude/phase-5-citations) — Citation Bank: every citation source saved (domain, kind, area, niche, example / submit link, how many businesses and competitors are listed there, last seen); filled from every citation check; Bank page + CSV export | Done — bank table + page (More tools → 🏦 Citation Bank) + CSV + 'Fill from saved checks'; filled automatically by every citation check (lead + competitors). 3 tests |
-| 2026-12-21 14:50 | **Now:** Phase 5 step 2 — deep NAP search: phone in 3 formats, name + city, name + street, address; up to 50 results per search with Firecrawl (2 Google pages in the free browser); every domain kept for the bank | Running |
+| 2026-12-21 14:50 | Phase 5 step 2 — deep NAP search: phone in 3 formats, name + city, name + street, address; up to 50 results per search with Firecrawl (2 Google pages in the free browser); every domain kept for the bank | Done — deep mode (6 searches: phone ×3 formats, name + city, name + street, address; up to 50 results each with Firecrawl), duplicate listings flagged, local sources (chambers, best-of lists, add-your-business, .gov) saved to the bank. 5 bank tests |
+| 2026-12-21 14:52 | **Now:** Phase 5 step 3 — open the listing pages (up to 12) and compare name / address / phone exactly (e.g. 'Yelp page shows (281) 555-0199 - Google shows (281) 555-0100'); snippet-only when a site blocks us | Running |
 | next | Phase 5 steps: 2 — deep NAP search (phone in 3-4 formats, name + street, address, more results; keep every domain) · 3 — open the listing pages and compare NAP exactly + duplicate listings · 4 — must-have list from the top competitors + lead page card v2 + 'Deep citation check' button · 5 — local footprints per city / niche (add-your-business, chamber, best-of lists, .gov) into the Bank · 6 — tests, docs, full run. Citation Builder (form filling) only after the owner's OK | Not started |
