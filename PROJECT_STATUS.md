@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 14:03 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 14:04 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -31,13 +31,13 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 | `claude/project-analysis-issues-fr1dyt` | — | His live tool (GitHub default branch). Never push here without his OK. |
 | `claude/leadengine-10x` | live branch | Round 6 + 7 |
 | `claude/phase-0-firecrawl-v2` | 10x | Elite Phase 0 |
-| `claude/phase-1-area-picker` | phase-0 | Elite Phase 1 — done, waiting for his test. **Newest branch.** |
-| `claude/phase-2-lead-types` | phase-1 | Elite Phase 2 — not created yet. Create it from `claude/phase-1-area-picker` when Phase 2 starts |
+| `claude/phase-1-area-picker` | phase-0 | Elite Phase 1 — done, waiting for his test |
+| `claude/phase-2-lead-types` | phase-1 | **Current work** (Elite Phase 2). Newest branch |
 
 **Fresh sandbox setup:**
 ```
 git clone https://github.com/arslan55333/arslan553 && cd arslan553
-git checkout claude/phase-1-area-picker        # the newest existing branch in the table above
+git checkout claude/phase-2-lead-types         # the newest branch in the table above
 python3 -m venv ../venv && ../venv/bin/pip install -e ".[dev]" ruff
 ../venv/bin/python -m playwright install chromium
 ../venv/bin/python -m pytest -q               # 374+ tests, about 4 minutes
@@ -54,7 +54,8 @@ Push after every finished step and add a line to the Live log, so the next sessi
 | `claude/project-analysis-issues-fr1dyt` | Your live tool (GitHub default branch) | Untouched since Round 5 |
 | `claude/leadengine-10x` | Round 6 + Round 7: Simple mode, "10x" features, speed | Built, 370 tests pass — waiting for your test |
 | `claude/phase-0-firecrawl-v2` | Elite Phase 0 (Firecrawl moved to v2) + this file. Built on top of `claude/leadengine-10x` | Firecrawl part done and live-tested with your key; 374 tests pass — waiting for your test |
-| `claude/phase-1-area-picker` | Elite Phase 1 (area picker + money score). Built on top of `claude/phase-0-firecrawl-v2`, so it has everything above | ✅ Done 21 Dec 2026 — waiting for your test (test this one: it is the newest) |
+| `claude/phase-1-area-picker` | Elite Phase 1 (area picker + money score). Built on top of `claude/phase-0-firecrawl-v2`, so it has everything above | ✅ Done 21 Dec 2026 — waiting for your test (newest finished branch: test this one) |
+| `claude/phase-2-lead-types` | Elite Phase 2 (lead types by offer). Built on top of `claude/phase-1-area-picker` | In progress |
 
 **Rule:** new work always goes on a test branch. It joins the live tool only after you test it and say OK.
 
@@ -272,4 +273,5 @@ Each lead gets one or more labels, each with its own Hot rule:
 | 2026-12-21 13:55 | Phase 1 step 4 — search the ticked places: discover() runs 'service in <place>' Google Maps searches (cached per ZIP + place), adds those businesses to the shortlist; places only for the typed ZIP; extra ZIPs searched after it | Done — live: ZIP 77493 with 1 map cell found 85 plumbers; the 'plumber Katy, TX' search found 117, 65 of them new (69 s, no paid services). 20 area tests pass. CLI: --place "Katy, TX" |
 | 2026-12-21 13:59 | Phase 1 step 5 — docs (USER_GUIDE 'Area picker', PROGRESS entry), full test run + lint, push, short report to owner | Done — USER_GUIDE 'Area picker + money score', PROGRESS entry, status file sections 0/1/4/5/6 updated; extra: card shows how many businesses of the typed service were already found per ZIP (21 area tests) |
 | 2026-12-21 14:02 | Phase 1 final check — full test suite (about 400 tests, ~4 min) + lint of changed files, then push | Done — full suite 395 passed (3.5 min) + 30 Find page tests after the last change; no new lint issues |
-| next | Phase 2 — lead types by offer (skip chains / repeat domains before deep checks, shortlist by offer fit, never pick privacy@ / legal@ emails) | Not started |
+| 2026-12-21 14:04 | **Now:** Phase 2 step 1 (branch claude/phase-2-lead-types) — before deep checks: skip chains + repeat domains, wider gate (20+ reviews, OR running Maps ads, OR 10+ reviews with no website / recent reviews), order the shortlist by offer fit (ads first, mid-size businesses before giants with 400+ reviews, known modern sites last) | Running |
+| next | Phase 2 step 2 — never pick privacy@ / legal@ / policy emails as best; step 3 — offer labels per lead (Website rebuild, No website, Ads waste, Local SEO, Unclaimed, Fake competitors) each with its own Hot rule, config [offers]; step 4 — My leads filter chips + offer tags on cards / lead view; step 5 — tests, docs, full run | Not started |
