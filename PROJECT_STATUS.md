@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 15:21 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 19:15 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -35,7 +35,7 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 | `claude/phase-2-lead-types` | phase-1 | Elite Phase 2 — done, waiting for his test |
 | `claude/phase-3-rank-matrix` | phase-2 | Elite Phase 3 — done, waiting for his test |
 | `claude/phase-5-citations` | phase-3 | Elite Phase 5 — done (Engine v2 + Bank), waiting for his test |
-| `claude/phase-4-video-v2` | phase-5 | **Current work** (Elite Phase 4 video v2; his voice / intro come later). Newest branch |
+| `claude/phase-4-video-v2` | phase-5 | Elite Phase 4 — video v2 done (his own voice / intro clip plug in later). **Newest branch — test this one** |
 
 **Fresh sandbox setup:**
 ```
@@ -60,7 +60,8 @@ Push after every finished step and add a line to the Live log, so the next sessi
 | `claude/phase-1-area-picker` | Elite Phase 1 (area picker + money score). Built on top of `claude/phase-0-firecrawl-v2`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 2 |
 | `claude/phase-2-lead-types` | Elite Phase 2 (lead types by offer). Built on top of `claude/phase-1-area-picker`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 3 |
 | `claude/phase-3-rank-matrix` | Elite Phase 3 (Rank Matrix + Underdog). Built on top of `claude/phase-2-lead-types`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 5 |
-| `claude/phase-5-citations` | Elite Phase 5 (Citation Engine v2 + Citation Bank). Built on top of `claude/phase-3-rank-matrix`, so it has everything above | ✅ Done 21 Dec 2026 — waiting for your test (newest: test this one) |
+| `claude/phase-5-citations` | Elite Phase 5 (Citation Engine v2 + Citation Bank). Built on top of `claude/phase-3-rank-matrix`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 4 |
+| `claude/phase-4-video-v2` | Elite Phase 4 (video audit v2 + website bot-check fix). Built on top of `claude/phase-5-citations`, so it has everything above | ✅ Done 21 Dec 2026 — 436 tests pass — waiting for your test (newest: test this one) |
 
 **Rule:** new work always goes on a test branch. It joins the live tool only after you test it and say OK.
 
@@ -124,7 +125,7 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 
 | # | What | Why |
 |---|---|---|
-| 1 | Test the newest branch on your laptop: `claude/phase-5-citations` (it includes Phases 3, 2, 1, 0 and `claude/leadengine-10x`) | Real Google, real network |
+| 1 | Test the newest branch on your laptop: `claude/phase-4-video-v2` (it includes Phases 5, 3, 2, 1, 0 and `claude/leadengine-10x`) | Real Google, real network |
 | 1c | Citation Builder (the tool fills listing forms, your team verifies): yes or no | Phase 5 second half; only with your OK |
 | 1b | On **Find leads** type a ZIP, then press **Show neighborhoods** — send a screenshot | OpenStreetMap could not be reached from Claude's sandbox; it should work on your laptop |
 | 2 | PageSpeed key → Settings → Keys | Faster, complete website checks (25,000 free checks a day) |
@@ -132,7 +133,7 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 4 | MailWizz API key → Settings → Keys (type it yourself, never in chat) | Sending |
 | 5 | Port 25 test result from the Contabo server | SMTP email verification |
 | 6 | One run's "Time per step" (Jobs page → open the run → copy the last lines) | Fix the slowest step with real numbers |
-| 7 | 1–2 minute voice recording + OK to clone your own voice | Video voice (Phase 4) |
+| 7 | 1–2 minute voice recording (phone is fine) + OK to clone your own voice; optional 5–10 s hello clip | Video voice + intro (Phase 4; the video works without them) |
 | 8 | Laptop RAM, GPU (NVIDIA or not) and free disk space (it was 1.9 GB) | Voice speed, parallel work |
 | 9 | 5 good and 5 bad leads from your test | Tune the score to your taste |
 | 10 | DataForSEO: yes or no (paid) | Phase 6 only |
@@ -143,7 +144,9 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 
 - Picking the listing photo on real Google Maps pages.
 - Free citation search when Google shows a captcha.
-- Voice-over (the build machine has no voice engine).
+- Voice-over (the build machine has no voice engine; tested with a fake voice).
+- Video v2 on Windows (built and tested on Linux; same Playwright + ffmpeg as the old video).
+- YouTube boxes inside a lead's website show black in Claude's sandbox (YouTube is blocked there); on your laptop they load.
 - **Show neighborhoods** on the Find page (OpenStreetMap is blocked inside Claude's sandbox; tested with a fake server).
 
 ---
@@ -159,7 +162,7 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 1 | Area picker + Census data + Money score | ✅ Done (21 Dec 2026) — waiting for your test |
 | 2 | Lead types by offer (your suggestion) | ✅ Done (21 Dec 2026) — waiting for your test |
 | 3 | Rank Matrix + Underdog | ✅ Done (21 Dec 2026) — waiting for your test |
-| 4 | Personal audit video v2 | **In progress** (21 Dec: owner asked for the demo now; his voice + intro later) |
+| 4 | Personal audit video v2 | ✅ Done (21 Dec 2026) — your own voice + intro clip plug in later |
 | 5 | Citation Engine v2 + Citation Bank, then Citation Builder | ✅ Engine v2 + Bank done (21 Dec 2026) · Builder waits for your OK |
 | 6 | Optional paid "Turbo" (DataForSEO) | Only with your OK |
 
@@ -232,6 +235,8 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 - Not built yet: the optional weekly re-check with a trend (the old Rank map watch still works for one keyword).
 
 ### Phase 4 — Personal audit video v2
+✅ Built (21 Dec 2026, branch `claude/phase-4-video-v2`): `leadengine/preview/video_v2.py`, Settings → Video settings →
+Style (New / Old), lead page GIF + “Email code”. Demo for A&E NYC Plumbing: 37.9 s. Plan as agreed:
 - ~75 seconds: your real intro → their Google Maps position vs a competitor → their website like a screen recording (browser frame, moving cursor, hand-drawn circle, zoom, one sentence per issue, 4–5 biggest issues only) → their preview site on a phone → soft ending.
 - Voice: your own voice, cloned on your own computer with Chatterbox (open source, MIT licence, free).
 - Only real, measured issues with real numbers.
@@ -311,5 +316,6 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 2026-12-21 14:56 | Phase 5 step 4 — must-have list per area + niche from the bank (sites 2+ competitors use) + lead page citations card v2 (listed / page-checked / wrong NAP / duplicates / missing must-haves) + 'Deep citation check' button | Done — lead page Citations card (screenshot checked on A&E NYC Plumbing), must-haves from the bank, Deep citation check button; social profiles no longer page-checked (X gave a false 'removed?') |
 | 2026-12-21 14:57 | Phase 5 step 5 — local footprints per city / niche: Google searches like '"Katy" "add your business"', 'Katy chamber of commerce directory', 'best plumbers in Katy', 'site:.gov Katy plumber' → sources saved in the bank (button on the Citation Bank page) | Done — live (Katy TX plumbers, Firecrawl, 5 s): 22 local sources saved (Katy Magazine + Katy Christian Magazine plumber directories, katy.com business page, The Katy News directory, Katy Area Chamber, Zabalist …); the first try also saved competitors' homepages and people named Katy — fixed with a page-text check |
 | 2026-12-21 14:59 | Phase 5 step 6 — docs (USER_GUIDE, PROGRESS, status), full test run + lint, push, report | Done — docs (USER_GUIDE 'Deep citation check + Citation Bank', PROGRESS, status); full suite 430 passed (3.8 min); no new lint issues |
-| 2026-12-21 15:21 | **Now:** Phase 4 (branch claude/phase-4-video-v2, built on phase-5) — video v2 demo: Loom-style 1280x720 (title → Google Maps underdog → their website with cursor, hand-drawn circles, zoom → phone / PageSpeed → free preview on a phone → soft ending), GIF thumbnail for emails; owner's voice + intro clip plug in later | Running |
-| next | Waiting on the owner: (1) test claude/phase-5-citations on the laptop, (2) voice recording + laptop RAM/GPU for Phase 4, (3) yes/no for the Citation Builder, (4) DataForSEO yes/no (Phase 6). Optional work while waiting: Rank Matrix weekly re-check with a trend; citation competitor mining for the top 10 | Not started |
+| 2026-12-21 15:21 | Phase 4 (branch claude/phase-4-video-v2, built on phase-5) — video v2 demo: Loom-style 1280x720 (title → Google Maps underdog → their website with cursor, hand-drawn circles, zoom → phone / PageSpeed → free preview on a phone → soft ending), GIF thumbnail for emails; owner's voice + intro clip plug in later | Phase 4 video v2 done: Loom-style 1280x720 (title, Google Maps underdog, their site with cursor + circles, phone/speed, preview on a phone, ending), GIF + email code on the lead page, Style setting (new/old), no-ffmpeg fallback; only claims the live page confirms (Google stars picture case). Website check fix: captcha pages (LiteSpeed/Cloudflare) are read with the browser or marked 'bot check' (topplumbernyc.com 77 wrong -> 96). 436 tests pass |
+| 2026-12-21 19:06 | Phase 4: tests for video v2 + the bot-check fix, docs (USER_GUIDE 4b, PROGRESS, status), full run, push | Done — 436 tests pass (4.3 min); no new lint issues |
+| next | Waiting on the owner: (1) test claude/phase-4-video-v2 on the laptop, (2) 1-2 min voice recording + optional hello clip, (3) yes/no for the Citation Builder, (4) DataForSEO yes/no (Phase 6). Optional work while waiting: Rank Matrix weekly re-check with a trend; owner name from 3 sources; citation mining from the top-10 competitors | Not started |

@@ -360,7 +360,10 @@ max_site_checks = 100
 max_age_days = 30         # warn on a lead page when its data is older than this (re-check before emailing)
 
 [video]
-seconds_per_caption = 4   # 60-second video audit: how long each caption stays on screen
+style = "v2"              # v2 = Loom-style 1280x720 walk-through (Maps vs competitor, cursor + circles on their
+                          # site, preview on a phone, GIF for emails) | phone = the old 60-second phone recording
+fps = 20                  # v2 frames per second (20 is smooth; 15 renders faster on slow laptops)
+seconds_per_caption = 4   # phone style: how long each caption stays on screen
 title_card = true         # start with "Hi Mike - I made this short video for <business>"
 rank_line = true          # say where they rank on Google Maps and who is #1 (only when they are not top 3)
 voice = false             # free computer voice reads the captions (Windows voices; Settings -> Video audit)

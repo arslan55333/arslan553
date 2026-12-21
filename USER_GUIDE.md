@@ -33,7 +33,7 @@ until you turn sending on yourself.
 | 5 | My leads | Press **Skip** (pick a reason) and **Maybe** on two cards | They leave “Best leads” and show under “Skipped / lost” and “Maybe later” |
 | 6 | A lead | Open a 🔥 card | 3 pictures: ① their Google ad → ② their website → ③ your free design; “seen in X of Y Google checks” |
 | 7 | A lead | Press **Contact now** | “Working on it…” then the email appears: no link, it asks “Want me to send you the link?” |
-| 8 | A lead | Press **🎬 Make a video audit** | After ~1 min a “▶ video audit” link: phone recording with captions naming the problems |
+| 8 | A lead | Press **🎬 Make a video audit** | After ~1 min a “▶ video audit” link and a moving picture (GIF): Google Maps → their website with the real problems circled → your free design (see 4b) |
 | 9 | Settings → **Manage mailboxes** | Add 1 mailbox (Google Workspace: use an *App password*), press **Test** | “sending works” + “reading replies works” (Test sends no email) |
 | 10 | Settings | Fill **Postal address**, **Main sending email**, **Your name** → Save | Emails page no longer shows those problems |
 | 11 | Emails | Tick “I'm ready…” → **Turn sending on** (only when you really want to send) | “Sending is ON”, limit per mailbox shown (starts ~10/day, goes up daily) |
@@ -50,7 +50,7 @@ until you turn sending on yourself.
 | 22 | A lead | **🏆 Won** → More tools → Client reports → Build | A clean monthly page for the client (link to send) |
 | 23 | Settings | Team mode → On → Save | Login page: first login creates the admin. Team page: add people, give leads; Call list with a script |
 | 24 | Settings → **Bring over** | Paste the OLD LeadEngine folder path → Check → Bring over | Your old keys (nothing overwritten) and, if you tick it, your old leads with their pictures |
-| 25 | Settings → **Video settings** | Upload a 5-10 s clip of you saying hello; turn the voice on | Next “Make a video audit” starts with your clip, then “Hi Mike…”, your voice reads the captions |
+| 25 | Settings → **Video settings** | Upload a 5-10 s clip of you saying hello; turn the voice on | Next “Make a video audit” starts with your clip, then “Hi Mike - I made this quick video…”, the voice reads the captions |
 | 26 | Jobs → open a finished search | Look at the last log line | “Time per step: …” shows which step took the longest - send it if a search feels slow |
 
 **If something looks wrong:** take a screenshot of the page (and of More tools → Jobs → the job) and send it.
@@ -690,6 +690,33 @@ You get a modern one-page site made for that business, with a desktop and phone 
 
 > **Urdu:** Ye business ki asli website nahi. Upar banner likha hota hai ke ye aap ki agency ka
 > "preview concept" hai, taake koi dhoka na ho.
+
+---
+
+## 4b. 🎬 Video audit v2 (Phase 4)
+
+A short personal video for one lead, like a Loom screen recording (1280×720, about 35–75 seconds):
+
+1. **Title:** “Hi Mike - I made this quick video for Bob's Plumbing.” (Your own 5–10 s intro clip plays first if you
+   uploaded one in Settings → Video settings.)
+2. **Google Maps:** if the lead has a Rank Matrix, the clearest search where a *smaller* competitor (fewer reviews)
+   shows above them - “They have 13 reviews. You have 145.”
+3. **Their website** in a browser frame: a cursor moves, a red hand-drawn circle goes round each problem, one sentence
+   each. Only the 4–5 biggest problems, and only problems that are really on the page: the video checks the live page
+   first (it never says “no tap-to-call” when the page has one).
+4. **Phone / speed** (when the site is not made for phones or Google's speed test is low).
+5. **Your free new design** on a phone (build the preview first).
+6. **Soft ending:** “No pressure at all - if it's useful, just reply to my email.”
+
+You also get **thumb.gif** - a 3-second moving picture with a play button. On the lead page open
+**Email code for this video** and paste it into an HTML email (for example in MailWizz): people see the moving picture
+and a click opens the video page. Views of the page are counted like the preview.
+
+Settings → Video settings → **Style**: *New* (this video) or *Old* (the 60-second phone recording).
+**Smoothness**: 20 frames a second, or 15 on a slow laptop. Everything is free (it runs on your computer).
+
+> **Urdu:** Video sirf wohi baat kehti hai jo sach mein page par hai. Agar website achi hai to video ka zor Google Maps
+> par hota hai (chota competitor aap se upar).
 
 ---
 

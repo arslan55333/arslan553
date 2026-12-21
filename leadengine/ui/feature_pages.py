@@ -246,11 +246,13 @@ def register(app, ctx: dict[str, Any]) -> None:
     @app.post("/settings/video")
     async def video_settings_save(intro: UploadFile | None = File(None), remove_intro: bool = Form(False),
                                   voice: str = Form("false"), title_card: str = Form("true"),
-                                  rank_line: str = Form("true"), voice_rate: int = Form(0)):
+                                  rank_line: str = Form("true"), voice_rate: int = Form(0),
+                                  style: str = Form("v2"), fps: int = Form(20)):
         from leadengine import settings_store as store
 
         vals: dict[str, Any] = {"voice": voice == "true", "title_card": title_card == "true",
-                                "rank_line": rank_line == "true", "voice_rate": max(-5, min(5, voice_rate))}
+                                "rank_line": rank_line == "true", "voice_rate": max(-5, min(5, voice_rate)),
+                                "style": "phone" if style == "phone" else "v2", "fps": 15 if fps <= 15 else 20}
         if remove_intro:
             vals["intro_clip"] = ""
         if intro is not None and intro.filename:

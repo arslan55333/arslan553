@@ -316,3 +316,53 @@ def test_service_scores_and_caches(settings, session_factory, make_http):
     assert all(r["cached"] for r in second)
     with session_factory() as db:
         assert db.get(Business, ids[1]).website_flags == ["facebook_only"]
+
+
+LITESPEED_CHALLENGE = ('<html><head><title>reCAPTCHA</title></head><body><form id="lsrecaptcha-form" method="POST" '
+                       'action="/.lsrecap/recaptcha?"><div class="g-recaptcha"></div></form></body></html>')
+REAL_HOME = ('<html><head><meta name="viewport" content="width=device-width"><title>A&E NYC Plumbing</title></head>'
+             '<body><header><a href="tel:+16463927164">(646) 392-7164</a></header><h1>Reliable NYC plumbing</h1>'
+             '<form><input name="name"><textarea name="msg"></textarea><button>Get a free quote</button></form>'
+             '<section>Our customers say: 145 five-star reviews</section><footer>© 2026 A&E</footer></body></html>')
+
+
+def test_bot_check_pages_are_not_scored_as_the_website(settings, make_http):
+    """Live demo bug: topplumbernyc.com answered plain requests with a LiteSpeed reCAPTCHA page, and the check scored
+    that page ('no click-to-call, no quote form') while the real site had both."""
+    from leadengine.enrich.emails.crawl import is_challenge
+
+    assert is_challenge(LITESPEED_CHALLENGE) and not is_challenge(REAL_HOME)
+    assert is_challenge("<html><title>Just a moment...</title><div id='cf-browser-verification'></div></html>")
+    assert not is_challenge("<html><body>We use reCAPTCHA on our contact form." + "x" * 70_000 + "</body></html>")
+
+    class FakeRenderer:
+        def __init__(self, html):
+            self.html, self.calls = html, 0
+
+        async def page_html(self, url, wait_ms=3500):
+            self.calls += 1
+            return (url, self.html) if self.html else None
+
+        async def render(self, *a, **k):
+            return {"ok": True}
+
+        async def aclose(self):
+            pass
+
+    s = replace(settings, sections={**settings.sections, "website": {"pagespeed": False, "wayback": False,
+                                                                       "screenshot": False}})
+
+    async def go(renderer):
+        async with make_http(lambda r: httpx.Response(200, text=LITESPEED_CHALLENGE,
+                                                      headers={"content-type": "text/html"})) as http:
+            a = WebsiteAnalyzer(s, http, today=TODAY, renderer=renderer)
+            return await a.analyze("https://www.topplumbernyc.com/", key="tp")
+
+    seen = FakeRenderer(REAL_HOME)
+    out = run(go(seen))
+    assert seen.calls == 1 and "read_via_browser" in out["flags"] and out["score"] is not None
+    assert not any("click-to-call" in r or "quote/booking form" in r for r in out["reasons"])
+    blocked = run(go(FakeRenderer(LITESPEED_CHALLENGE)))
+    assert "blocks_bots" in blocked["flags"] and blocked["score"] is None
+    assert "bot check (captcha)" in blocked["reasons"][0]
+    assert "blocks_bots" in run(go(None))["flags"]

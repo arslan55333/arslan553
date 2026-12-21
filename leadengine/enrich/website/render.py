@@ -80,6 +80,23 @@ class WebsiteRenderer:
             await self._pw.stop()
             self._pw = None
 
+    async def page_html(self, url: str, *, wait_ms: int = 3500) -> tuple[str, str] | None:
+        """(final url, HTML after scripts ran) - for sites that show a bot check to plain requests."""
+        async with self._sem:
+            browser = await self._ensure()
+            ctx = await browser.new_context(viewport={"width": 1366, "height": 900}, ignore_https_errors=True,
+                                            locale="en-US")
+            try:
+                page = await ctx.new_page()
+                await page.goto(url, wait_until="load", timeout=self.timeout_ms)
+                await page.wait_for_timeout(wait_ms)
+                return page.url, await page.content()
+            except Exception as exc:  # noqa: BLE001 - None = could not read it
+                log.info("browser read failed", extra={"data": {"url": url, "error": str(exc)[:120]}})
+                return None
+            finally:
+                await ctx.close()
+
     async def render(self, url: str, shot_path: Path | None, js_props: list[str] | None = None,
                      ignore_https_errors: bool = True) -> dict[str, Any]:
         async with self._sem:

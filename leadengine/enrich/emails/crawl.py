@@ -67,6 +67,22 @@ class CrawlResult:
     error: str | None = None
     last_status: int | None = None   # HTTP status of the last failed homepage try (403 = blocks bots)
     via_firecrawl: bool = False      # the site only loaded through Firecrawl (protected / JavaScript-only)
+    challenge: bool = False          # the site answered with a bot check (captcha) page instead of the real page
+
+
+_CHALLENGE = re.compile(
+    r"lsrecaptcha|/\.lsrecap/|cf-browser-verification|challenge-platform|cf_chl_opt|<title>\s*just a moment|"
+    r"attention required! \| cloudflare|sucuri website firewall|sucuri_cloudproxy|_incapsula_resource|"
+    r"incapsula incident id|ddos-guard|checking your browser before|verify (that )?you are (a )?human|"
+    r"please complete the security check|press (&amp;|&) hold", re.IGNORECASE)
+
+
+def is_challenge(html: str | None) -> bool:
+    """A bot check / captcha page (LiteSpeed reCAPTCHA, Cloudflare, Sucuri, Imperva, DDoS-Guard ...) instead of the
+    real site. Live demo: topplumbernyc.com sent a 2 KB LiteSpeed reCAPTCHA page, and the website check scored
+    that page ("no click-to-call, no quote form, no reviews") while the real site had all three."""
+    text = (html or "")[:60_000]
+    return bool(_CHALLENGE.search(text)) and len(text) < 60_000
 
 
 def _clean_url(url: str) -> str:
@@ -160,6 +176,14 @@ class SiteCrawler:
         tries += [f"https://{alt}/", f"http://{alt}/"]
         for url in dict.fromkeys(tries):
             page = await self.fetch(url, result)
+            if page is not None and is_challenge(page.html):
+                result.challenge = True                        # a captcha page is not their website
+                if self._fc_ok():
+                    rendered = await self.fetch_firecrawl(page.final_url, result)
+                    if rendered is not None and not is_challenge(rendered.html):
+                        rendered.headers, rendered.cookies = page.headers, page.cookies
+                        return rendered
+                return None
             if page is not None:
                 if self._fc_ok() and _needs_js(page.html):      # empty JavaScript shell: read the rendered page
                     rendered = await self.fetch_firecrawl(page.final_url, result)

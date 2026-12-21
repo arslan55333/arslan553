@@ -69,6 +69,17 @@ class WebsiteAnalyzer:
 
         crawl = CrawlResult(start_url=website)
         page = await self.crawler._home(website, crawl)
+        if page is None and crawl.challenge and self.renderer is not None:
+            # a bot check (captcha) page for plain requests: read the real page with the browser
+            from leadengine.enrich.emails.crawl import Page, is_challenge
+            got = await self.renderer.page_html(website)
+            if got and not is_challenge(got[1]):
+                page = Page(website, got[0], 200, got[1])
+                flags.append("read_via_browser")
+        if page is None and crawl.challenge:
+            return {"score": None, "grade": "n/a", "flags": flags + ["blocks_bots"], "domain": domain,
+                    "reasons": ["the website shows a bot check (captcha) to automatic visitors — check it by hand"
+                                + ("" if self.crawler.firecrawl else ", or add a Firecrawl key in Settings")]}
         if page is None:
             if crawl.last_status in (401, 403, 429, 503):        # it's up, it just refuses robots: not a lead signal
                 return {"score": None, "grade": "n/a", "flags": flags + ["blocks_bots"], "domain": domain,

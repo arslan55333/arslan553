@@ -24,7 +24,7 @@ def test_build_video_records_site_then_preview(settings, session_factory, tmp_pa
     sections = dict(settings.sections)
     sections["preview"] = {**settings.section("preview"), "hosting": "single", "deploy": "folder",
                            "public_url": "https://previews.aunseo.com"}
-    sections["video"] = {"seconds_per_caption": 0.4}
+    sections["video"] = {"style": "phone", "seconds_per_caption": 0.4}
     st = replace(settings, sections=sections)
     site = tmp_path / "site.html"
     site.write_text("<html><body style='height:3000px;background:linear-gradient(#fff,#ccc)'><h1>Old site</h1></body></html>")
@@ -49,4 +49,4 @@ def test_build_video_records_site_then_preview(settings, session_factory, tmp_pa
     assert (public / "audit.webm").stat().st_size > 5000 and (public / "poster.jpg").exists()
     assert "audit.webm" in (public / "index.html").read_text() and any(c.startswith("Here's a free new design") for c in v["captions"])
     body = answer_text("interested", Business(name="Bob Plumbing"), "Bob", "https://p/x", {}, video_url=v["url"])
-    assert "60-second video" in body and v["url"] in body
+    assert "short video" in body and v["url"] in body

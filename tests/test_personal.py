@@ -77,7 +77,7 @@ def test_video_with_title_voice_and_intro(settings, session_factory, tmp_path):
                         f"sine=frequency=440:duration={min(3.0, 0.6 + len(text) / 60):.2f}", str(path)], check=True)
         return path
 
-    sections = {**settings.sections, "video": {"seconds_per_caption": 0.5, "intro_clip": str(intro)},
+    sections = {**settings.sections, "video": {"style": "phone", "seconds_per_caption": 0.5, "intro_clip": str(intro)},
                 "preview": {**settings.section("preview"), "hosting": "per_lead", "brand_name": "Aun SEO"}}
     st = replace(settings, sections=sections)
     site = tmp_path / "site.html"
@@ -175,3 +175,43 @@ def test_video_settings_page(settings):
         assert "Upload an .mp4" in c.post("/settings/video", files={"intro": ("x.exe", b"MZ", "application/octet-stream")}).text
     cfg = settings.section("video")
     assert cfg["voice"] is True and cfg["rank_line"] is False and cfg["intro_clip"].endswith("intro.mp4")
+
+
+def test_video_v2_with_voice_and_intro(settings, session_factory, tmp_path):
+    """Elite Phase 4: the v2 video takes the owner's intro clip and a voice (his own voice later)."""
+    exe = ffmpeg_exe()
+    intro = tmp_path / "intro.mp4"
+    subprocess.run([exe, "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=360x640:rate=25:duration=2",
+                    "-pix_fmt", "yuv420p", str(intro)], check=True)                         # phone selfie, no sound
+    spoken = []
+
+    def fake_voice(text, path):
+        spoken.append(text)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run([exe, "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                        f"sine=frequency=440:duration={min(2.5, 0.6 + len(text) / 60):.2f}", str(path)], check=True)
+        return path
+
+    sections = {**settings.sections, "video": {"style": "v2", "fps": 4, "intro_clip": str(intro)},
+                "preview": {**settings.section("preview"), "hosting": "per_lead", "brand_name": "Aun SEO"}}
+    st = replace(settings, sections=sections)
+    site = tmp_path / "site.html"
+    site.write_text("<html><body style='height:2000px'><h1>Old site</h1><footer>© 2018 Bob</footer></body></html>")
+    with session_factory() as s:
+        b = Business(place_id="v2", name="Bob Plumbing", city="Dallas", website=site.as_uri(), website_score=41,
+                     owner_name="Bob Smith", rating=4.8, review_count=52)
+        s.add(b)
+        s.flush()
+        Repository(s).set_enrichment(b.id, "website", {"reasons": ["copyright 2018 (~8 years without updates)"]})
+        s.commit()
+        bid = b.id
+    out = asyncio.run(build_videos(st, session_factory, [bid], voice=fake_voice))
+    assert out == {"made": 1, "skipped": 0, "failed": 0}
+    with session_factory() as s:
+        v = Repository(s).latest_enrichment(bid, "video", fresh_only=False).payload
+    assert v["style"] == "v2" and v["voice"] and v["intro"] and v["gif"]
+    info = subprocess.run([exe, "-i", v["mp4"]], check=False, capture_output=True, text=True).stderr
+    assert "Audio: aac" in info and "1280x720" in info
+    assert duration(Path(v["mp4"])) > 2 + 8                                                  # intro + the audit
+    assert spoken[0] == "Hi Bob - I made this quick video for Bob Plumbing."
+    assert any("© 2018" in t for t in spoken)

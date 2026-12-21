@@ -2,8 +2,9 @@
 
 ## Current Status
 - Current phase: **all phases (0–10) + Rounds 2–5 built and self-tested**. Remaining: owner's live runs on a real PC/network (see "Next Steps").
-- Latest: Elite Phase 5 (21 Dec 2026, branch `claude/phase-5-citations`): Citation Engine v2 + Citation Bank — see PROJECT_STATUS.md.
-- Before: Elite Phase 3 (21 Dec 2026, branch `claude/phase-3-rank-matrix`): Rank Matrix + Underdog. (Phase 4 waits for the owner's voice recording.)
+- Latest: Elite Phase 4 (21 Dec 2026, branch `claude/phase-4-video-v2`, built on Phase 5): video audit v2 + website bot-check fix. The owner's own voice and intro clip plug in later.
+- Before: Elite Phase 5 (21 Dec 2026, branch `claude/phase-5-citations`): Citation Engine v2 + Citation Bank — see PROJECT_STATUS.md.
+- Before: Elite Phase 3 (21 Dec 2026, branch `claude/phase-3-rank-matrix`): Rank Matrix + Underdog.
 - Before: Elite Phase 2 (21 Dec 2026, branch `claude/phase-2-lead-types`): lead types by offer.
 - Before: Elite Phase 1 (21 Dec 2026, branch `claude/phase-1-area-picker`): area picker + money score.
 - Before: Elite Phase 0 (20 Dec 2026, branch `claude/phase-0-firecrawl-v2`): Firecrawl moved to API v2 + faster domain step.
@@ -54,6 +55,19 @@
 - [x] Phase 10 — Hardening & polish (self-tested; CI on Linux + Windows)
 
 ## Phase Log (newest first)
+### Elite Phase 4 — Video audit v2 (2026-12-21, branch `claude/phase-4-video-v2`)
+
+| What | Proof |
+|---|---|
+| Loom-style 1280×720 MP4: title → Google Maps underdog → their site (browser frame, cursor, hand-drawn circle, zoom) → phone / speed → preview on a phone → soft ending; frame-exact render (page clock stepped, JPEGs piped to ffmpeg) | tests/test_video_v2.py; live A&E NYC Plumbing: 37.9 s, rendered in ~42 s |
+| Only real problems: each claim is checked against the live page (tap-to-call, form, review text, “Google reviews” stars picture) | live demo: the old check claimed “no quote form / no tap-to-call” - both were on the page; now dropped; the stars picture is circled with an exact sentence |
+| Maps scene picks the clearest underdog (rank 1 first, near the shop, fewest reviews) from the Rank Matrix | live: “NYC Emergency Plumber & Sewer #1 with 13 reviews - you have 145 and show up #4” |
+| GIF thumbnail with a play button + “Email code” on the lead page; files staged to the public site | tests/test_video_v2.py (job test) |
+| Voice + your intro clip (phone selfie scaled into 1280×720); old phone style kept (Settings → Video settings → Style) | tests/test_personal.py |
+| Website check bug: some sites (LiteSpeed / Cloudflare) answer plain requests with a captcha page; the check scored that page. Now: captcha page detected → read with the browser (or Firecrawl), else “shows a bot check” and no score | tests/test_website.py; live topplumbernyc.com 77 (wrong) → 96 |
+
+Not built yet: the owner's own cloned voice (Chatterbox) - needs his 1–2 minute recording.
+
 ### Elite Phase 5 — Citation Engine v2 + Citation Bank (2026-12-21, branch `claude/phase-5-citations`)
 
 | What | Proof |

@@ -334,6 +334,13 @@ async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[
             args["proxy"] = {"server": os.environ["LEADENGINE_BROWSER_PROXY"]}
         browser = await pw.chromium.launch(**args)
     host = PublicSite(settings) if hosting_mode(settings) == "single" else None
+    use_v2 = str(cfg.get("style", "v2")).lower() == "v2"
+    if use_v2:
+        from leadengine.media.ffmpeg import ffmpeg_exe
+
+        if not ffmpeg_exe():
+            say("ffmpeg is missing - making the simple phone video instead (run setup.bat again for the new style)")
+            use_v2 = False
     rows: list[dict[str, Any]] = []
     try:
         for bid in ids:
@@ -350,26 +357,39 @@ async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[
                     skipped += 1
                     say(f"  {b.name}: no website and no preview yet - build the preview first")
                     continue
-                rank_line = rank_line_for(s, b) if cfg.get("rank_line", True) else None
+                v2 = None                                   # facts for the v2 (Loom-style) video
+                if use_v2:
+                    from leadengine.preview import video_v2
+
+                    v2 = video_v2.facts_for(s, b, settings)
+                rank_line = rank_line_for(s, b) if cfg.get("rank_line", True) and v2 is None else None
                 site_caps, prev_caps = captions_for(b, web, bool(preview_url))
                 title = {"greeting": greeting_for(b), "name": b.name, "line": rank_line, "agency": agency} \
                     if cfg.get("title_card", True) else None
                 slug = prev.get("slug") or f"{slugify(b.name)}-{slugify(b.city or '', 20)}".strip("-") + f"-{b.id}"
                 name, website = b.name, b.website
             try:
-                res = await asyncio.wait_for(record_video(
-                    browser, out_root / slug, site_url=website, preview_url=preview_url, site_captions=site_caps,
-                    preview_captions=prev_caps, seconds_each=float(cfg.get("seconds_per_caption", 4)), title=title,
-                    voice=voice, intro_clip=intro), timeout=420)
+                if v2 is not None:
+                    from leadengine.preview import video_v2
+
+                    res = await asyncio.wait_for(video_v2.make_video(
+                        browser, out_root / slug, v2, website=web, site_url=website, preview_url=preview_url,
+                        fps=int(cfg.get("fps", 20)), voice=voice, intro_clip=intro, say=say), timeout=600)
+                else:
+                    res = await asyncio.wait_for(record_video(
+                        browser, out_root / slug, site_url=website, preview_url=preview_url, site_captions=site_caps,
+                        preview_captions=prev_caps, seconds_each=float(cfg.get("seconds_per_caption", 4)),
+                        title=title, voice=voice, intro_clip=intro), timeout=420)
             except Exception as exc:                  # noqa: BLE001
                 failed += 1
                 say(f"  {name}: video failed ({str(exc)[:100]})")
                 continue
             folder = out_root / slug
-            (folder / "index.html").write_text(player_page(name, bool(res.get("mp4"))), encoding="utf-8")
+            if v2 is None:                             # v2 writes its own player page
+                (folder / "index.html").write_text(player_page(name, bool(res.get("mp4"))), encoding="utf-8")
             payload = {**res, "slug": slug, "page": str(folder / "index.html"), "url": None}
             if host is not None:
-                for f in ("audit.webm", "audit.mp4", "poster.jpg", "index.html"):
+                for f in ("audit.webm", "audit.mp4", "poster.jpg", "thumb.gif", "index.html"):
                     if (folder / f).exists():
                         host.stage_file(folder / f, slug, f"video/{f}")
                 payload.update({"url": host.url_for(slug, "video"), "pending_publish": True})
