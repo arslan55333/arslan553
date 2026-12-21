@@ -11,7 +11,8 @@ the business runs no ads, and a modern website is not "Skip" when its local SEO 
 | No website       | no real website + 10+ reviews + a review in the last 90 days + a phone    | no real website + 5+ reviews      |
 | Ads waste        | pays for Google / LSA / Maps ads + landing page or site < landing_weak,   | ads + a site that is not modern   |
 |                  | or ads with no real website                                               |                                   |
-| Local SEO        | decent site + local SEO < seo_hot + a review in the last 90 days          | decent site + local SEO < seo_weak|
+| Local SEO        | decent site + local SEO < seo_hot + a review in the last 90 days, or the  | decent site + local SEO < seo_weak|
+|                  | Rank Matrix shows them outside the top 3 with smaller competitors above   | or Rank Matrix weak, 1 underdog   |
 | Unclaimed        | listing not claimed + 10+ reviews + a review in the last 90 days          | listing not claimed               |
 | Fake competitors | 3+ likely fake listings rank above them                                   | 1+ likely fake listing above them |
 
@@ -41,6 +42,9 @@ DEFAULTS = {
     "seo_min_site": 60,           # local SEO is only pitched when the website itself is decent
     "unclaimed_hot_reviews": 10,
     "fakes_hot": 3,
+    "rank_weak_share": 0.34,      # Local SEO from the Rank Matrix: in the top 3 for less than this share of searches
+    "rank_fair_share": 0.67,      # ... below this share with rank_min_underdogs smaller competitors above = warm
+    "rank_min_underdogs": 2,
 }
 NO_REAL_SITE = {"no_website", "facebook_only", "social_or_directory_only", "broken", "parked", "server_default_page"}
 LEVEL_ORDER = {"hot": 0, "warm": 1}
@@ -114,8 +118,10 @@ def _short(items: list[str], n: int = 2) -> str:
 
 
 def offers_for(b, *, today: date, web: dict | None = None, seo: dict | None = None, sponsored: bool = False,
-               fakes_above: int = 0, keyword: str | None = None, cfg: dict[str, Any] | None = None) -> list[Offer]:
-    """Every offer that fits this business, hot ones first. ``web`` / ``seo``: the saved website / SEO check."""
+               fakes_above: int = 0, keyword: str | None = None, rank: dict | None = None,
+               cfg: dict[str, Any] | None = None) -> list[Offer]:
+    """Every offer that fits this business, hot ones first. ``web`` / ``seo``: the saved website / SEO check;
+    ``rank``: the saved Rank Matrix summary (Phase 3)."""
     c = config(cfg)
     enabled = set(c["enabled"])
     days = int(c["active_days"])
@@ -165,13 +171,33 @@ def offers_for(b, *, today: date, web: dict | None = None, seo: dict | None = No
             out.append(Offer("ads_waste", "warm", f"pays for {kind}, {page_name} scores {page}"))
 
     seo_score = getattr(b, "seo_score", None)
-    if "seo" in enabled and real_site and seo_score is not None and (site is None or site >= int(c["seo_min_site"])):
+    decent = real_site and (site is None or site >= int(c["seo_min_site"]))
+    seo_offer = None
+    if "seo" in enabled and decent and seo_score is not None:
         issues = list((seo or {}).get("issues") or [])
         top = f": {issues[0].split(' (')[0]}" if issues else ""
         if seo_score < int(c["seo_hot"]) and active:
-            out.append(Offer("seo", "hot", f"weak local SEO ({seo_score}){top}{act_part}"))
+            seo_offer = Offer("seo", "hot", f"weak local SEO ({seo_score}){top}{act_part}")
         elif seo_score < int(c["seo_weak"]):
-            out.append(Offer("seo", "warm", f"weak local SEO ({seo_score}){top}"))
+            seo_offer = Offer("seo", "warm", f"weak local SEO ({seo_score}){top}")
+    searches = int((rank or {}).get("searches") or 0)
+    if "seo" in enabled and decent and searches >= 3:
+        top3, under = int(rank.get("top3") or 0), list(rank.get("underdogs") or [])
+        share = top3 / searches
+        weak = share < float(c["rank_weak_share"]) and under
+        fair = share < float(c["rank_fair_share"]) and len(under) >= int(c["rank_min_underdogs"])
+        if weak or fair:
+            u = under[0]
+            only = "only " if weak else ""
+            why = (f"top 3 in {only}{top3} of {searches} Google Maps searches; {len(under)} smaller competitor(s) "
+                   f"rank above them (e.g. {u['name']}, {u.get('reviews') or 0} reviews)")
+            level = "hot" if weak and (active or len(under) >= 2) else "warm"
+            if seo_offer is None or (level == "hot" and seo_offer.level != "hot"):
+                seo_offer = Offer("seo", level, why)
+            else:
+                seo_offer.why = f"{seo_offer.why}; {why}"
+    if seo_offer:
+        out.append(seo_offer)
 
     if "unclaimed" in enabled and b.claimed is False:
         reviews = b.review_count or 0

@@ -410,6 +410,21 @@ class RankGrid(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 
+class RankMatrix(Base):
+    """Elite Phase 3: Google Maps searched for a few keywords from a few places around one lead."""
+
+    __tablename__ = "rank_matrices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(Integer, index=True)
+    keywords: Mapped[Any] = mapped_column(JSON, nullable=True)     # ["plumber", "emergency plumber", ...]
+    places: Mapped[Any] = mapped_column(JSON, nullable=True)       # [{name, text, lat, lng, kind}]
+    cells: Mapped[Any] = mapped_column(JSON, nullable=True)        # [{kw, place, ranks: [business ids], error}]
+    summary: Mapped[Any] = mapped_column(JSON, nullable=True)      # see geo.rankmatrix.analyse
+    zoom: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
 class Registration(Base):
     """A newly registered company from a state's open business registry (new-business radar)."""
 

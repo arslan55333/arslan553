@@ -263,8 +263,15 @@ def player_page(name: str, has_mp4: bool) -> str:
 
 
 def rank_line_for(session: Session, b: Business) -> str | None:
-    """'On Google Maps for "plumber" you show at #9 - Big D Drain is #1' (only when they are not in the top 3)."""
+    """'On Google Maps for "plumber" you show at #9 - Big D Drain is #1' (only when they are not in the top 3).
+    A Rank Matrix underdog ('"drain cleaning" near your shop: Ace (45 reviews) is #1 - you're #7') comes first."""
     from leadengine.db.models import Search, SearchResult
+    from leadengine.db.repo import Repository
+    from leadengine.geo.rankmatrix import video_line
+
+    matrix = Repository(session).latest_enrichment(b.id, "rank_matrix", fresh_only=False)
+    if matrix is not None and (line := video_line(matrix.payload or {}, b.review_count)):
+        return line
 
     row = session.execute(select(Search.id, Search.keyword, SearchResult.rank)
                           .join(SearchResult, SearchResult.search_id == Search.id)

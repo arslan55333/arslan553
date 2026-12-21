@@ -1026,6 +1026,7 @@ class LeadService:
             from leadengine.scoring.offers import fakes_above, offer_tags, offers_for
             ocfg = offer_config(self.settings.section("offers"))
             seos = repo.latest_enrichments(ids, "seo")
+            matrices = repo.latest_enrichments(ids, "rank_matrix")
             sponsored = set(repo.latest_enrichments(ids, "maps_sponsored"))
             fakes = fakes_above(session, ids)
             places_cache: dict[str | None, set[str]] = {}
@@ -1055,7 +1056,8 @@ class LeadService:
                 n_fake, fake_kw = fakes.get(biz.id, (0, None))
                 offers = offers_for(biz, today=today, web=web.payload if web else None,
                                     seo=seos[biz.id].payload if biz.id in seos else None,
-                                    sponsored=biz.id in sponsored, fakes_above=n_fake, keyword=fake_kw, cfg=ocfg)
+                                    sponsored=biz.id in sponsored, fakes_above=n_fake, keyword=fake_kw,
+                                    rank=matrices[biz.id].payload if biz.id in matrices else None, cfg=ocfg)
                 opp = score_business(biz, today=today, website_reasons=(web.payload or {}).get("reasons") if web else None,
                                      lead_status=statuses.get(biz.id), weights=weights, rules=rules, checked=checked,
                                      chain=chain_name(biz, domain_cities),
@@ -2272,6 +2274,95 @@ class LeadService:
         say(f"Done: {len(summary)} businesses ranked" + (f", {failed} point(s) failed" if failed else ""))
         return {"grid_id": gid, "points": len(pts), "failed": failed, "businesses": len(summary),
                 "leader": summary[0]["name"] if summary else None, "link": f"/rank/{gid}"}
+
+    # ── Rank Matrix + Underdog (Elite Phase 3) ───────────────────────
+    async def rank_matrix(self, business_id: int, *, keywords: list[str] | None = None,
+                          on_progress: Callable[[str], None] | None = None) -> dict:
+        """Google Maps searched for a few keywords from a few places around one lead (free, own browser).
+        Stores the table, finds 'underdogs' (smaller competitors ranking above the lead) and rescores the lead."""
+        import asyncio
+        from datetime import date
+
+        from sqlalchemy import select
+
+        from leadengine.db.models import RankMatrix, Search, SearchResult
+        from leadengine.geo.rankmatrix import analyse, matrix_keywords, matrix_places
+
+        say = on_progress or (lambda _m: None)
+        cfg = self.settings.section("rank")
+        with self._sf() as session:
+            biz = Repository(session).get_business(business_id)
+            if biz is None or biz.lat is None:
+                raise LeadEngineError("that business has no map location yet")
+            found_kw = session.scalar(select(Search.keyword).join(SearchResult, SearchResult.search_id == Search.id)
+                                      .where(SearchResult.business_id == business_id, Search.mode != "single")
+                                      .order_by(Search.id.desc()).limit(1))
+            lat, lng, zip_code, name = biz.lat, biz.lng, biz.zip_code, biz.name
+        n_kw = int(cfg.get("matrix_keywords", 5))
+        kws = [k for k in dict.fromkeys(" ".join(k.lower().split()) for k in keywords or [] if k and k.strip())][:n_kw]
+        if not kws:
+            kws = matrix_keywords(found_kw or (biz.categories or ["local service"])[0], n=n_kw)
+        places = matrix_places(lat, lng, zip_code, max_places=int(cfg.get("matrix_places", 4)))
+        zoom = int(cfg.get("matrix_zoom", 14))
+        provider = self._ready(str(cfg.get("provider", "playwright")))
+        cells = [{"kw": k, "place": i} for k in kws for i in range(len(places))]
+        say(f"Rank Matrix for {name}: {len(kws)} keyword(s) x {len(places)} place(s) = {len(cells)} Google Maps "
+            "searches (free)")
+        sem = asyncio.Semaphore(int(cfg.get("concurrency", 2)))
+        done = 0
+
+        async def one(c: dict) -> None:
+            nonlocal done
+            p = places[c["place"]]
+            async with sem:
+                try:
+                    res = await provider.search(SearchQuery(keyword=c["kw"], lat=p["lat"], lng=p["lng"], zoom=zoom,
+                                                            max_results=int(cfg.get("depth", 20))))
+                    c["records"] = res.records
+                except Exception as exc:  # noqa: BLE001 - one failed search (captcha, timeout) must not stop the rest
+                    c["error"] = f"{type(exc).__name__}: {str(exc)[:80]}"
+            done += 1
+            say(f"  {done}/{len(cells)} '{c['kw']}' from {p['name']}" + (" - failed" if c.get("error") else ""))
+
+        await asyncio.gather(*(one(c) for c in cells))
+        if all(c.get("error") for c in cells):
+            raise ProviderError(provider.name, "every Rank Matrix search failed: " + cells[0]["error"])
+        with self._sf() as session:
+            repo = Repository(session)
+            for c in cells:
+                recs = c.pop("records", None) or []
+                ranked, _ = self._store(session, repo, recs, c["kw"], None)
+                c["ranks"] = [b.id for b, _ in sorted(ranked, key=lambda t: t[1])]
+            session.commit()
+            lead = repo.get_business(business_id)
+            ids = {i for c in cells for i in c.get("ranks") or []} | {business_id}
+            people = {b.id: b for b in (repo.get_business(i) for i in ids) if b}
+            summary = analyse(cells, lead, people, keywords=kws, places=places, today=date.today())
+            # open the place pages of the lead and its underdogs (photos, review dates, claimed) so the
+            # differences are real, then analyse again
+            check = [lead] + [people[u["id"]] for u in summary["underdogs"]]
+            if cfg.get("matrix_activity", True) and isinstance(provider, PlaywrightMapsProvider):
+                checked, cached = await self.enrich_activity(repo, provider, check)
+                session.commit()
+                say(f"  Google listing details: {checked} checked, {cached} cached")
+                people = {b.id: b for b in (repo.get_business(i) for i in ids) if b}
+                summary = analyse(cells, people[business_id], people, keywords=kws, places=places, today=date.today())
+            row = RankMatrix(business_id=business_id, keywords=kws, places=places, cells=cells, summary=summary,
+                             zoom=zoom)
+            session.add(row)
+            session.flush()
+            repo.set_enrichment(business_id, "rank_matrix", {**summary, "matrix_id": row.id, "keywords": kws,
+                                                             "places": [p["name"] for p in places]},
+                                ttl_days=self.settings.ttl("search"), source="rankmatrix")
+            session.commit()
+            mid = row.id
+        self.rescore([business_id])
+        failed = sum(1 for c in cells if c.get("error"))
+        say(f"Done: {summary['line']}" + (f" ({failed} search(es) failed)" if failed else "")
+            + (f" · {len(summary['underdogs'])} underdog competitor(s)" if summary["underdogs"] else ""))
+        return {"matrix_id": mid, "line": summary["line"], "underdogs": len(summary["underdogs"]),
+                "failed": failed, "link": f"/my-leads/{business_id}#rankmatrix"}
+
 
 def _live_key(place_id: str | None, name: str | None, phone: str | None) -> str:
     from leadengine.normalize import normalize_phone

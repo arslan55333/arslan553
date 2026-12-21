@@ -162,7 +162,12 @@ def template_drafts(f: OutreachFacts, cfg: dict[str, Any], attach: bool = False,
     detailed = "\n\n".join(detailed_parts)
 
     comp = _comp_phrase(f)
-    if comp:
+    if f.underdog_line:                          # Rank Matrix: a smaller competitor ranks above them (Phase 3)
+        site = (f"Right now, {issue}." if f.no_website else f"Looking at {f.domain or 'your site'}, {issue}.")
+        competitor = "\n\n".join([greeting(f), f"{f.underdog_line} {site}", preview,
+                                   "Want me to send over what it would take to get ahead?"])
+        comp_subject = f"{f.name} vs. the competition"
+    elif comp:
         search = f"\"{f.keyword}\" in {where(f)}" if f.keyword else f"{f.category.lower()} in {where(f)}"
         c = f.competitor
         lines = [f"When I searched {search}, {comp}."]

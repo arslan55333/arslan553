@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from leadengine.db.models import Business, SearchResult, utcnow
 from leadengine.db.repo import Repository
+from leadengine.geo.rankmatrix import pitch_line
 from leadengine.normalize import is_shared_domain, normalize_domain
 
 COMPANY_WORDS = re.compile(r"\b(llc|inc|co|corp|company|ltd|services?|group|team|plumbing|septic|roofing)\b", re.I)
@@ -74,6 +75,7 @@ class OutreachFacts:
     unclaimed_line: str | None = None   # "your Google listing isn't claimed — anyone can change your phone number"
     page1_line: str | None = None       # "X holds 3 spots on page 1 (ads + map + organic) — you don't show up"
     hook: str | None = None             # personal first line from a real detail (a 5-star review, their ad, rank, years)
+    underdog_line: str | None = None    # Rank Matrix: "When I searched ... X came up #1 with 45 reviews - you have 230 ..."
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -164,6 +166,7 @@ def gather(session: Session, biz: Business, cfg: dict[str, Any], brand: dict[str
     aud = repo.latest_enrichment(biz.id, "audit", fresh_only=False)
     rank = repo.latest_enrichment(biz.id, "rank", fresh_only=False)
     rank_p = (rank.payload or {}) if rank else {}
+    matrix = repo.latest_enrichment(biz.id, "rank_matrix", fresh_only=False)
     dom = repo.latest_enrichment(biz.id, "domain", fresh_only=False)
     cit = repo.latest_enrichment(biz.id, "citations", fresh_only=False)
     rev = repo.latest_enrichment(biz.id, "reviews", fresh_only=False)
@@ -218,6 +221,7 @@ def gather(session: Session, biz: Business, cfg: dict[str, Any], brand: dict[str
         page1_line=_page1_line(ads_p),
         domain_line=domain_line((dom.payload or {}) if dom else {}),
         hook=hook_line(session, biz, keywords[0] if keywords else None),
+        underdog_line=pitch_line((matrix.payload or {}), biz.review_count) if matrix else None,
     )
 
 

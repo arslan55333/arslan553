@@ -157,6 +157,16 @@ def make_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[str, Ha
             finally:
                 await service.aclose()
 
+    async def rank_matrix(ctx: JobContext) -> dict[str, Any]:
+        p = ctx.params
+        async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
+            service = LeadService(settings, sf, http, CreditTracker(sf, settings))
+            try:
+                return await service.rank_matrix(int(p["business_id"]), keywords=p.get("keywords"),
+                                                 on_progress=ctx.log)
+            finally:
+                await service.aclose()
+
     async def audit(ctx: JobContext) -> list[dict[str, Any]]:
         async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
             service = LeadService(settings, sf, http, CreditTracker(sf, settings))
@@ -210,5 +220,5 @@ def make_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[str, Ha
     from leadengine.workers_extra import make_extra_handlers
 
     return {"discover": discover, "preview": preview, "outreach": outreach, "send": send, "enrich": enrich,
-            "sweep": sweep, "rankgrid": rankgrid, "audit": audit, "monitor": monitor, "market": market,
+            "sweep": sweep, "rankgrid": rankgrid, "rank_matrix": rank_matrix, "audit": audit, "monitor": monitor, "market": market,
             "radar_contacts": radar_contacts, "hunt": hunt, **make_extra_handlers(settings, sf)}

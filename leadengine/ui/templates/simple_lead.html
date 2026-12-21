@@ -9,6 +9,21 @@
 <div class="row" style="gap:6px"><a class="btn ghost" href="/leads/{{ b.id }}">All details (advanced)</a></div></div>
 {% if b.offers and b.lead_label != 'Skip' %}<div class="card offerbox" style="margin:12px 0"><h2>What to sell them <span class="help" title="Every offer that fits this business, each with its own rule (config.toml [offers]). 🔥 = hot for that offer.">?</span></h2>
 {% for o in b.offers %}<div class="offerline"><span class="tag offer {{ o.level }}">{{ '🔥 ' if o.level == 'hot' }}{{ o.name }}</span> <span class="small">{{ o.why }}</span></div>{% endfor %}</div>{% endif %}
+<div class="card rankmatrix" id="rankmatrix" style="margin:12px 0"><h2>📍 Rank Matrix <span class="help" title="Google Maps searched for a few keywords (rows) from a few places (columns): their own location, their ZIP centre and nearby towns. Green = top 3 (the map pack people see), amber = 4-10, red = 11-20, — = not in the top 20. Free: uses your own browser.">?</span></h2>
+{% if matrix and matrix.summary %}{% set sm = matrix.summary %}
+<p class="small"><b>{{ sm.line }}</b> <span class="muted">· {{ matrix.created_at.strftime('%d %b %Y') }}</span></p>
+<div class="scroll"><table class="small rm"><tr><th>Keyword</th>{% for p in matrix.places %}<th>{{ p.name }}</th>{% endfor %}</tr>
+{% for kw in matrix.keywords %}<tr><td><b>{{ kw }}</b></td>{% for p in matrix.places %}{% set r = (sm.table.get(kw) or {}).get(loop.index0|string) %}
+<td class="rm-{{ 'none' if r is none else 'top3' if r <= 3 else 'top10' if r <= 10 else 'low' }}">{{ '—' if r is none else '#' ~ r }}</td>{% endfor %}</tr>{% endfor %}</table></div>
+{% if sm.underdogs %}<h3 style="margin-top:12px">Underdogs: smaller competitors that rank above them</h3>
+{% for u in sm.underdogs %}<div class="underdog"><b>{{ u.name }}</b> <span class="small muted">· {{ u.reviews or 0 }} reviews{% if u.rating %} · {{ u.rating }}★{% endif %} · beats them in {{ u.beats }} search{{ 'es' if u.beats != 1 }}</span>
+ <div class="small">{% for w in u.where %}#{{ w.rank }} for “{{ w.kw }}” {{ w.text }} (them: {{ '#' ~ w.lead_rank if w.lead_rank else 'not in top 20' }}){{ ' · ' if not loop.last }}{% endfor %}</div>
+ {% if u.differences %}<div class="small">What they have: {{ u.differences|join(' · ') }}</div>{% else %}<div class="small muted">No visible difference — Google likely trusts their website and links more (a local SEO job).</div>{% endif %}</div>{% endfor %}
+{% elif sm.searches %}<p class="small muted">No smaller competitor ranks above them in these searches.</p>{% endif %}
+{% else %}<p class="small muted">Not run yet. See where they show up on Google Maps for 5 keywords from 5 places, and which smaller competitors beat them.</p>{% endif %}
+<form method="post" action="/my-leads/{{ b.id }}/rank-matrix" class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">
+ <input name="keywords" value="{{ matrix_kws|join(', ') }}" style="flex:1;min-width:260px" title="Keywords, separated by commas (up to 5 are used)">
+ <button class="btn small">{{ 'Run again' if matrix else 'Run Rank Matrix' }} (free, ~2 min)</button></form></div>
 {% if ok %}<p class="ok">✓ {{ ok }}</p>{% endif %}{% if error %}<p class="error">{{ error }}</p>{% endif %}
 
 <div class="proof">

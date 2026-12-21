@@ -137,6 +137,9 @@ seo_weak = 50             # ... below this = warm
 seo_min_site = 60
 unclaimed_hot_reviews = 10    # Unclaimed listing: hot with this many reviews + a recent review
 fakes_hot = 3             # Fake competitors: this many likely fake listings above them = hot
+rank_weak_share = 0.34    # Local SEO from the Rank Matrix: top 3 in fewer than this share of its searches
+rank_fair_share = 0.67    # ... top 3 in fewer than this share and rank_min_underdogs smaller competitors above = warm
+rank_min_underdogs = 2
 
 # Area picker "money score" (0-100) for home services, from bundled Census data (no key). Each part is a
 # national percentile; these are the weights of each part (0 = ignore it). See USER_GUIDE "Area picker".
@@ -243,6 +246,11 @@ spacing_km = 1.0          # distance between points (a ZIP scan picks this from 
 depth = 20                # positions tracked per point
 concurrency = 2           # parallel map searches
 map_tiles = true          # OpenStreetMap background on the heatmap
+# Rank Matrix (lead page): a few keywords x a few places around one lead, free; finds "underdog" competitors
+matrix_keywords = 5       # keywords (rows): the service, "emergency ...", "... company", "best ..."  (you can edit them)
+matrix_places = 4         # places (columns) besides their own location: their ZIP centre + the biggest nearby towns
+matrix_zoom = 14          # Google Maps zoom of each search (14 = a few km around the point, like a phone)
+matrix_activity = true    # open the lead's and the underdogs' Google listings (photos, review dates, claimed)
 
 # Weekly watch: re-run saved Ads-finder searches and alert on businesses that START advertising
 [alerts]

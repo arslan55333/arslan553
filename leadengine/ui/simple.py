@@ -183,7 +183,8 @@ def lead_jobs(session, bid: int) -> list[Job]:
 JOB_WORDS = {"preview": "Building the free website preview", "outreach": "Writing the emails",
              "enrich": "Checking the lead (emails, website, Google Ads)", "send": "Sending emails",
              "discover": "Finding businesses", "replies": "Checking for replies", "mailwizz": "Talking to MailWizz",
-             "audit": "Building the audit report", "video": "Recording the video audit"}
+             "audit": "Building the audit report", "video": "Recording the video audit",
+             "rank_matrix": "Searching Google Maps for the Rank Matrix"}
 
 
 def register(app, ctx: dict[str, Any]) -> None:
@@ -431,6 +432,14 @@ def register(app, ctx: dict[str, Any]) -> None:
                 if settings.section("team").get("enabled") else []
             from leadengine.enrich.keywords import money_for
             money = money_for(s, settings, b)
+            from leadengine.db.models import RankMatrix
+            from leadengine.geo.rankmatrix import matrix_keywords
+            matrix = s.scalars(select(RankMatrix).where(RankMatrix.business_id == bid)
+                               .order_by(RankMatrix.id.desc()).limit(1)).first()
+            kws = repo.keywords_for(bid)
+            matrix_kws = (matrix.keywords if matrix else None) or matrix_keywords(
+                kws[0] if kws else (b.categories or ["local service"])[0],
+                n=int(settings.section("rank").get("matrix_keywords", 5)))
             from leadengine.accuracy import cross_check, stale_leads
             checks = cross_check(b, enr["website"])
             if stale_leads(s, [bid], int(settings.section("accuracy").get("max_age_days", 30))):
@@ -441,7 +450,21 @@ def register(app, ctx: dict[str, Any]) -> None:
         return render(request, "simple_lead.html", b=b, c=c, enr=enr, status=status, replies=replies, emails=emails,
                       running=running, seen=seen, views=views, best=best, drafts=drafts, ok=ok, error=error,
                       checks=checks, team_users=team_users, money=money,
-                      reasons=SKIP_REASONS, reply_words=REPLY_WORDS)
+                      reasons=SKIP_REASONS, reply_words=REPLY_WORDS, matrix=matrix, matrix_kws=matrix_kws)
+
+    @app.post("/my-leads/{bid}/rank-matrix")
+    def lead_rank_matrix(bid: int, keywords: str = Form("")):
+        kws = [k.strip().lower() for k in keywords.replace("\n", ",").split(",") if k.strip()][:8]
+        with sf() as s:
+            b = s.get(Business, bid)
+            if b is None:
+                return RedirectResponse("/my-leads", status_code=303)
+            if b.lat is None:
+                return RedirectResponse(f"/my-leads/{bid}?error={quote('This lead has no map location yet')}",
+                                        status_code=303)
+        jobs.enqueue(sf, "rank_matrix", {"business_id": bid, "ids": [bid], "keywords": kws or None})
+        return RedirectResponse(f"/my-leads/{bid}?ok={quote('Rank Matrix started - free Google Maps searches, about 2 minutes')}#rankmatrix",
+                                status_code=303)
 
     @app.get("/x/lead/{bid}/running", response_class=HTMLResponse)
     def lead_running(request: Request, bid: int):
