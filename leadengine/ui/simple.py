@@ -7,6 +7,7 @@ Turn it off with ``[ui] simple = false`` (the classic dashboard comes back).
 from __future__ import annotations
 
 from datetime import timedelta
+from pathlib import Path
 from typing import Annotated, Any
 from urllib.parse import quote
 
@@ -15,8 +16,18 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import func, or_, select
 
 from leadengine import crm, jobs
-from leadengine.db.models import (AdObservation, Alert, Business, InboundReply, Job, LeadStatus, OutboundEmail,
-                                  Search, Signal, utcnow)
+from leadengine.db.models import (
+    AdObservation,
+    Alert,
+    Business,
+    InboundReply,
+    Job,
+    LeadStatus,
+    OutboundEmail,
+    Search,
+    Signal,
+    utcnow,
+)
 from leadengine.db.repo import Repository
 from leadengine.normalize import normalize_zip
 
@@ -202,7 +213,7 @@ def lead_jobs(session, bid: int) -> list[Job]:
 JOB_WORDS = {"preview": "Building the free website preview", "outreach": "Writing the emails",
              "enrich": "Checking the lead (emails, website, Google Ads)", "send": "Sending emails",
              "discover": "Finding businesses", "replies": "Checking for replies", "mailwizz": "Talking to MailWizz",
-             "audit": "Building the audit report", "video": "Recording the video audit",
+             "audit": "Building the audit report", "video": "Recording the video audit", "personal": "Building the personal page",
              "rank_matrix": "Searching Google Maps for the Rank Matrix"}
 
 
@@ -449,7 +460,7 @@ def register(app, ctx: dict[str, Any]) -> None:
                 return RedirectResponse("/my-leads", status_code=303)
             repo = Repository(s)
             enr = {k: (e.payload if (e := repo.latest_enrichment(bid, k, fresh_only=False)) else None)
-                   for k in ("website", "ads", "preview", "outreach", "landing", "owners", "video", "ai_visibility",
+                   for k in ("website", "ads", "preview", "outreach", "landing", "owners", "video", "personal", "ai_visibility",
                              "citations")}
             status = crm.current_status(s, bid)
             replies = list(s.scalars(select(InboundReply).where(InboundReply.business_id == bid)
@@ -541,6 +552,23 @@ def register(app, ctx: dict[str, Any]) -> None:
     def lead_simple_video(bid: int):
         jobs.enqueue(sf, "video", {"ids": [bid]})
         return RedirectResponse(f"/my-leads/{bid}", status_code=303)
+
+    @app.post("/my-leads/{bid}/personal")
+    def lead_simple_personal(bid: int):
+        jobs.enqueue(sf, "personal", {"ids": [bid]})
+        return RedirectResponse(f"/my-leads/{bid}", status_code=303)
+
+    @app.get("/my-leads/{bid}/letter.pdf")
+    def lead_simple_letter(bid: int):
+        from fastapi import HTTPException
+        from fastapi.responses import FileResponse
+
+        with sf() as s:
+            e = Repository(s).latest_enrichment(bid, "personal", fresh_only=False)
+            path = ((e.payload if e else None) or {}).get("letter")
+        if not path or not Path(path).is_file():
+            raise HTTPException(404)
+        return FileResponse(path, media_type="application/pdf", filename=Path(path).name)
 
     @app.post("/my-leads/{bid}/approve")
     def lead_simple_approve(bid: int, followups: bool = Form(True)):

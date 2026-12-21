@@ -20,7 +20,12 @@ from leadengine.log import get_logger
 
 log = get_logger("tracking")
 SLUG_ID = re.compile(r"-(\d+)$")
-KINDS = {"preview": "preview", "audit": "audit report", "video": "video audit"}
+KINDS = {"preview": "preview", "audit": "audit report", "video": "video audit", "page": "personal page",
+         "watch25": "video (25% watched)", "watch50": "video (half watched)", "watch90": "video (watched to the end)",
+         "book": "booking button", "design": "free design (from the personal page)"}
+TITLES = {"watch25": "{n} started watching your video", "watch50": "{n} watched half of your video",
+          "watch90": "{n} watched your video to the end", "book": "{n} clicked your booking button",
+          "design": "{n} opened your free design"}
 
 
 def business_id_from_slug(slug: str) -> int | None:
@@ -65,11 +70,12 @@ def record_view(sf: sessionmaker[Session], settings: Settings, slug: str, kind: 
         label = KINDS[kind]
         first = sig is None
         if first:
-            sig = Signal(key=key, business_id=biz.id, kind="viewed", priority=95,
-                         title=f"{biz.name} opened your {label}",
+            title = TITLES.get(kind, "{n} opened your " + label).format(n=biz.name)
+            sig = Signal(key=key, business_id=biz.id, kind="viewed", priority=99 if kind in ("book", "watch90") else 95,
+                         title=title,
                          angle="They just looked at it - a call now is the best-timed call you can make.")
             s.add(sig)
-            s.add(Alert(kind="view", business_id=biz.id, message=f"{biz.name} opened your {label}"))
+            s.add(Alert(kind="view", business_id=biz.id, message=title))
         sig.detail = f"{n_today} view(s) today" + (f" · phone {biz.phone}" if biz.phone else "")
         sig.seen = False
         s.commit()

@@ -203,7 +203,7 @@ def gather(session: Session, biz: Business, cfg: dict[str, Any], brand: dict[str
         ads_status=biz.ads_status, lsa=bool(biz.lsa), ads_evidence=list(ads_p.get("evidence") or [])[:3],
         website=None if no_website else biz.website, domain=None if no_website else biz.domain,
         competitor=find_competitor(session, biz, bool(cfg.get("name_competitors"))),
-        preview_url=prev_p.get("url"), preview_image=prev_p.get("screenshot"),
+        preview_url=_personal_url(repo, biz.id) or prev_p.get("url"), preview_image=prev_p.get("screenshot"),
         sender_name=cfg.get("sender_name", ""), agency=cfg.get("agency") or brand.get("brand_name", ""),
         offer=cfg.get("offer", ""),
         landing_issues=list(land_p.get("issues") or [])[:3],
@@ -302,6 +302,12 @@ def nap_line(c: dict) -> str | None:
 def _page1_line(ads_p: dict) -> str | None:
     from leadengine.enrich.page1 import page1_line
     return page1_line(ads_p.get("page1") or {})
+
+
+def _personal_url(repo: Repository, business_id: int) -> str | None:
+    """Phase 7: the lead's personal page (video + Maps + problems + design) replaces the bare preview link."""
+    e = repo.latest_enrichment(business_id, "personal", fresh_only=False)
+    return ((e.payload if e else None) or {}).get("url")
 
 
 def _fake_line(session: Session, biz: Business) -> str | None:

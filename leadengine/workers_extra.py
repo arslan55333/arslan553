@@ -58,6 +58,19 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
             return await run_ai_visibility(settings, sf, http, list(ctx.params.get("ids") or []),
                                            credits=CreditTracker(sf, settings), say=ctx.log)
 
+    async def personal(ctx: JobContext) -> dict[str, Any]:
+        from playwright.async_api import async_playwright
+
+        from leadengine.preview.personal import build_pages
+
+        pw = await async_playwright().start()
+        browser = await pw.chromium.launch(headless=True)
+        try:
+            return await build_pages(settings, sf, list(ctx.params.get("ids") or []), browser=browser, say=ctx.log)
+        finally:
+            await browser.close()
+            await pw.stop()
+
     async def video(ctx: JobContext) -> dict[str, Any]:
         from leadengine.preview.video import build_videos
         return await build_videos(settings, sf, list(ctx.params.get("ids") or []), say=ctx.log)
@@ -88,5 +101,5 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
         return {"rescored": len(rows)}
 
     return {"rescore": rescore, "replies": replies, "signals": signals, "mailwizz": mailwizz, "deliverability": deliverability,
-            "accuracy": accuracy, "owners": owners, "ai_visibility": ai_visibility, "video": video,
+            "accuracy": accuracy, "owners": owners, "ai_visibility": ai_visibility, "video": video, "personal": personal,
             "client_reports": client_reports, "learn": learn, "keywords": keywords}

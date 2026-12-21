@@ -19,3 +19,4 @@ imageio-ffmpeg>=0.5   # video audit: MP4, voice-over, intro clip
 selenium>=4.20
 # Tests
 pytest>=8
+segno>=1.6            # QR code on the printed letter (Phase 7)
