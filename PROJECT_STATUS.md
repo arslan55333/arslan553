@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 19:58 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 20:02 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -344,5 +344,6 @@ Style (New / Old), lead page GIF + “Email code”. Demo for A&E NYC Plumbing: 
 | 2026-12-21 19:42 | Phase 7 (branch claude/phase-7-global, built on phase-4): research done (country email laws, registries, GeoNames, other tools); building step 1 countries foundation | Phase 7 step 1 done: countries foundation (GB/CA/AU/DE postal codes from GeoNames, Find page Country select, Maps gl per country, addresses, email-law guard per country on approve + send + lead page, 'no unsolicited email' note detection). Tests: tests/test_countries.py |
 | 2026-12-21 19:49 | Phase 7 step 2: personal page per lead (video + Maps + problems + free design + book a call; tracking; German version) + printed letter for Germany | Phase 7 step 2 done: personal page per lead (video, Maps position, real problems, categories incl. primary check, free design, booking button; tracking of opens / video watched % / clicks; emails link to it; German page + A4 letter PDF with QR code for Germany). Live: A&E NYC Plumbing page built with all 5 sections |
 | 2026-12-21 19:53 | Phase 7 step 3: night rank check (open at time of search), fake listings + category gap in video/email | Phase 7 step 3 done: night rank check (same searches at 9 pm their time, delayed job, day vs night table line + who moves up at night), category line (primary category vs top 3) + night line in emails, fake + night lines on the personal page |
-| 2026-12-21 19:58 | **Now:** Phase 7 step 4: owner names - German Impressum, UK Companies House, Australian ABN Lookup, review-reply signatures, BBB | running |
+| 2026-12-21 19:58 | Phase 7 step 4: owner names - German Impressum, UK Companies House, Australian ABN Lookup, review-reply signatures, BBB | Phase 7 step 4 done: owner names - review-reply signatures, UK Companies House directors (also unlocks UK email for Ltd/LLP), Australian ABN Lookup (sole trader = owner's name), BBB Business Management (US/CA), German Impressum. Keys: COMPANIES_HOUSE_API_KEY, ABN_LOOKUP_GUID (free). Registry calls tested with recorded-shape fake answers, not live (no keys in the sandbox) |
+| 2026-12-21 20:02 | **Now:** Phase 7 step 5: daily backup + safe update, then docs, full run, push, report | running |
 | next | Waiting on the owner: (1) test claude/phase-4-video-v2 on the laptop, (2) 1-2 min voice recording + optional hello clip, (3) yes/no for the Citation Builder, (4) DataForSEO yes/no (Phase 6). Optional work while waiting: Rank Matrix weekly re-check with a trend; owner name from 3 sources; citation mining from the top-10 competitors | Not started |
