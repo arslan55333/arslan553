@@ -32,7 +32,8 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 | `claude/leadengine-10x` | live branch | Round 6 + 7 |
 | `claude/phase-0-firecrawl-v2` | 10x | Elite Phase 0 |
 | `claude/phase-1-area-picker` | phase-0 | Elite Phase 1 — done, waiting for his test |
-| `claude/phase-2-lead-types` | phase-1 | **Current work** (Elite Phase 2). Newest branch |
+| `claude/phase-2-lead-types` | phase-1 | Elite Phase 2 — done, waiting for his test. **Newest branch** |
+| `claude/phase-3-rank-matrix` | phase-2 | Elite Phase 3 — not created yet. Create it from `claude/phase-2-lead-types` when Phase 3 starts |
 
 **Fresh sandbox setup:**
 ```
@@ -54,8 +55,8 @@ Push after every finished step and add a line to the Live log, so the next sessi
 | `claude/project-analysis-issues-fr1dyt` | Your live tool (GitHub default branch) | Untouched since Round 5 |
 | `claude/leadengine-10x` | Round 6 + Round 7: Simple mode, "10x" features, speed | Built, 370 tests pass — waiting for your test |
 | `claude/phase-0-firecrawl-v2` | Elite Phase 0 (Firecrawl moved to v2) + this file. Built on top of `claude/leadengine-10x` | Firecrawl part done and live-tested with your key; 374 tests pass — waiting for your test |
-| `claude/phase-1-area-picker` | Elite Phase 1 (area picker + money score). Built on top of `claude/phase-0-firecrawl-v2`, so it has everything above | ✅ Done 21 Dec 2026 — waiting for your test (newest finished branch: test this one) |
-| `claude/phase-2-lead-types` | Elite Phase 2 (lead types by offer). Built on top of `claude/phase-1-area-picker` | In progress |
+| `claude/phase-1-area-picker` | Elite Phase 1 (area picker + money score). Built on top of `claude/phase-0-firecrawl-v2`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 2 |
+| `claude/phase-2-lead-types` | Elite Phase 2 (lead types by offer). Built on top of `claude/phase-1-area-picker`, so it has everything above | ✅ Done 21 Dec 2026 — waiting for your test (newest: test this one) |
 
 **Rule:** new work always goes on a test branch. It joins the live tool only after you test it and say OK.
 
@@ -119,7 +120,7 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 
 | # | What | Why |
 |---|---|---|
-| 1 | Test the newest branch on your laptop: `claude/phase-1-area-picker` (it includes Phase 0 and `claude/leadengine-10x`) | Real Google, real network |
+| 1 | Test the newest branch on your laptop: `claude/phase-2-lead-types` (it includes Phase 1, Phase 0 and `claude/leadengine-10x`) | Real Google, real network |
 | 1b | On **Find leads** type a ZIP, then press **Show neighborhoods** — send a screenshot | OpenStreetMap could not be reached from Claude's sandbox; it should work on your laptop |
 | 2 | PageSpeed key → Settings → Keys | Faster, complete website checks (25,000 free checks a day) |
 | 3 | Firecrawl key → Settings → Keys, then press **Test** | The tool needs its own key. The Firecrawl connector in Claude is only for Claude's own research; it does not give the key to the tool |
@@ -151,8 +152,8 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 |---|---|---|
 | 0 | Firecrawl v1 → v2; PageSpeed key check; fix the slowest step from the time log | Firecrawl ✅ · slowest step ✅ (domains 27 s → 2 s) · PageSpeed key waiting on you |
 | 1 | Area picker + Census data + Money score | ✅ Done (21 Dec 2026) — waiting for your test |
-| 2 | Lead types by offer (your suggestion) | **Next** |
-| 3 | Rank Matrix + Underdog | Planned |
+| 2 | Lead types by offer (your suggestion) | ✅ Done (21 Dec 2026) — waiting for your test |
+| 3 | Rank Matrix + Underdog | **Next** |
 | 4 | Personal audit video v2 | Planned |
 | 5 | Citation Engine v2 + Citation Bank, then Citation Builder | Planned |
 | 6 | Optional paid "Turbo" (DataForSEO) | Only with your OK |
@@ -190,23 +191,28 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 - Command line: `python -m leadengine discover "plumber" --zip 77493 --place "Katy, TX"`.
 
 ### Phase 2 — Lead types by offer
-Each lead gets one or more labels, each with its own Hot rule:
+- ✅ Done (21 Dec 2026, branch `claude/phase-2-lead-types`).
+- Each lead gets the offers that fit, each with its own Hot rule (`config.toml` → `[offers]`):
 
-| Label | Hot when |
+| Offer | Hot when |
 |---|---|
-| Website rebuild | Weak or old website + new Google reviews in the last 90 days (no ads needed) |
-| No website | Active Google profile, no website (the preview site is the pitch) |
-| Ads waste | Paying for Google / LSA / Maps ads + weak landing page (any review count) |
-| Local SEO | Good website, weak ranking (see Underdog) |
-| Unclaimed listing | Owner never claimed the Google listing |
-| Fake competitors | Fake listings rank above them |
+| Website rebuild | Weak site (< 50) or a hard problem (old CMS / tech, no HTTPS, not mobile friendly) + a review in the last 90 days (no ads needed) |
+| No website | No real website + 10+ reviews + a recent review + a phone (the preview site is the pitch) |
+| Ads waste | Paying for Google / LSA / Maps ads + landing page or site < 60 (any review count) |
+| Local SEO | Good website, local SEO < 35 + a recent review (ranking part comes with Phase 3) |
+| Unclaimed listing | Owner never claimed the Google listing + 10+ reviews + a recent review |
+| Fake competitors | 3+ likely fake listings rank above them |
 
-- Wider gate for deep checks: 20+ reviews, OR running ads, OR 10+ reviews with new reviews coming in. Chains still skipped.
-- Live-run proof (20 Dec 2026, plumber in 10001): all 5 deep checks went to big players (3 Roto-Rooter listings +
-  2 businesses with 400–1,200 reviews) and all ended "Skip". Fix: skip chains and repeat domains *before* deep
-  checks, and order the shortlist by offer fit, not by review count.
-- Never pick `privacy@` / `legal@` / `policy` addresses as the best email (live run picked `privacy.policy@rotorooter.com`).
-- My leads gets simple filter chips: Website · Ads waste · SEO · No website.
+- Lead label = best offer. A modern site is no longer "Skip" when another offer fits; all checks done and no offer
+  fits → "Cold (no offer fits)".
+- Deep-check gate: 20+ reviews, OR a paid Maps listing, OR 10+ reviews with no website / a recent review.
+  Chains and listings sharing one website are skipped **before** deep checks; order by offer fit.
+- `privacy@` / `legal@` / `sms@` / opt-out addresses are never the best email.
+- My leads: "What to sell" chips + offer tags on cards; lead page: "What to sell them".
+- Bug found in live data and fixed: modern WordPress sites were marked "WordPress 3.7.1 (before 2018)" (the tool
+  read the version of the bundled jQuery).
+- ✅ Live proof (plumber 10001): old top 5 deep checks = 3 Roto-Rooter + 2 giants (all Skip); new top 5 = mid-size
+  plumbers with 132–268 reviews. Rescore of 258 real leads: No website 44, Unclaimed 38, Local SEO 1.
 
 ### Phase 3 — Rank Matrix + Underdog
 - For each keyword (you tick 5) × each point (ZIP centre + neighborhoods): one Google Maps search *from that point*. One search gives the position of every business there.
@@ -277,5 +283,6 @@ Each lead gets one or more labels, each with its own Hot rule:
 | 2026-12-21 14:09 | Phase 2 step 2 — never pick privacy@ / legal@ / policy / dmca / abuse emails as the best email (live run picked privacy.policy@rotorooter.com) | Done — legal / privacy / sms / opt-out mailboxes are listed but never picked as best; old leads repaired on rescore. Live: the 3 Roto-Rooter leads (privacy.policy@rotorooter.com) now show no best email. 45 email tests pass |
 | 2026-12-21 14:11 | Phase 2 step 3 — offer labels per lead (Website rebuild incl. old tech like WordPress 3.x, No website, Ads waste, Local SEO, Unclaimed listing, Fake competitors), each with its own Hot / Warm rule; the lead label = best offer; config [offers] | Done — 6 offers with their own Hot rules; label = best offer; config [offers]. Live rescore of the 258 real leads: offers no_website 44, unclaimed 38, Local SEO 1 (Mr NYC Handyman: weak local SEO 43). Found and fixed a real bug: modern WordPress sites were marked 'WordPress 3.7.1 (before 2018)' (the version came from the bundled jQuery) — it hit Lopez and Taylor Group in the live run |
 | 2026-12-21 14:24 | Phase 2 step 4 — My leads: offer filter chips (Website · No website · Ads waste · SEO · Unclaimed · Fake competitors) + offer tags on lead cards and the lead page | Done — chips + tags + lead page box; screenshots checked on the real leads (No website 42 · Unclaimed listing 31 · Local SEO 1) |
-| 2026-12-21 14:26 | **Now:** Phase 2 step 5 — docs (USER_GUIDE, PROGRESS), full test run + lint, push, report | Running |
+| 2026-12-21 14:26 | Phase 2 step 5 — docs (USER_GUIDE, PROGRESS), full test run + lint, push, report | Docs done (USER_GUIDE 'What to sell', PROGRESS, status sections); full test run started |
+| 2026-12-21 14:26 | **Now:** Phase 2 final check — full test suite + lint, push | Running |
 | next | Phase 3 — Rank Matrix + Underdog (exact Maps rank per keyword variation; competitors with fewer reviews ranking above → Local SEO pitch) | Not started |

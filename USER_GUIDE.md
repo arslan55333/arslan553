@@ -415,10 +415,37 @@ The labels mean:
 
 | Label | Meaning (simple) |
 |---|---|
-| Hot | good business + weak/old website (often already paying for ads) → contact first |
-| Warm | worth contacting |
-| Cold | low chance |
-| Skip | closed, modern site already, or already contacted |
+| Hot | at least one of your offers fits it strongly (see “What to sell” below) → contact first |
+| Warm | an offer fits, but not strongly yet (e.g. no recent reviews known) |
+| Cold | every check ran and none of your offers fits (“no offer fits”), or low chance |
+| Skip | closed, chain / franchise, fake listing, already contacted, or a modern site with nothing else to sell |
+
+### What to sell: lead types by offer (Phase 2)
+
+Every lead now gets the **offers that fit it**, each with its own rule (`config.toml` → `[offers]`):
+
+| Offer | 🔥 Hot when | Warm when |
+|---|---|---|
+| 🌐 Website rebuild | weak site (under 50) or a hard problem (old WordPress / Joomla / Flash, no HTTPS, not mobile friendly, outdated design) **+ a Google review in the last 90 days** — no ads needed | the same without recent reviews, or a site under 65 that looks old / has no call button or quote form |
+| 🆕 No website | no real website (none, only Facebook, or down) + 10+ reviews + a recent review + a phone | 5+ reviews |
+| 📢 Ads waste | pays for Google Ads / LSA / Maps ads and the landing page or site scores under 60 (or no real website) | ads + a site that is not modern |
+| 📍 Local SEO | good site but local SEO under 35 + a recent review | local SEO under 50 |
+| 🔓 Unclaimed listing | Google listing not claimed + 10+ reviews + a recent review | listing not claimed |
+| 🚩 Fake competitors | 3+ likely fake listings rank above them | 1+ fake listing above them |
+
+On **My leads**, the **What to sell** chips show only the leads that fit one offer (hot ones first). Each card
+shows its offers (red 🔥 = hot for that offer) and the lead page has a **What to sell them** box with the reason.
+
+Which businesses get the deep checks (emails, website, ads) also changed:
+- chains / franchises (e.g. Roto-Rooter) and listings that share one website are skipped **before** the checks;
+- 20+ reviews, **or** a paid (sponsored) Maps listing, **or** 10+ reviews with no website / a review in the last 90 days;
+- order: Maps advertisers → mid-size businesses with a website → no website → giants (400+ reviews) → sites
+  already known to be modern.
+
+> **Urdu:** Ab har lead par likha hota hai ke usay kya bechna hai — website, SEO, ads, unclaimed listing.
+> Purani website + naye reviews = 🔥 Hot, chahe ads na chala raha ho. Live test (plumber 10001): pehle 5 checks
+> Roto-Rooter aur bari companies par ja rahe thay (sab Skip), ab mid-size businesses par jate hain.
+> privacy@ / legal@ jaise emails ab kabhi "best email" nahi bante.
 
 ---
 

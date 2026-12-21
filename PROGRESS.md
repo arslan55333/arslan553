@@ -2,7 +2,8 @@
 
 ## Current Status
 - Current phase: **all phases (0–10) + Rounds 2–5 built and self-tested**. Remaining: owner's live runs on a real PC/network (see "Next Steps").
-- Latest: Elite Phase 1 (21 Dec 2026, branch `claude/phase-1-area-picker`): area picker + money score — see PROJECT_STATUS.md.
+- Latest: Elite Phase 2 (21 Dec 2026, branch `claude/phase-2-lead-types`): lead types by offer — see PROJECT_STATUS.md.
+- Before: Elite Phase 1 (21 Dec 2026, branch `claude/phase-1-area-picker`): area picker + money score.
 - Before: Elite Phase 0 (20 Dec 2026, branch `claude/phase-0-firecrawl-v2`): Firecrawl moved to API v2 + faster domain step.
 - Before: Round 6 (Dec 2026, branch `claude/leadengine-10x`): Simple mode UI + 15 "10x" features + 3 reply fixes + Round 7. 370 tests pass. Waiting on the owner's live test (USER_GUIDE section 0) and MailWizz API key.
 - Before: Round 5 (lead-finding engine L1–L8, Lead Hunter). 294 tests pass.
@@ -51,6 +52,19 @@
 - [x] Phase 10 — Hardening & polish (self-tested; CI on Linux + Windows)
 
 ## Phase Log (newest first)
+### Elite Phase 2 — lead types by offer (2026-12-21, branch `claude/phase-2-lead-types`)
+
+The live run (plumber, 10001) sent all 5 deep checks to big players (3 Roto-Rooter listings + 2 businesses with
+400–1,200 reviews) and all 5 ended "Skip"; it also picked `privacy.policy@rotorooter.com` as the best email.
+
+| What | Proof |
+|---|---|
+| Shortlist before deep checks: chains and shared websites skipped first; wider gate (20+ reviews, OR Maps ads, OR 10+ reviews with no site / recent reviews); order by offer fit, not review count | tests/test_offers.py; live on the cached 10001 scan: old top 5 = 3 Roto-Rooter + 2 giants, new top 5 = mid-size plumbers (132–268 reviews), 53 qualify (was 48) |
+| Legal / privacy / sms / opt-out mailboxes never the best email; old leads repaired on rescore | live: the 3 Roto-Rooter leads lost `privacy.policy@` (now no best email) |
+| 6 offers (Website rebuild, No website, Ads waste, Local SEO, Unclaimed, Fake competitors) with their own Hot rules; label = best offer; modern site + another offer ≠ Skip; no offer → Cold | live rescore of 258 real leads: No website 44, Unclaimed 38, Local SEO 1 |
+| Bug fix: the WordPress version was read from the bundled jQuery (`/wp-includes/js/jquery/jquery.min.js?ver=3.7.1`), so modern WordPress sites were flagged "WordPress 3.7.1 (before 2018)" | found on 2 real sites (Lopez, Taylor Group); test_wordpress_version_is_not_read_from_the_bundled_jquery |
+| My leads "What to sell" chips, offer tags on cards, "What to sell them" on the lead page | UI test + screenshots on the live data |
+
 ### Elite Phase 1 — area picker + money score (2026-12-21, branch `claude/phase-1-area-picker`)
 
 The owner wanted to see the towns inside a ZIP and pick where to search, and to know which areas have the
