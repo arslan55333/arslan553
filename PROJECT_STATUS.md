@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-20 20:03 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 13:49 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -256,5 +256,6 @@ Each lead gets one or more labels, each with its own Hot rule:
 | 2026-12-20 19:58 | What the live run showed | All 5 deep checks went to big players: 3 Roto-Rooter listings (same chain, same domain) + Petri (1,181 reviews) + Taylor Group (412) → all "Skip" (modern sites 89–98). Proves Phase 2: skip chains / repeat domains before deep checks and pick by offer, not by review count. Ads check worked (2 Google searches, no captcha); Ads Transparency Center showed a captcha → skipped safely. Time per step: domains 27 s (slowest — RDAP timeouts), ads 8 s, emails 5 s, local SEO 4 s, websites 3 s. Email bug: `privacy.policy@rotorooter.com` was picked as best email — privacy / legal addresses must never be picked |
 | 2026-12-20 20:10 | Phase 0: faster domain step | Done — live: 27 s → 2 s for the same 5 businesses; 375 tests pass; on both phase branches |
 | 2026-12-20 20:12 | Phase 1 step 1 — Census data: ZIP→city/town file (2020 ZCTA–Place relationship) + ACS 2020–2024 housing tables (B25003 owners, B25024 detached houses, B25034 year built, B25035 median year built, B25077 home value). No API key needed (bulk files) | Done — `zip_housing.csv.gz` (33,772 ZIPs) + `zip_places.csv.gz` (70,086 rows); script `scripts/build_zip_extras.py` |
-| 2026-12-20 20:03 | **Now:** Phase 1 step 2 — `leadengine/geo/housing.py` (loader + Money score 0–100, percentiles weighted by homes) + `pick_zips` / `zip_card` in `leadengine/geo/areas.py` | Running — first numbers: 30062 Roswell GA 71 Good, 60634 Chicago 66 Good, 77493 Katy 60 Good, 10001 Manhattan 40 Fair, 75201 Downtown Dallas 30 Low |
-| next | Phase 1 step 3 — Find page card; step 4 — search selected places; step 5 — tests, docs | Not started |
+| 2026-12-20 20:03 | Phase 1 step 2 — `leadengine/geo/housing.py` (loader + Money score 0–100, percentiles weighted by homes) + `pick_zips` / `zip_card` in `leadengine/geo/areas.py` | Done — 12 new tests pass. Examples: 30062 Marietta GA 71 Good, 60634 Chicago 66 Good, 77493 Katy 60 Good, 10001 Manhattan 40 Fair, 75201 Downtown Dallas 30 Low; weights in config.toml [area_money] |
+| 2026-12-21 13:49 | **Now:** Phase 1 step 3 — Find page area card: one ZIP → its cities/towns (Census %), neighborhoods (OpenStreetMap, loads on click), nearby ZIPs with money score, tick boxes; many ZIPs → table with money score + 'search order: biggest / best money score' | Running |
+| next | Phase 1 step 4 — search the ticked places / extra ZIPs; step 5 — tests, docs, full run | Not started |
