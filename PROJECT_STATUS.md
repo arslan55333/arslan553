@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 14:02 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 14:03 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -271,5 +271,5 @@ Each lead gets one or more labels, each with its own Hot rule:
 | 2026-12-21 13:49 | Phase 1 step 3 — Find page area card: one ZIP → its cities/towns (Census %), neighborhoods (OpenStreetMap, loads on click), nearby ZIPs with money score, tick boxes; many ZIPs → table with money score + 'search order: biggest / best money score' | Done — screenshots checked (ZIP 77493 card + Dallas, TX table); 17 area tests pass. Note: OpenStreetMap (Overpass) can't be reached from Claude's sandbox (proxy closes the connection); the button is tested with a fake server and shows a friendly message when offline — please check it on your laptop |
 | 2026-12-21 13:55 | Phase 1 step 4 — search the ticked places: discover() runs 'service in <place>' Google Maps searches (cached per ZIP + place), adds those businesses to the shortlist; places only for the typed ZIP; extra ZIPs searched after it | Done — live: ZIP 77493 with 1 map cell found 85 plumbers; the 'plumber Katy, TX' search found 117, 65 of them new (69 s, no paid services). 20 area tests pass. CLI: --place "Katy, TX" |
 | 2026-12-21 13:59 | Phase 1 step 5 — docs (USER_GUIDE 'Area picker', PROGRESS entry), full test run + lint, push, short report to owner | Done — USER_GUIDE 'Area picker + money score', PROGRESS entry, status file sections 0/1/4/5/6 updated; extra: card shows how many businesses of the typed service were already found per ZIP (21 area tests) |
-| 2026-12-21 14:02 | **Now:** Phase 1 final check — full test suite (about 400 tests, ~4 min) + lint of changed files, then push | Running |
+| 2026-12-21 14:02 | Phase 1 final check — full test suite (about 400 tests, ~4 min) + lint of changed files, then push | Done — full suite 395 passed (3.5 min) + 30 Find page tests after the last change; no new lint issues |
 | next | Phase 2 — lead types by offer (skip chains / repeat domains before deep checks, shortlist by offer fit, never pick privacy@ / legal@ emails) | Not started |
