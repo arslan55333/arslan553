@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 13:49 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 13:55 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -257,5 +257,6 @@ Each lead gets one or more labels, each with its own Hot rule:
 | 2026-12-20 20:10 | Phase 0: faster domain step | Done — live: 27 s → 2 s for the same 5 businesses; 375 tests pass; on both phase branches |
 | 2026-12-20 20:12 | Phase 1 step 1 — Census data: ZIP→city/town file (2020 ZCTA–Place relationship) + ACS 2020–2024 housing tables (B25003 owners, B25024 detached houses, B25034 year built, B25035 median year built, B25077 home value). No API key needed (bulk files) | Done — `zip_housing.csv.gz` (33,772 ZIPs) + `zip_places.csv.gz` (70,086 rows); script `scripts/build_zip_extras.py` |
 | 2026-12-20 20:03 | Phase 1 step 2 — `leadengine/geo/housing.py` (loader + Money score 0–100, percentiles weighted by homes) + `pick_zips` / `zip_card` in `leadengine/geo/areas.py` | Done — 12 new tests pass. Examples: 30062 Marietta GA 71 Good, 60634 Chicago 66 Good, 77493 Katy 60 Good, 10001 Manhattan 40 Fair, 75201 Downtown Dallas 30 Low; weights in config.toml [area_money] |
-| 2026-12-21 13:49 | **Now:** Phase 1 step 3 — Find page area card: one ZIP → its cities/towns (Census %), neighborhoods (OpenStreetMap, loads on click), nearby ZIPs with money score, tick boxes; many ZIPs → table with money score + 'search order: biggest / best money score' | Running |
-| next | Phase 1 step 4 — search the ticked places / extra ZIPs; step 5 — tests, docs, full run | Not started |
+| 2026-12-21 13:49 | Phase 1 step 3 — Find page area card: one ZIP → its cities/towns (Census %), neighborhoods (OpenStreetMap, loads on click), nearby ZIPs with money score, tick boxes; many ZIPs → table with money score + 'search order: biggest / best money score' | Done — screenshots checked (ZIP 77493 card + Dallas, TX table); 17 area tests pass. Note: OpenStreetMap (Overpass) can't be reached from Claude's sandbox (proxy closes the connection); the button is tested with a fake server and shows a friendly message when offline — please check it on your laptop |
+| 2026-12-21 13:55 | **Now:** Phase 1 step 4 — search the ticked places: discover() runs 'service in <place>' Google Maps searches (cached per ZIP + place), adds those businesses to the shortlist; places only for the typed ZIP; extra ZIPs searched after it | Running |
+| next | Phase 1 step 5 — docs (USER_GUIDE, PROGRESS), full test run + lint, push, report | Not started |
