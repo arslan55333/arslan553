@@ -384,3 +384,10 @@ max_leads = 50
 
 [team]
 enabled = false           # true = everyone logs in (admin + members), give out leads, call list
+
+[app]
+version = "claude/phase-7-global"   # this branch's name (Settings -> Backups shows newer ones on GitHub)
+
+[backup]
+daily = true              # one zip a day (database + keys + settings) in data/backups while the tool is open
+keep = 7                  # how many daily zips to keep

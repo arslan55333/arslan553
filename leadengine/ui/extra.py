@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 
 from leadengine import tracking
 
@@ -22,6 +24,58 @@ def register(app: FastAPI, ctx: dict[str, Any]) -> None:
             background.add_task(tracking.notify, settings, payload)
         return Response(tracking.GIF, media_type="image/gif",
                         headers={"Cache-Control": "no-store, max-age=0", "X-Robots-Tag": "noindex"})
+
+    # ── Settings -> Backups & newer versions (Phase 7) ───────────────
+    @app.get("/settings/backup", response_class=HTMLResponse)
+    async def backup_page(request: Request, ok: str = "", error: str = ""):
+        from html import escape
+
+        from leadengine.backup import backup_dir, newer_versions
+        from leadengine.http import HttpClient
+
+        files = sorted(backup_dir(settings).glob("leadengine-backup-*.zip"), reverse=True)
+        rows = "".join(f"<li><a href='/settings/backup/file/{escape(f.name)}'>{escape(f.name)}</a> "
+                       f"<span class='muted'>({f.stat().st_size // 1024} KB)</span></li>" for f in files) or \
+            "<li class='muted'>No backup yet</li>"
+        current = str(settings.section("app").get("version", ""))
+        try:
+            async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
+                vers = await newer_versions(http, current)
+            ver = "".join(f"<li><b>{escape(v['branch'])}</b>{' (yours)' if v['current'] else ''} · "
+                          f"{escape((v['date'] or '')[:10])} · <a href='{escape(v['zip'])}'>download ZIP</a></li>"
+                          for v in vers)
+        except Exception as exc:  # noqa: BLE001
+            ver = f"<li class='muted'>{escape(str(exc)[:160])}</li>"
+        body = (f"<h1>💾 Backups & newer versions</h1>{'<p class=ok>✓ ' + escape(ok) + '</p>' if ok else ''}"
+                f"{'<p class=error>' + escape(error) + '</p>' if error else ''}"
+                "<div class='card'><h2>Backups</h2><p class='small'>One a day while the tool is open: your leads "
+                "(database), keys and settings. The newest 7 are kept in <code>data/backups</code>. To restore, "
+                "unzip one into the tool folder (tool closed).</p>"
+                f"<ul class='clean small'>{rows}</ul><form method='post' action='/settings/backup'>"
+                "<button class='btn small'>Back up now</button></form></div>"
+                f"<div class='card'><h2>Newer versions</h2><p class='small'>You have: <b>{escape(current or '?')}</b>. "
+                "Newest test versions on GitHub (unzip into a NEW folder, run setup.bat, then Settings → "
+                f"Bring over):</p><ul class='clean small'>{ver}</ul></div>")
+        return ctx["render"](request, "backup.html", body=body)
+
+    @app.post("/settings/backup")
+    async def backup_now():
+        from leadengine.backup import make_backup
+
+        try:
+            out = await asyncio.to_thread(make_backup, settings, int(settings.section("backup").get("keep", 7)))
+            return RedirectResponse("/settings/backup?ok=" + quote(f"Saved {out.name}"), status_code=303)
+        except Exception as exc:  # noqa: BLE001
+            return RedirectResponse("/settings/backup?error=" + quote(str(exc)[:160]), status_code=303)
+
+    @app.get("/settings/backup/file/{name}")
+    def backup_file(name: str):
+        from leadengine.backup import backup_dir
+
+        f = (backup_dir(settings) / name).resolve()
+        if f.parent != backup_dir(settings).resolve() or not f.is_file() or not name.endswith(".zip"):
+            raise HTTPException(404)
+        return FileResponse(f, media_type="application/zip", filename=name)
 
     public_root = (settings.root / "data" / "public_site").resolve()
 
@@ -104,6 +158,19 @@ def background_loops(settings, sf) -> list:
             jobs.enqueue(sf, kind, params or {})
 
     loops = []
+
+    async def backup_loop():                      # Phase 7: one backup a day while the tool is open
+        from leadengine.backup import backup_due, make_backup
+        while True:
+            try:
+                if backup_due(settings):
+                    await asyncio.to_thread(make_backup, settings, int(settings.section("backup").get("keep", 7)))
+            except Exception as exc:  # noqa: BLE001 - a failed backup must never stop the tool
+                from leadengine.log import get_logger
+                get_logger("backup").warning("daily backup failed", extra={"data": {"error": str(exc)[:200]}})
+            await asyncio.sleep(3600)
+    if settings.section("backup").get("daily", True):
+        loops.append(backup_loop)
     minutes = float(settings.section("replies").get("auto_check_minutes", 15))
     if minutes > 0:
         async def replies_loop():
