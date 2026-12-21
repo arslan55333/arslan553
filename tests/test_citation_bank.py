@@ -223,3 +223,49 @@ def test_lead_page_citations_card_must_haves_and_deep_button(settings, session_f
     with session_factory() as s:
         job = s.scalars(select(Job).where(Job.kind == "enrich")).one()
     assert job.params == {"ids": [bid], "kinds": ["citations"], "deep": True, "refresh": True}
+
+
+def test_local_footprints_fill_the_bank(settings, session_factory):
+    import asyncio
+
+    from sqlalchemy import select
+
+    from leadengine.db.models import Job
+    from leadengine.enrich.citation_bank import find_footprints, footprint_queries
+
+    qs = footprint_queries("Katy", "TX", "Plumber")
+    assert [k for k, _ in qs] == ["add_business", "add_business", "chamber", "best_list", "directory", "gov"]
+    assert qs[3][1] == "best plumbers in Katy TX" and qs[5][1] == "site:.gov Katy TX plumber"
+    assert footprint_queries("Katy", "TX", "roofing company")[3][1] == "best roofing companies in Katy TX"
+
+    async def search(q, limit):
+        if "add your business" in q:
+            return [{"url": "https://katynews.com/community-guide", "title": "Add your business to the Katy guide"},
+                    {"url": "https://katynews.com/weather", "title": "Katy weather"}]          # no evidence: dropped
+        if "chamber" in q:
+            return [{"url": "https://www.katychamber.com/list", "title": "Member directory"},
+                    {"url": "https://katyadelson.com/", "title": "Katy Adelson - designer"}]   # a person called Katy
+        if q.startswith("best"):
+            return [{"url": "https://katymagazine.com/best-plumbers-in-katy", "title": "Best Plumbers in Katy"},
+                    {"url": "https://bradsplumbing.com/", "title": "Best Plumber in Katy | Brad's"},  # a competitor
+                    {"url": "https://www.yelp.com/search?find_desc=plumbers&find_loc=Katy", "title": "Best Yelp"}]
+        if q.startswith("site:.gov"):
+            return [{"url": "https://www.alvin.gov/doc/1176", "title": "Registered contractors"},     # another town
+                    {"url": "https://www.cityofkaty.gov/permits", "title": "Katy permits: registered plumbers"}]
+        return []
+
+    rows = asyncio.run(find_footprints("Katy", "TX", "plumber", search))
+    with session_factory() as s:
+        assert record(s, rows, business_id=0, city="Katy", state="TX", niche="plumber", seen_only=True) == 4
+        s.commit()
+        got = {r.domain: r.kind for r in bank_rows(s, area="Katy")}
+    assert got == {"katynews.com": "add_business", "katychamber.com": "chamber", "katymagazine.com": "best_list",
+                   "cityofkaty.gov": "gov"}
+    sections = {**settings.sections, "ui": {**settings.section("ui"), "simple": True}}
+    with TestClient(create_app(replace(settings, sections=sections), start_runner=False)) as c:
+        assert "Find local listing sites in a town" in c.get("/citations/bank").text
+        r = c.post("/citations/bank/footprints", data={"city": "Katy", "state": "tx", "niche": "Plumber"})
+        assert "Searching Katy for local listing sites" in r.text
+    with session_factory() as s:
+        job = s.scalars(select(Job).where(Job.kind == "footprints")).one()
+    assert job.params == {"city": "Katy", "state": "TX", "niche": "plumber"}

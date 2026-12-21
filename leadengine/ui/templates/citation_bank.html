@@ -5,6 +5,12 @@
 <div class="row" style="gap:6px"><form method="post" action="/citations/bank/backfill"><button class="btn ghost small" title="Add the citation checks saved before the bank existed">Fill from saved checks</button></form>
 <a class="btn small" href="/citations/bank.csv?kind={{ kind }}&area={{ area|urlencode }}&niche={{ niche|urlencode }}&q={{ q|urlencode }}">⬇ CSV</a></div></div>
 {% if ok %}<p class="ok">✓ {{ ok }}</p>{% endif %}
+<form class="row card" method="post" action="/citations/bank/footprints" style="gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">
+ <b class="small">Find local listing sites in a town:</b>
+ <input name="city" placeholder="Town, e.g. Katy" required> <input name="state" placeholder="State, e.g. TX" style="width:90px">
+ <input name="niche" placeholder="Niche, e.g. plumber" required>
+ <button class="btn small">Search (6 searches)</button>
+ <span class="help" title="Searches Google for add-your-business pages, the chamber directory, best-of lists, niche directories and .gov lists in that town, and saves them here. Firecrawl key: about 24 credits; without it: free searches in your own browser.">?</span></form>
 <form class="row" method="get" action="/citations/bank" style="gap:8px;flex-wrap:wrap;margin:8px 0">
  <select name="kind"><option value="">All kinds</option>{% for k in kinds %}<option value="{{ k }}" {{ 'selected' if k == kind }}>{{ kind_names[k] }} ({{ by_kind.get(k, 0) }})</option>{% endfor %}</select>
  <input name="area" value="{{ area }}" placeholder="Area, e.g. Katy, TX">

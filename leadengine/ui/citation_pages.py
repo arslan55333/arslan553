@@ -6,7 +6,7 @@ import csv
 import io
 from typing import Any
 
-from fastapi import Request
+from fastapi import Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import func, select
 
@@ -63,6 +63,19 @@ def register(app, ctx: dict[str, Any]) -> None:
         w.writerows(rows)
         return Response(buf.getvalue(), media_type="text/csv",
                         headers={"Content-Disposition": 'attachment; filename="citation-bank.csv"'})
+
+    @app.post("/citations/bank/footprints")
+    def bank_footprints(city: str = Form(...), state: str = Form(""), niche: str = Form(...)):
+        from urllib.parse import quote
+
+        from leadengine import jobs
+
+        if not city.strip() or not niche.strip():
+            return RedirectResponse("/citations/bank?ok=" + quote("Type a town and a niche"), status_code=303)
+        jobs.enqueue(sf, "footprints", {"city": city.strip(), "state": state.strip().upper()[:2],
+                                        "niche": niche.strip().lower()})
+        return RedirectResponse("/citations/bank?ok=" + quote(f"Searching {city.strip()} for local listing sites - "
+                                                              "a few minutes (see Jobs)"), status_code=303)
 
     @app.post("/citations/bank/backfill")
     def bank_backfill():

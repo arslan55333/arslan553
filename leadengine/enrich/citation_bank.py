@@ -104,6 +104,8 @@ def record(session: Session, listings: list[dict[str, Any]], *, business_id: int
         niche_key = "" if is_national else (niche or "").lower()
         label = row.get("site") or dom
         kind = kind_of(url, row.get("snippet") or "", label if row.get("directory") else None)
+        if row.get("kind_hint") and kind in ("other", "best_list", "directory"):
+            kind = row["kind_hint"]          # a footprint result, confirmed by its own page text
         if seen_only and (is_national or kind in ("other", "social")):
             continue                     # only useful local sources, not every random page
         src = session.scalars(select(CitationSource).where(CitationSource.domain == dom, CitationSource.area == area,
@@ -169,3 +171,64 @@ def csv_rows(rows: list[CitationSource]) -> list[list[Any]]:
              "" if r.indexed is None else ("yes" if r.indexed else "no"),
              r.first_seen.date().isoformat() if r.first_seen else "",
              r.last_seen.date().isoformat() if r.last_seen else ""] for r in rows]
+
+
+# ── local footprints: find the local sources before any lead needs them ──
+def _plural(niche: str) -> str:
+    n = niche.strip().lower()
+    return n if n.endswith("s") else (n[:-1] + "ies" if n.endswith("y") else n + "s")
+
+
+def footprint_queries(city: str, state: str, niche: str) -> list[tuple[str, str]]:
+    """Google searches that surface the places a local business can get listed in one town."""
+    where = f"{city} {state}".strip()
+    n = niche.strip().lower()
+    return [("add_business", f'"{city}" "add your business"'),
+            ("add_business", f'"{where}" "submit your business" OR "list your business" directory'),
+            ("chamber", f"{where} chamber of commerce member directory"),
+            ("best_list", f"best {_plural(n)} in {where}"),
+            ("directory", f"{n} directory {where}"),
+            ("gov", f"site:.gov {where} {n}")]
+
+
+_DIRECTORY_WORDS = re.compile(r"directory|directories|listings?\b|find a|business guide|yellow ?pages|"
+                              r"local businesses", re.IGNORECASE)
+
+
+def confirm(hint: str, url: str, text: str, *, city: str, niche: str) -> str | None:
+    """Keep a footprint result only when the page itself shows it is that kind of source. Live test (Katy
+    plumbers): without this, the 'best plumbers' search saved plumbers' own homepages and the chamber search
+    saved people called Katy."""
+    low = f"{url} {text}".lower()
+    dom = site_domain(url)
+    stem = re.sub(r"[^a-z]", "", niche.lower())[:5]
+    if stem and stem in dom.replace("-", "") and not _DIRECTORY_WORDS.search(low):
+        return None                                # a business in the niche (a competitor's own site)
+    if hint == "add_business":
+        ok = _SUBMIT.search(url) or re.search(r"add (your|a) business|submit (your )?(business|listing)|"
+                                              r"list your business|get listed", low)
+    elif hint == "chamber":
+        ok = "chamber" in low
+    elif hint == "best_list":
+        ok = _BEST.search(low)
+    elif hint == "directory":
+        ok = _DIRECTORY_WORDS.search(low)
+    elif hint == "gov":
+        host = (urlsplit(url).hostname or "").lower()
+        ok = (host.endswith(".gov") or ".gov." in host) and city.lower() in low
+    else:
+        ok = True
+    return hint if ok else None
+
+
+async def find_footprints(city: str, state: str, niche: str, search, *, limit: int = 20) -> list[dict[str, Any]]:
+    """``search(query, limit)`` -> [{"url", "title", "description"}] (Firecrawl / SerpAPI / browser)."""
+    rows: list[dict[str, Any]] = []
+    for hint, q in footprint_queries(city, state, niche):
+        for r in await search(q, limit) or []:
+            url = r.get("url") or ""
+            text = f"{r.get('title', '')} {r.get('description', '')}"
+            kind = confirm(hint, url, text, city=city, niche=niche) if url else None
+            if kind:
+                rows.append({"url": url, "site": site_domain(url), "kind_hint": kind, "snippet": text[:200]})
+    return rows

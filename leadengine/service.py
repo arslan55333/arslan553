@@ -1558,6 +1558,34 @@ class LeadService:
             rows.append({"id": bid, "name": biz.name, **out})
         return rows
 
+    async def local_footprints(self, city: str, state: str, niche: str,
+                               on_progress: Callable[[str], None] | None = None) -> dict:
+        """Citation Bank: search one town for its local listing sources (add-your-business pages, chamber
+        directories, best-of lists, niche directories, .gov lists). 6 searches (Firecrawl ~4 credits each)."""
+        from leadengine.enrich.citation_bank import find_footprints, record
+        from leadengine.enrich.citations import web_search
+
+        say = on_progress or (lambda _m: None)
+        fc = self.firecrawl()
+        browser = self._free_search(city, state)
+        used = {"source": "none"}
+
+        async def search(q: str, limit: int):
+            say(f"  search: {q}")
+            got, src = await web_search(q, firecrawl=fc, http=self.http, serp_key=self.settings.serpapi_api_key,
+                                        credits=self.credits, browser=browser, limit=limit)
+            if src != "none":
+                used["source"] = src
+            return got
+
+        rows = await find_footprints(city, state, niche, search)
+        with self._sf() as session:
+            new = record(session, rows, business_id=0, city=city, state=state, niche=niche, seen_only=True)
+            session.commit()
+        say(f"Done: {len(rows)} results, {new} new local sources in the Citation Bank ({used['source']})")
+        return {"results": len(rows), "new_sources": new, "source": used["source"],
+                "link": f"/citations/bank?area={city}"}
+
     def _free_search(self, city: str | None, state: str | None):
         """Google in our own browser when there is no Firecrawl / SerpAPI key ([citations] free_search = true)."""
         from leadengine.enrich.citations import BrowserSearch
