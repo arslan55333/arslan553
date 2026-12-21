@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 14:09 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 14:11 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -274,5 +274,6 @@ Each lead gets one or more labels, each with its own Hot rule:
 | 2026-12-21 13:59 | Phase 1 step 5 — docs (USER_GUIDE 'Area picker', PROGRESS entry), full test run + lint, push, short report to owner | Done — USER_GUIDE 'Area picker + money score', PROGRESS entry, status file sections 0/1/4/5/6 updated; extra: card shows how many businesses of the typed service were already found per ZIP (21 area tests) |
 | 2026-12-21 14:02 | Phase 1 final check — full test suite (about 400 tests, ~4 min) + lint of changed files, then push | Done — full suite 395 passed (3.5 min) + 30 Find page tests after the last change; no new lint issues |
 | 2026-12-21 14:04 | Phase 2 step 1 (branch claude/phase-2-lead-types) — before deep checks: skip chains + repeat domains, wider gate (20+ reviews, OR running Maps ads, OR 10+ reviews with no website / recent reviews), order the shortlist by offer fit (ads first, mid-size businesses before giants with 400+ reviews, known modern sites last) | Done — live on the real 10001 scan: old top 5 = 3 Roto-Rooter + 2 giants (all Skip); new top 5 = mid-size plumbers (132–268 reviews); 3 chain listings skipped before deep checks; 53 qualify (was 48). Deep checks of the new 5 took 62 s: sites 77–98 (NYC plumbers mostly have decent sites) — one runs WordPress 3.7.1 (2013) but scored 81 → the offer labels in step 3 must catch old tech. 6 tests |
-| 2026-12-21 14:09 | **Now:** Phase 2 step 2 — never pick privacy@ / legal@ / policy / dmca / abuse emails as the best email (live run picked privacy.policy@rotorooter.com) | Running |
+| 2026-12-21 14:09 | Phase 2 step 2 — never pick privacy@ / legal@ / policy / dmca / abuse emails as the best email (live run picked privacy.policy@rotorooter.com) | Done — legal / privacy / sms / opt-out mailboxes are listed but never picked as best; old leads repaired on rescore. Live: the 3 Roto-Rooter leads (privacy.policy@rotorooter.com) now show no best email. 45 email tests pass |
+| 2026-12-21 14:11 | **Now:** Phase 2 step 3 — offer labels per lead (Website rebuild incl. old tech like WordPress 3.x, No website, Ads waste, Local SEO, Unclaimed listing, Fake competitors), each with its own Hot / Warm rule; the lead label = best offer; config [offers] | Running |
 | next | Phase 2 step 2 — never pick privacy@ / legal@ / policy emails as best; step 3 — offer labels per lead (Website rebuild, No website, Ads waste, Local SEO, Unclaimed, Fake competitors) each with its own Hot rule, config [offers]; step 4 — My leads filter chips + offer tags on cards / lead view; step 5 — tests, docs, full run | Not started |
