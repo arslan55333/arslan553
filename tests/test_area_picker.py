@@ -3,10 +3,20 @@
 from __future__ import annotations
 
 import importlib.util
+from dataclasses import replace
 from pathlib import Path
 
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from leadengine.config import HttpSettings
+from leadengine.db.models import Job
 from leadengine.geo import housing as H
 from leadengine.geo.areas import pick_zips, zip_card
+from leadengine.http import HttpClient
+from leadengine.ui.app import create_app
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -127,3 +137,71 @@ def test_build_script_acs_parsing_and_housing_math():
          "b25077": b.parse_acs(["GEO_ID|B25077_E001", "860Z200US12345|-666666666"])}
     assert list(t["b25003"]) == ["12345"]                                   # national row skipped
     assert b.housing_rows(t) == [["12345", "250", "200", "75.0", "40.0", "40.0", "1962", ""]]
+
+
+# ── Find page area card (Simple mode) ────────────────────────────────
+@pytest.fixture
+def client(settings, session_factory):
+    sections = dict(settings.sections)
+    sections["ui"] = {**settings.section("ui"), "simple": True}
+    with TestClient(create_app(replace(settings, sections=sections), start_runner=False)) as c:
+        yield c
+
+
+def test_area_card_for_one_zip_shows_places_money_and_nearby(client):
+    html = client.get("/find/area", params={"area": "77493"}).text
+    assert "77493 · Katy, TX" in html and "money m-" in html
+    assert 'name="places" value="Katy, TX"' in html and "% of ZIP" in html and "outside any town" in html
+    assert 'name="extra_zips"' in html and "/find/neighborhoods?zip=77493" in html
+    assert "owner-occupied" in html and "built before 1980" in html
+    assert client.get("/find/area", params={"area": ""}).text == ""
+    assert "warn" in client.get("/find/area", params={"area": "Nowhere, ZZ"}).text
+
+
+def test_area_card_for_a_city_lists_zips_with_money_and_order(client):
+    html = client.get("/find/area", params={"area": "Dallas, TX", "max_zips": 5, "order": "money"}).text
+    assert "Dallas, TX" in html and "best money score" in html and 'name="order"' in html
+    assert '<option value="money" selected>' in html and html.count("<tr>") == 6     # header + 5 ZIPs
+    assert "Biggest towns first" in client.get("/find/area", params={"area": "Dallas, TX"}).text
+
+
+def _fake_web(client, handler):
+    client.app.state.http_factory = lambda: HttpClient(
+        HttpSettings(timeout_seconds=1, max_retries=0, backoff_base_seconds=0), transport=httpx.MockTransport(handler))
+
+
+def test_neighborhoods_from_openstreetmap_become_tick_boxes(client):
+    def handler(request):
+        assert "overpass" in request.url.host
+        return httpx.Response(200, json={"elements": [
+            {"tags": {"name": "Chelsea", "place": "neighbourhood"}, "lat": 40.7465, "lon": -74.0014},
+            {"tags": {"name": "Hudson Yards", "place": "neighbourhood"}, "lat": 40.7536, "lon": -74.0014},
+            {"tags": {"name": "New York", "place": "city"}, "lat": 40.7128, "lon": -74.006}]})
+
+    _fake_web(client, handler)
+    html = client.get("/find/neighborhoods", params={"zip": "10001"}).text
+    assert 'value="Chelsea, New York, NY"' in html and 'value="Hudson Yards, New York, NY"' in html
+    assert 'value="New York, New York, NY"' not in html                            # the city itself is not repeated
+    assert "Unknown ZIP" in client.get("/find/neighborhoods", params={"zip": "00000"}).text
+
+
+def test_neighborhoods_offline_says_the_zip_search_still_covers_everything(client):
+    _fake_web(client, lambda r: httpx.Response(504))
+    assert "still covers the whole ZIP" in client.get("/find/neighborhoods", params={"zip": "60634"}).text
+
+
+def test_find_submit_sends_places_extra_zips_and_money_order(client, session_factory):
+    r = client.post("/find", data={"service": "Plumber", "area": "77493", "depth": "quick",
+                                   "places": ["Katy, TX", "Cinco Ranch, TX", "Katy, TX"],
+                                   "extra_zips": ["77494", "77493", "bad"]})
+    assert r.status_code == 200
+    with session_factory() as s:
+        job = s.scalars(select(Job)).one()
+    assert job.params["zips"] == ["77493", "77494"]                    # typed ZIP first, then the ticked nearby one
+    assert job.params["options"]["places"] == ["Katy, TX", "Cinco Ranch, TX"]
+    assert "1 nearby ZIP" in job.params["label"] and "2 places by name" in job.params["label"]
+    client.post("/find", data={"service": "roofer", "area": "Dallas, TX", "max_zips": "4", "order": "money"})
+    with session_factory() as s:
+        job2 = s.scalars(select(Job).order_by(Job.id.desc())).first()
+    assert job2.params["zips"] == pick_zips("Dallas, TX", max_zips=4, order="money").zips
+    assert "places" not in job2.params["options"]

@@ -7,7 +7,7 @@ Turn it off with ``[ui] simple = false`` (the classic dashboard comes back).
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import quote
 
 from fastapi import Form, Request
@@ -18,6 +18,7 @@ from leadengine import crm, jobs
 from leadengine.db.models import (AdObservation, Alert, Business, InboundReply, Job, LeadStatus, OutboundEmail,
                                   Search, Signal, utcnow)
 from leadengine.db.repo import Repository
+from leadengine.normalize import normalize_zip
 
 LIGHTS = {"Hot": ("hot", "🔥 Contact now"), "Warm": ("warm", "👍 Good lead"),
           "Cold": ("cold", "🤔 Maybe"), "Skip": ("skip", "✋ Skip")}
@@ -200,33 +201,91 @@ def register(app, ctx: dict[str, Any]) -> None:
                       recent=recent, job_id=job, error=error)
 
     @app.get("/find/area", response_class=HTMLResponse)
-    def find_area(area: str = "", max_zips: int = 25):
-        from leadengine.geo.areas import resolve_area
+    def find_area(request: Request, area: str = "", max_zips: int = 25, order: str = "population"):
+        from leadengine.geo.areas import pick_zips, zip_card
+        from leadengine.geo.housing import money_score, money_weights
+        from leadengine.geo.zipdata import zip_directory
 
-        a = resolve_area(area, max_zips=max(1, min(300, max_zips)))
         if not area.strip():
             return HTMLResponse("")
-        if not a.zips:
-            return HTMLResponse(f'<p class="warn">{"; ".join(a.notes)}</p>')
-        shown = ", ".join(a.zips[:12]) + (f" … (+{len(a.zips) - 12} more)" if len(a.zips) > 12 else "")
-        notes = "".join(f'<div class="small muted">{n}</div>' for n in a.notes)
-        return HTMLResponse(f'<p class="ok">✓ <b>{a.label}</b> → {len(a.zips)} ZIP code(s): {shown}</p>{notes}')
+        weights = money_weights(settings)
+        a = pick_zips(area, max_zips=max(1, min(300, max_zips)), order=order, weights=weights)
+        card = zip_card(a.zips[0], weights=weights) if len(a.zips) == 1 else None
+        rows = []
+        for z in a.zips[:12]:
+            info, m = zip_directory().get(z), money_score(z, weights) or {}
+            rows.append({"zip": z, "label": info.label if info else "", "population": info.population if info else None,
+                         "money": m.get("score"), "money_label": m.get("label", "")})
+        return render(request, "_area_card.html", a=a, card=card, rows=rows, order=order)
+
+    @app.get("/find/neighborhoods", response_class=HTMLResponse)
+    async def find_neighborhoods(zip: str = ""):
+        """Neighborhoods inside a ZIP from OpenStreetMap (free), as tick boxes for the area card."""
+        from html import escape
+
+        from leadengine.geo.zipdata import zip_directory
+        from leadengine.suggest import areas_for_zip
+
+        z = zip_directory().get(zip.strip())
+        if z is None:
+            return HTMLResponse('<span class="small muted">Unknown ZIP</span>')
+        async with app.state.http_factory() as http:
+            with sf() as s:
+                found = await areas_for_zip(z.zip, http=http, repo=Repository(s), online=True,
+                                            radius_km=max(1.5, z.radius_km * 1.2))
+                s.commit()
+        kinds = {"suburb", "neighbourhood", "quarter", "borough", "hamlet", "village", "town"}
+        seen, boxes = {z.city.lower()}, []
+        for item in found.get("areas") or []:
+            name = (item.get("name") or "").strip()
+            if item.get("type") not in kinds or not name or name.lower() in seen:
+                continue
+            seen.add(name.lower())
+            value = escape(f"{name}, {z.city}, {z.state}")
+            boxes.append(f'<label><input type="checkbox" name="places" value="{value}"> {escape(name)} '
+                         f'<span class="muted">· {escape(str(item.get("type")))} · {item.get("km")} km</span></label>')
+            if len(boxes) >= 24:
+                break
+        if not boxes:
+            return HTMLResponse('<span class="small muted">No neighborhoods found on OpenStreetMap for this ZIP (or it '
+                                'could not be reached). The normal search still covers the whole ZIP.</span>')
+        return HTMLResponse('<div class="small muted" style="margin-top:6px">Neighborhoods (OpenStreetMap):</div>'
+                            f'<div class="pick">{"".join(boxes)}</div>')
 
     @app.post("/find")
     def find_submit(service: str = Form(...), area: str = Form(...), depth: str = Form("full"),
-                    max_zips: int = Form(25)):
-        from leadengine.geo.areas import resolve_area
+                    max_zips: int = Form(25), order: str = Form("population"),
+                    places: Annotated[list[str] | None, Form()] = None,
+                    extra_zips: Annotated[list[str] | None, Form()] = None):
+        from leadengine.geo.areas import pick_zips
+        from leadengine.geo.housing import money_weights
 
-        a = resolve_area(area, max_zips=max(1, min(300, max_zips)))
+        a = pick_zips(area, max_zips=max(1, min(300, max_zips)), order=order, weights=money_weights(settings))
         if not service.strip() or not a.zips:
             msg = "Type a service (e.g. plumber)" if not service.strip() else ("; ".join(a.notes) or "Area not found")
             return RedirectResponse(f"/find?error={quote(msg)}", status_code=303)
+        zips, label = list(a.zips), a.label
+        extra = []
+        for z in extra_zips or []:
+            try:
+                z = normalize_zip(z)
+            except ValueError:
+                continue
+            if z not in zips and z not in extra:
+                extra.append(z)
+        if extra:
+            zips += extra
+            label += f" + {len(extra)} nearby ZIP" + ("s" if len(extra) > 1 else "")
         full = depth == "full"
         options = {"provider_name": "playwright", "towns": False, "emails": True, "website": True,
                    "ads": full, "activity": full, "fill": True, "refresh": False, "scope": "all"}
+        picked = list(dict.fromkeys(p.strip()[:120] for p in places or [] if p.strip()))[:12]
+        if picked:
+            options["places"] = picked
+            label += f" ({len(picked)} place" + ("s" if len(picked) > 1 else "") + " by name)"
         if not full:
             options["max_checks"] = int(settings.section("discovery").get("quick_max_checks", 25))
-        job_id = jobs.enqueue(sf, "discover", {"keyword": service.strip().lower(), "zips": a.zips, "label": a.label,
+        job_id = jobs.enqueue(sf, "discover", {"keyword": service.strip().lower(), "zips": zips, "label": label,
                                                "options": options})
         return RedirectResponse(f"/find?job={job_id}", status_code=303)
 
