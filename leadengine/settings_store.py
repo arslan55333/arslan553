@@ -26,6 +26,14 @@ KEYS: list[dict[str, str]] = [
     {"env": "FIRECRAWL_API_KEY", "label": "Firecrawl", "test": "firecrawl", "url": "https://www.firecrawl.dev/app/api-keys",
      "help": "Reads any website (JavaScript, protected): better emails, full-site SEO audit, services & owner "
              "details, competitor page counts."},
+    {"env": "COMPANIES_HOUSE_API_KEY", "label": "UK Companies House", "test": "companies_house",
+     "url": "https://developer.company-information.service.gov.uk/get-started",
+     "help": "UK leads: the company's directors (owner name) and whether it is a limited company - only those may "
+             "get cold email under UK law (PECR). Free key, 600 lookups every 5 minutes."},
+    {"env": "ABN_LOOKUP_GUID", "label": "Australian ABN Lookup", "test": "abn",
+     "url": "https://abr.business.gov.au/Tools/WebServices",
+     "help": "Australian leads: the business register - a sole trader is registered under the owner's own name. "
+             "Free; the GUID arrives by email after you register."},
     {"env": "ANTHROPIC_API_KEY", "label": "Claude (AI)", "test": "anthropic", "url": "https://console.anthropic.com/settings/keys",
      "help": "AI-written email drafts and preview copy (best quality)."},
     {"env": "GEMINI_API_KEY", "label": "Gemini (AI)", "test": "gemini", "url": "https://aistudio.google.com/app/apikey",
@@ -204,6 +212,21 @@ async def test_key(name: str, value: str, client: httpx.AsyncClient | None = Non
             if r.status_code == 200:
                 return True, "key works"
             return False, f"HTTP {r.status_code}: {r.text[:160]}"
+        if name == "companies_house":
+            r = await client.get("https://api.company-information.service.gov.uk/search/companies",
+                                 params={"q": "tesco", "items_per_page": 1}, auth=(value, ""))
+            return (True, "key works") if r.status_code == 200 else (False, f"HTTP {r.status_code}")
+        if name == "abn":
+            r = await client.get("https://abr.business.gov.au/json/MatchingNames.aspx",
+                                 params={"name": "telstra", "maxResults": 1, "guid": value, "callback": "cb"})
+            msg = r.text[r.text.find("(") + 1: r.text.rfind(")")] if "(" in r.text else r.text
+            try:
+                d = json.loads(msg or "{}")
+            except ValueError:
+                d = {}
+            if r.status_code == 200 and d.get("Names"):
+                return True, "GUID works"
+            return False, (d.get("Message") or f"HTTP {r.status_code}")[:160]
         if name == "firecrawl":
             # v2 account endpoint (v1 was retired in December 2026 and now answers HTTP 410)
             r = await client.get("https://api.firecrawl.dev/v2/team/credit-usage", headers={"Authorization": f"Bearer {value}"})

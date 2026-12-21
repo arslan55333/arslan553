@@ -26,6 +26,17 @@ _PATTERNS = [
     (re.compile(rf"\b(?i:meet)\s+(?:(?i:owner)\s+)?{_NAME}"), None),
     (re.compile(rf"\b(?i:my\s+name\s+is)\s+{_NAME}"), None),
 ]
+# Phase 7, Germany: the Impressum must name the owner / managing director (§ 5 DDG)
+_W_DE = r"[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?"
+_STOP_DE = (r"(?:Registergericht|Registernummer|Register|Telefon|Tel|E-Mail|Email|Fax|Anschrift|Sitz|Umsatzsteuer|USt|"
+            r"Handelsregister|Amtsgericht|Inhaltlich|Verantwortlich|Kontakt|Steuernummer|Berufsbezeichnung|"
+            r"Postanschrift|Mobil|Geschäftsführer|Inhaber|Vertreten|Haftung|Datenschutz|Impressum)\b")
+_NAME_DE = rf"({_W_DE}(?:\s+[A-Z]\.)?(?:\s+(?!{_STOP_DE}){_W_DE}){{1,2}})"
+_DE_ROLE = (r"(?i:gesch(?:ä|ae)ftsf(?:ü|ue)hr(?:er|erin|ung)|inhaber(?:in)?|vertretungsberechtigte[rn]?"
+            r"(?:\s+gesch(?:ä|ae)ftsf(?:ü|ue)hrer(?:in)?)?|vertreten\s+durch(?:\s+(?:den|die)\s+\w+)?)")
+_PATTERNS += [
+    (re.compile(rf"\b{_DE_ROLE}\s*[:\-–—,]?\s*(?:(?i:herrn?|frau|dr\.)\s+)*{_NAME_DE}"), "owner"),
+]
 _NOT_NAMES = {
     "contact us", "about us", "our team", "free estimate", "get started", "learn more", "read more",
     "privacy policy", "terms service", "united states", "call now", "home page", "service area",

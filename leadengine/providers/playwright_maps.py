@@ -142,6 +142,8 @@ REVIEWS_JS = r"""
     out.push({
       date: dateEl ? dateEl.innerText : (m ? m[0] : null),
       owner_response: !!card.querySelector('.CDe7pd') || /Response from the owner/i.test(t),
+      response_text: (() => { const r = card.querySelector('.CDe7pd'); if (r) return r.innerText.slice(0, 600);
+        const i = t.search(/Response from the owner/i); return i >= 0 ? t.slice(i, i + 600) : null; })(),
       rating: stars ? parseFloat((stars.getAttribute('aria-label') || '').replace(',', '.')) : null,
       text: textEl ? textEl.innerText.slice(0, 400) : null,
       author: author ? author.innerText.trim().slice(0, 60) : null,
@@ -660,6 +662,7 @@ def activity_payload(details: dict[str, Any]) -> dict[str, Any]:
         "recent_review_dates": details.get("recent_review_dates"),
         "last_review_at": last.isoformat() if last else None,
         "owner_response_rate": details.get("owner_response_rate"),
+        "owner_replies": details.get("owner_replies") or [],
         "review_count": details.get("review_count"),
         "rating": details.get("rating"),
     }

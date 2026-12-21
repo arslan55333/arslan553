@@ -58,6 +58,16 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
             return await run_ai_visibility(settings, sf, http, list(ctx.params.get("ids") or []),
                                            credits=CreditTracker(sf, settings), say=ctx.log)
 
+    async def owner_more(ctx: JobContext) -> dict[str, Any]:
+        from leadengine.enrich.owner_sources import find_owner
+
+        found = 0
+        async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
+            for bid in list(ctx.params.get("ids") or []):
+                res = await find_owner(settings, sf, http, int(bid), say=ctx.log)
+                found += bool(res.get("picked"))
+        return {"found": found}
+
     async def personal(ctx: JobContext) -> dict[str, Any]:
         from playwright.async_api import async_playwright
 
@@ -101,5 +111,5 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
         return {"rescored": len(rows)}
 
     return {"rescore": rescore, "replies": replies, "signals": signals, "mailwizz": mailwizz, "deliverability": deliverability,
-            "accuracy": accuracy, "owners": owners, "ai_visibility": ai_visibility, "video": video, "personal": personal,
+            "accuracy": accuracy, "owners": owners, "ai_visibility": ai_visibility, "video": video, "personal": personal, "owner_more": owner_more,
             "client_reports": client_reports, "learn": learn, "keywords": keywords}

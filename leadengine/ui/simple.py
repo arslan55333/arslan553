@@ -213,7 +213,7 @@ def lead_jobs(session, bid: int) -> list[Job]:
 JOB_WORDS = {"preview": "Building the free website preview", "outreach": "Writing the emails",
              "enrich": "Checking the lead (emails, website, Google Ads)", "send": "Sending emails",
              "discover": "Finding businesses", "replies": "Checking for replies", "mailwizz": "Talking to MailWizz",
-             "audit": "Building the audit report", "video": "Recording the video audit", "personal": "Building the personal page",
+             "audit": "Building the audit report", "video": "Recording the video audit", "personal": "Building the personal page", "owner_more": "Looking for the owner's name",
              "rank_matrix": "Searching Google Maps for the Rank Matrix"}
 
 
@@ -460,7 +460,7 @@ def register(app, ctx: dict[str, Any]) -> None:
                 return RedirectResponse("/my-leads", status_code=303)
             repo = Repository(s)
             enr = {k: (e.payload if (e := repo.latest_enrichment(bid, k, fresh_only=False)) else None)
-                   for k in ("website", "ads", "preview", "outreach", "landing", "owners", "video", "personal", "night_check", "ai_visibility",
+                   for k in ("website", "ads", "preview", "outreach", "landing", "owners", "video", "personal", "night_check", "owner_sources", "ai_visibility",
                              "citations")}
             status = crm.current_status(s, bid)
             replies = list(s.scalars(select(InboundReply).where(InboundReply.business_id == bid)
@@ -570,6 +570,11 @@ def register(app, ctx: dict[str, Any]) -> None:
     @app.post("/my-leads/{bid}/video")
     def lead_simple_video(bid: int):
         jobs.enqueue(sf, "video", {"ids": [bid]})
+        return RedirectResponse(f"/my-leads/{bid}", status_code=303)
+
+    @app.post("/my-leads/{bid}/owner")
+    def lead_simple_owner(bid: int):
+        jobs.enqueue(sf, "owner_more", {"ids": [bid]})
         return RedirectResponse(f"/my-leads/{bid}", status_code=303)
 
     @app.post("/my-leads/{bid}/personal")
