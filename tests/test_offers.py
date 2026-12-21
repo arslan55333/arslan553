@@ -115,3 +115,46 @@ def test_scan_skips_chains_and_shared_websites_before_deep_checks(settings, sess
     assert names == ["New Ads Plumber", "Acme Plumbing Chelsea", "Tiny Pipes"] and out.shortlisted == 3
     assert any("skipped 1 chain / franchise listing(s) before deep checks: roto-rooter" in m for m in log)
     assert any("1 listing(s) share a website" in m for m in log)
+
+
+# ── best email: never a legal / privacy mailbox ──────────────────────
+def test_legal_and_privacy_mailboxes_are_never_the_best_email():
+    from leadengine.enrich.emails.filters import is_non_contact
+    from leadengine.enrich.emails.finder import EmailReport, FoundEmail
+
+    for e in ("privacy.policy@rotorooter.com", "privacy@acme.com", "legal@acme.com", "dmca@acme.com",
+              "investors@acme.com", "ada-compliance@acme.com", "opt-out@acme.com", "sms@rotorooter.com"):
+        assert is_non_contact(e), e
+    for e in ("info@acme.com", "adam@acme.com", "office@acme.com", "security@alarmco.com", "policyholder@ins.com"):
+        assert not is_non_contact(e), e
+    rep = EmailReport("https://acme.com", emails=[
+        FoundEmail("privacy.policy@acme.com", 85, "mailto on legal page", "mailto", None, False, False, True),
+        FoundEmail("info@acme.com", 70, "mailto on contact page", "mailto", None, False, True, True)])
+    assert rep.best.email == "info@acme.com"
+
+
+def test_cached_privacy_best_email_is_replaced_and_old_leads_repaired(settings, session_factory):
+    from leadengine.db.repo import Repository
+    from leadengine.models import BusinessRecord
+    from leadengine.service import EmailRunSummary, LeadService
+
+    svc = LeadService(settings, session_factory, None)
+    payload = {"reachable": True, "best": {"email": "privacy.policy@acme.com", "confidence": 85},
+               "emails": [{"email": "privacy.policy@acme.com", "confidence": 85, "is_guess": False, "is_role": False,
+                           "source": "mailto on legal page", "method": "mailto", "source_url": None},
+                          {"email": "info@acme.com", "confidence": 70, "is_guess": False, "is_role": True,
+                           "source": "mailto on contact page", "method": "mailto", "source_url": None}]}
+    with session_factory() as s:
+        repo = Repository(s)
+        a = repo.upsert_business(BusinessRecord(name="Acme", provider="t", provider_id="a", website="https://acme.com"))
+        svc._store_emails(repo, a, payload, EmailRunSummary())
+        assert a.best_email == "info@acme.com" and a.email_confidence == 70
+        b = repo.upsert_business(BusinessRecord(name="Old", provider="t", provider_id="b", website="https://old.com"))
+        repo.save_emails(b.id, [{"email": "legal@old.com", "confidence": 80, "is_guess": False},
+                                {"email": "office@old.com", "confidence": 60, "is_guess": False}])
+        b.best_email, b.email_confidence = "legal@old.com", 80                # saved before the rule existed
+        s.commit()
+        bid = b.id
+    svc.rescore([bid])
+    with session_factory() as s:
+        assert s.get(Business, bid).best_email == "office@old.com"

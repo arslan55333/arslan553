@@ -43,6 +43,14 @@ ROLE_LOCALS = (
     "mail", "inquiries", "inquiry", "enquiries", "billing", "accounts", "customerservice", "orders", "jobs",
     "careers", "hr", "marketing", "media", "press", "webmaster", "reception", "frontdesk",
 )
+# Mailboxes for lawyers, privacy requests or investors: real, but never the address to pitch a website to.
+# (A live run picked privacy.policy@rotorooter.com as the "best" email.) Kept in the list, never the best one.
+NON_CONTACT_WORDS = frozenset({
+    "privacy", "legal", "policy", "policies", "compliance", "dmca", "copyright", "trademark", "gdpr", "ccpa",
+    "dpo", "dataprotection", "dataprivacy", "accessibility", "ada", "subpoena", "subpoenas", "lawsuit", "litigation",
+    "ethics", "whistleblower", "investor", "investors", "ir", "fraud", "terms", "tos", "optout",
+    "opt", "consent", "cookies", "cookie", "sms", "tcpa",
+})
 _HEX_RE = re.compile(r"^[0-9a-f]{12,}$")
 _LOCAL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9])?$")
 
@@ -80,6 +88,14 @@ def is_junk_domain(domain: str) -> bool:
 def is_role(email: str) -> bool:
     local = re.sub(r"[^a-z]", "", local_of(email))
     return any(local == r or local.startswith(r) for r in ROLE_LOCALS)
+
+
+def is_non_contact(email: str) -> bool:
+    """privacy@, legal@, privacy.policy@, dmca@, investors@, ada-compliance@ ... (not for outreach)."""
+    local = local_of(email)
+    words = [w for w in re.split(r"[._+-]", local) if w]
+    return any(w in NON_CONTACT_WORDS for w in words) or local.startswith(
+        ("privacy", "legal", "dataprivacy", "dataprotection", "compliance", "dmca", "copyright", "gdpr", "ccpa"))
 
 
 def is_free_mail(email: str) -> bool:

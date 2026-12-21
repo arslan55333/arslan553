@@ -135,7 +135,7 @@ EXPECTED: dict[str, set[str]] = {
     "smithelectric.com": {"john@smithelectric.com"},
     "sentry-site.com": {"hello@sentry-site.com"},
     "js-email.com": {"info@js-email.com"},
-    "privacy-only.com": {"privacy@privacy-only.com"},
+    "privacy-only.com": set(),          # privacy@ is still listed, but a legal / privacy mailbox is never "best"
     "redirect-site.com": {"info@newbrand.com"},
     "noemail-carpet.com": set(),
     "ssl-broken.com": {"sales@ssl-broken.com"},

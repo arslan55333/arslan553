@@ -632,7 +632,12 @@ class LeadService:
             "reachable": payload.get("reachable"), "ssl_error": payload.get("ssl_error"),
             "redirected_to": payload.get("redirected_to"), "pages": payload.get("pages_crawled"),
             "facebook": payload.get("facebook_urls")}, ttl_days=self.settings.ttl("website"), source="crawler")
+        from leadengine.enrich.emails.filters import is_non_contact
+
         best = payload.get("best")
+        if best and is_non_contact(best["email"]):      # cached from before the legal / privacy mailbox rule
+            best = next((e for e in emails if not e["is_guess"] and (e["confidence"] or 0) >= 30
+                         and not is_non_contact(e["email"])), None)
         people = payload.get("people") or []
         if people and not biz.owner_name:
             biz.owner_name = people[0]["name"]
@@ -642,8 +647,11 @@ class LeadService:
             biz.email_status = (best.get("verification") or {}).get("status")
             summary.with_email += 1
             summary.valid += biz.email_status == "valid"
-        elif any(e["is_guess"] for e in emails):
-            summary.guesses_only += 1
+        else:
+            if biz.best_email and is_non_contact(biz.best_email):
+                biz.best_email = biz.email_confidence = biz.email_status = None
+            if any(e["is_guess"] for e in emails):
+                summary.guesses_only += 1
         summary.rows.append({"name": biz.name, "website": biz.website, "best": best, "owner": biz.owner_name,
                              "others": [e for e in emails if not best or e["email"] != best["email"]][:3],
                              "reachable": payload.get("reachable")})
@@ -1015,9 +1023,16 @@ class LeadService:
             dups = duplicate_groups(everyone)
             doms = repo.latest_enrichments(ids, "domain")
             places_cache: dict[str | None, set[str]] = {}
+            from leadengine.enrich.emails.filters import is_non_contact
             for biz in businesses:
                 fill_location(biz)
                 fix_ad_website(repo, biz)
+                if biz.best_email and is_non_contact(biz.best_email):    # e.g. privacy.policy@ saved earlier
+                    nxt = next((e for e in repo.emails_for(biz.id) if not e.is_guess and (e.confidence or 0) >= 30
+                                and not is_non_contact(e.email)), None)
+                    biz.best_email = nxt.email if nxt else None
+                    biz.email_confidence = nxt.confidence if nxt else None
+                    biz.email_status = nxt.verification if nxt else None
                 if biz.zip_code not in places_cache:
                     places_cache[biz.zip_code] = _places_near(biz.zip_code)
                 d = (biz.domain or "").removeprefix("www.")

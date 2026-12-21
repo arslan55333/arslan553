@@ -13,6 +13,7 @@ from leadengine.enrich.emails.extract import Candidate, extract_candidates
 from leadengine.enrich.emails.filters import (
     domain_of,
     is_free_mail,
+    is_non_contact,
     is_role,
     local_of,
     reject_reason,
@@ -59,7 +60,7 @@ class EmailReport:
 
     @property
     def best(self) -> FoundEmail | None:
-        real = [e for e in self.emails if not e.is_guess and e.confidence >= 30]
+        real = [e for e in self.emails if not e.is_guess and e.confidence >= 30 and not is_non_contact(e.email)]
         return real[0] if real else None
 
     def as_dict(self) -> dict[str, Any]:
@@ -159,6 +160,9 @@ class EmailFinder:
                 break
         label = ("on Facebook page" if best_cand.method == "facebook"
                  else f"{best_cand.method} on {_page_label(best_page)}")
+        if is_non_contact(email):          # legal / privacy mailbox: keep it listed, never pick it for outreach
+            score = min(score, 15)
+            label = f"{label} - legal / privacy mailbox, not for outreach"
         return FoundEmail(email, max(0, min(100, score)), label, best_cand.method, best_page.final_url,
                           False, is_role(email), own, pages=pages)
 
