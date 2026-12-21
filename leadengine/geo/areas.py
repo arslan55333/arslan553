@@ -84,3 +84,47 @@ def resolve_area(text: str, *, max_zips: int = 80) -> Area:
                         _cut_note(len(allz), max_zips))
         return Area([], raw, [f"couldn't find {place}" + (f", {state}" if state else "") + " - try a ZIP"])
     return Area([], raw, ["type a ZIP, a city (Dallas, TX), a county (Dallas County, TX) or a state"])
+
+
+# ── Elite Phase 1: area picker ───────────────────────────────────────
+def pick_zips(text: str, *, max_zips: int = 80, order: str = "population", weights=None) -> Area:
+    """Like ``resolve_area``, but ``order="money"`` keeps the ZIPs with the best home-service money score
+    (instead of the biggest ones) when the area has more ZIPs than ``max_zips``."""
+    if order != "money":
+        return resolve_area(text, max_zips=max_zips)
+    from leadengine.geo.housing import money_score
+
+    every = resolve_area(text, max_zips=300)
+    if len(every.zips) <= 1:
+        return every
+    scored = sorted(every.zips, key=lambda z: -((money_score(z, weights) or {}).get("score") or -1))
+    notes = [n for n in every.notes if "biggest first" not in n]
+    if len(scored) > max_zips:
+        notes.append(f"{len(scored)} ZIP codes in this area - searching the {max_zips} with the best money score")
+    return Area(scored[:max_zips], every.label, notes)
+
+
+def zip_card(zip_code: str, *, weights=None, nearby_km: float | None = None, max_nearby: int = 8) -> dict | None:
+    """Everything the area picker shows for one ZIP: people and homes, Census housing facts, the cities / towns
+    covering it, the money score, and nearby ZIPs (each with its own money score)."""
+    from leadengine.geo.housing import housing, money_score, places_in_zip
+
+    d = zip_directory()
+    z = d.get(zip_code)
+    if z is None:
+        return None
+    h = housing(z.zip)
+    radius = nearby_km or max(5.0, z.radius_km * 3)
+    near = []
+    for other, km in d.nearby(z.lat, z.lng, radius):
+        if other.zip == z.zip or (other.population or 0) < 500:     # skip post-office / single-building ZIPs
+            continue
+        m = money_score(other.zip, weights) or {}
+        near.append({"zip": other.zip, "label": other.label, "km": round(km, 1), "population": other.population,
+                     "money": m.get("score"), "money_label": m.get("label", "")})
+        if len(near) >= max_nearby:
+            break
+    return {"zip": z.zip, "label": z.label, "city": z.city, "state": z.state, "lat": z.lat, "lng": z.lng,
+            "radius_km": round(z.radius_km, 2), "land_sqmi": z.land_sqmi, "population": z.population,
+            "households": z.households, "income": z.median_household_income,
+            "housing": h, "places": places_in_zip(z.zip), "money": money_score(z.zip, weights), "nearby": near}

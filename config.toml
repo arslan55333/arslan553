@@ -115,6 +115,15 @@ call_rate = 0.25          # "money on the table" assumptions: share of clicks th
 close_rate = 0.3          # ... and share of calls that become a job
 people_per_household = 2.5
 
+# Area picker "money score" (0-100) for home services, from bundled Census data (no key). Each part is a
+# national percentile; these are the weights of each part (0 = ignore it). See USER_GUIDE "Area picker".
+[area_money]
+owners = 25               # share of homes lived in by their owners (owners pay for repairs)
+houses = 20               # share of detached single-family houses
+old_homes = 25            # share of homes built before 1980 (old pipes, roofs, wiring)
+income = 15               # median household income
+home_value = 15           # median home value
+
 # Google reviews audit: negative reviews, unanswered ones (+ suggested replies), reply rate, review speed, themes
 [reviews]
 scope = "targets"         # which scanned businesses get it: targets (ads + weak/no site) | shortlist | off
