@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 19:15 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 19:42 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -35,12 +35,13 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 | `claude/phase-2-lead-types` | phase-1 | Elite Phase 2 — done, waiting for his test |
 | `claude/phase-3-rank-matrix` | phase-2 | Elite Phase 3 — done, waiting for his test |
 | `claude/phase-5-citations` | phase-3 | Elite Phase 5 — done (Engine v2 + Bank), waiting for his test |
-| `claude/phase-4-video-v2` | phase-5 | Elite Phase 4 — video v2 done (his own voice / intro clip plug in later). **Newest branch — test this one** |
+| `claude/phase-4-video-v2` | phase-5 | Elite Phase 4 — video v2 done (his own voice / intro clip plug in later). **The one he is testing now (21 Dec)** |
+| `claude/phase-7-global` | phase-4 | **Current work** — Phase 7: other countries + personal page per lead + more (see section 6) |
 
 **Fresh sandbox setup:**
 ```
 git clone https://github.com/arslan55333/arslan553 && cd arslan553
-git checkout claude/phase-4-video-v2          # the newest branch in the table above
+git checkout claude/phase-7-global            # the newest branch in the table above
 python3 -m venv ../venv && ../venv/bin/pip install -e ".[dev]" ruff
 ../venv/bin/python -m playwright install chromium
 ../venv/bin/python -m pytest -q               # 374+ tests, about 4 minutes
@@ -234,6 +235,28 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 - ✅ Live: A&E NYC Plumbing — top 3 in 11 of 25, 5 underdogs (Brooklyn Emergency Plumbing Co: 56 reviews vs 145).
 - Not built yet: the optional weekly re-check with a trend (the old Rank map watch still works for one keyword).
 
+### Phase 7 — Other countries + personal page per lead (asked 21 Dec 2026, branch `claude/phase-7-global`)
+Owner's words: build for UK, Canada, Germany, Australia too; a personal page per lead; find more (free / open-source
+tools) — only verified facts, no guesses. He said: SKIP "reviews per month" and SKIP "learning from results" for now.
+Plan (in this order; tick in the Live log):
+1. Countries foundation: country per search (Google Maps `gl`), international phone numbers, postal codes from
+   GeoNames (CC BY, commercial use allowed), area picker outside the US, email-law guard per country:
+   - US: CAN-SPAM (already).  - UK (PECR): email OK to limited companies / LLPs; sole traders + ordinary partnerships
+     need consent → no cold email to them (ICO).  - Germany (UWG §7(2) Nr. 2): email ads need prior express consent,
+     B2B too → no cold email; postal letters are allowed in principle (IHK) → print letter with QR to the personal page.
+   - Canada (CASL) + Australia (Spam Act Sch. 2 cl. 4): only an address published on the business's OWN site, with no
+     "no unsolicited email" note, message about their business; keep the page URL as proof (CRTC/FCA CompuFinder:
+     directories don't count).
+2. Personal page per lead: one link = video + Google Maps position + top problems + free design + "book a call";
+   tracks opened / video watched % / clicks; German version for DE.
+3. Primary-category check (Whitespark 2026: primary category = #1 factor) + existing category gap on the Simple lead
+   page, in emails and video; night rank check (Whitespark 2026: "open at time of search" = #5) — re-run the Rank
+   Matrix at the lead's local evening; fake listings above them in the video.
+4. Owner names: German Impressum (§5 DDG requires the owner/managing director name), UK Companies House officers
+   (free key, 600 requests / 5 min), Australian ABN Lookup (free GUID; sole traders' legal name), review-reply
+   signatures, BBB "Business Management" (US/CA).
+5. Daily backup (DB + settings, keep 7) and a safe Update button.
+
 ### Phase 4 — Personal audit video v2
 ✅ Built (21 Dec 2026, branch `claude/phase-4-video-v2`): `leadengine/preview/video_v2.py`, Settings → Video settings →
 Style (New / Old), lead page GIF + “Email code”. Demo for A&E NYC Plumbing: 37.9 s. Plan as agreed:
@@ -318,4 +341,5 @@ Style (New / Old), lead page GIF + “Email code”. Demo for A&E NYC Plumbing: 
 | 2026-12-21 14:59 | Phase 5 step 6 — docs (USER_GUIDE, PROGRESS, status), full test run + lint, push, report | Done — docs (USER_GUIDE 'Deep citation check + Citation Bank', PROGRESS, status); full suite 430 passed (3.8 min); no new lint issues |
 | 2026-12-21 15:21 | Phase 4 (branch claude/phase-4-video-v2, built on phase-5) — video v2 demo: Loom-style 1280x720 (title → Google Maps underdog → their website with cursor, hand-drawn circles, zoom → phone / PageSpeed → free preview on a phone → soft ending), GIF thumbnail for emails; owner's voice + intro clip plug in later | Phase 4 video v2 done: Loom-style 1280x720 (title, Google Maps underdog, their site with cursor + circles, phone/speed, preview on a phone, ending), GIF + email code on the lead page, Style setting (new/old), no-ffmpeg fallback; only claims the live page confirms (Google stars picture case). Website check fix: captcha pages (LiteSpeed/Cloudflare) are read with the browser or marked 'bot check' (topplumbernyc.com 77 wrong -> 96). 436 tests pass |
 | 2026-12-21 19:06 | Phase 4: tests for video v2 + the bot-check fix, docs (USER_GUIDE 4b, PROGRESS, status), full run, push | Done — 436 tests pass (4.3 min); no new lint issues |
+| 2026-12-21 19:42 | **Now:** Phase 7 (branch claude/phase-7-global, built on phase-4): research done (country email laws, registries, GeoNames, other tools); building step 1 countries foundation | running |
 | next | Waiting on the owner: (1) test claude/phase-4-video-v2 on the laptop, (2) 1-2 min voice recording + optional hello clip, (3) yes/no for the Citation Builder, (4) DataForSEO yes/no (Phase 6). Optional work while waiting: Rank Matrix weekly re-check with a trend; owner name from 3 sources; citation mining from the top-10 competitors | Not started |
