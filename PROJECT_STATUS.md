@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 20:02 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 20:04 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -36,7 +36,7 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 | `claude/phase-3-rank-matrix` | phase-2 | Elite Phase 3 — done, waiting for his test |
 | `claude/phase-5-citations` | phase-3 | Elite Phase 5 — done (Engine v2 + Bank), waiting for his test |
 | `claude/phase-4-video-v2` | phase-5 | Elite Phase 4 — video v2 done (his own voice / intro clip plug in later). **The one he is testing now (21 Dec)** |
-| `claude/phase-7-global` | phase-4 | **Current work** — Phase 7: other countries + personal page per lead + more (see section 6) |
+| `claude/phase-7-global` | phase-4 | Phase 7 done (countries + email law, personal page, night check, owner sources, backup). **Newest branch** |
 
 **Fresh sandbox setup:**
 ```
@@ -62,7 +62,8 @@ Push after every finished step and add a line to the Live log, so the next sessi
 | `claude/phase-2-lead-types` | Elite Phase 2 (lead types by offer). Built on top of `claude/phase-1-area-picker`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 3 |
 | `claude/phase-3-rank-matrix` | Elite Phase 3 (Rank Matrix + Underdog). Built on top of `claude/phase-2-lead-types`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 5 |
 | `claude/phase-5-citations` | Elite Phase 5 (Citation Engine v2 + Citation Bank). Built on top of `claude/phase-3-rank-matrix`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 4 |
-| `claude/phase-4-video-v2` | Elite Phase 4 (video audit v2 + website bot-check fix). Built on top of `claude/phase-5-citations`, so it has everything above | ✅ Done 21 Dec 2026 — 436 tests pass — waiting for your test (newest: test this one) |
+| `claude/phase-4-video-v2` | Elite Phase 4 (video audit v2 + website bot-check fix). Built on top of `claude/phase-5-citations`, so it has everything above | ✅ Done 21 Dec 2026 — the owner is testing this one now |
+| `claude/phase-7-global` | Elite Phase 7 (UK / CA / AU / DE + email law, personal page, night check, owner sources, daily backup). Built on top of `claude/phase-4-video-v2` | ✅ Done 21 Dec 2026 — waiting for his test (after phase-4) |
 
 **Rule:** new work always goes on a test branch. It joins the live tool only after you test it and say OK.
 
@@ -138,6 +139,8 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 8 | Laptop RAM, GPU (NVIDIA or not) and free disk space (it was 1.9 GB) | Voice speed, parallel work |
 | 9 | 5 good and 5 bad leads from your test | Tune the score to your taste |
 | 10 | DataForSEO: yes or no (paid) | Phase 6 only |
+| 11 | Settings → Your details: booking link (Calendly / Cal.com) and sender email | The personal page's button |
+| 12 | Optional free keys: COMPANIES_HOUSE_API_KEY (UK), ABN_LOOKUP_GUID (Australia) | Owner names + UK email rule |
 
 ---
 
@@ -149,6 +152,8 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 - Video v2 on Windows (built and tested on Linux; same Playwright + ffmpeg as the old video).
 - YouTube boxes inside a lead's website show black in Claude's sandbox (YouTube is blocked there); on your laptop they load.
 - **Show neighborhoods** on the Find page (OpenStreetMap is blocked inside Claude's sandbox; tested with a fake server).
+- Phase 7: Companies House / ABN Lookup / BBB calls (tested with answers shaped like the official APIs, no live keys);
+  a real search outside the US; the night check at 9 pm their time; time zones on Windows (tzdata).
 
 ---
 
@@ -235,7 +240,7 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 - ✅ Live: A&E NYC Plumbing — top 3 in 11 of 25, 5 underdogs (Brooklyn Emergency Plumbing Co: 56 reviews vs 145).
 - Not built yet: the optional weekly re-check with a trend (the old Rank map watch still works for one keyword).
 
-### Phase 7 — Other countries + personal page per lead (asked 21 Dec 2026, branch `claude/phase-7-global`)
+### Phase 7 — Other countries + personal page per lead (✅ built 21 Dec 2026, branch `claude/phase-7-global`)
 Owner's words: build for UK, Canada, Germany, Australia too; a personal page per lead; find more (free / open-source
 tools) — only verified facts, no guesses. He said: SKIP "reviews per month" and SKIP "learning from results" for now.
 Plan (in this order; tick in the Live log):
@@ -308,6 +313,23 @@ Style (New / Old), lead page GIF + “Email code”. Demo for A&E NYC Plumbing: 
 
 ---
 
+### Facts checked for Phase 7 (21 Dec 2026, official sources)
+- UK ICO (PECR B2B guidance): the electronic-mail rule doesn't apply to corporate subscribers (companies, LLPs,
+  Scottish partnerships); sole traders + other partnerships = individual subscribers (consent / soft opt-in).
+- Germany: UWG § 7 (2) Nr. 2 (gesetze-im-internet.de) - email advertising needs prior express consent; IHK pages:
+  B2B too, B2B calls need at least presumed consent, letters ("Briefwerbung") allowed in principle.
+- Canada: CRTC CASL guidance + CompuFinder (FCA): conspicuous publication, no "no CEM" statement, relevant to role;
+  not for addresses mined from third-party directories.
+- Australia: Spam Act 2003 Sch. 2 cl. 4 (consent from conspicuous publication) and s. 22 (harvested lists only
+  prohibited in connection with messages that break s. 16).
+- Companies House API: free key, 600 requests / 5 minutes. ABN Lookup web services: free, GUID by email.
+- § 5 DDG (Germany, since 14 May 2024): Impressum must name the owner / legal representative, email + phone.
+- GeoNames postal codes: CC BY, commercial use allowed. Whitespark LSRF 2026: primary category #1, open at time of
+  search #5. Chatterbox Multilingual: MIT, 23 languages incl. German.
+- Comparable paid features: Sendspark (AI voice says the name, personal landing page, watch analytics), lemlist
+  (personalized images / landing pages), HighLevel Prospecting ($29/month premium: audit report with listings,
+  reviews, GBP, rankings heatmap). Our tool now has the landing page + watch analytics; voice waits for his recording.
+
 ## 9. Live log (newest last)
 
 | Time (PKT) | Step | Result |
@@ -345,5 +367,6 @@ Style (New / Old), lead page GIF + “Email code”. Demo for A&E NYC Plumbing: 
 | 2026-12-21 19:49 | Phase 7 step 2: personal page per lead (video + Maps + problems + free design + book a call; tracking; German version) + printed letter for Germany | Phase 7 step 2 done: personal page per lead (video, Maps position, real problems, categories incl. primary check, free design, booking button; tracking of opens / video watched % / clicks; emails link to it; German page + A4 letter PDF with QR code for Germany). Live: A&E NYC Plumbing page built with all 5 sections |
 | 2026-12-21 19:53 | Phase 7 step 3: night rank check (open at time of search), fake listings + category gap in video/email | Phase 7 step 3 done: night rank check (same searches at 9 pm their time, delayed job, day vs night table line + who moves up at night), category line (primary category vs top 3) + night line in emails, fake + night lines on the personal page |
 | 2026-12-21 19:58 | Phase 7 step 4: owner names - German Impressum, UK Companies House, Australian ABN Lookup, review-reply signatures, BBB | Phase 7 step 4 done: owner names - review-reply signatures, UK Companies House directors (also unlocks UK email for Ltd/LLP), Australian ABN Lookup (sole trader = owner's name), BBB Business Management (US/CA), German Impressum. Keys: COMPANIES_HOUSE_API_KEY, ABN_LOOKUP_GUID (free). Registry calls tested with recorded-shape fake answers, not live (no keys in the sandbox) |
-| 2026-12-21 20:02 | **Now:** Phase 7 step 5: daily backup + safe update, then docs, full run, push, report | running |
+| 2026-12-21 20:02 | Phase 7 step 5: daily backup + safe update, then docs, full run, push, report | Phase 7 step 5 done: daily backup (DB + keys + settings, keep 7) + Settings -> Backups & newer versions (read-only GitHub list). Docs: USER_GUIDE 4c/4d, PROGRESS, status facts |
+| 2026-12-21 20:04 | **Now:** Phase 7: full test run, push, report | running |
 | next | Waiting on the owner: (1) test claude/phase-4-video-v2 on the laptop, (2) 1-2 min voice recording + optional hello clip, (3) yes/no for the Citation Builder, (4) DataForSEO yes/no (Phase 6). Optional work while waiting: Rank Matrix weekly re-check with a trend; owner name from 3 sources; citation mining from the top-10 competitors | Not started |

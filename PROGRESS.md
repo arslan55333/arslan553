@@ -2,7 +2,8 @@
 
 ## Current Status
 - Current phase: **all phases (0–10) + Rounds 2–5 built and self-tested**. Remaining: owner's live runs on a real PC/network (see "Next Steps").
-- Latest: Elite Phase 4 (21 Dec 2026, branch `claude/phase-4-video-v2`, built on Phase 5): video audit v2 + website bot-check fix. The owner's own voice and intro clip plug in later.
+- Latest: Elite Phase 7 (21 Dec 2026, branch `claude/phase-7-global`, built on Phase 4): UK / Canada / Australia / Germany + email law per country, personal page per lead, night check, owner sources, daily backup.
+- Before: Elite Phase 4 (21 Dec 2026, branch `claude/phase-4-video-v2`, built on Phase 5): video audit v2 + website bot-check fix.
 - Before: Elite Phase 5 (21 Dec 2026, branch `claude/phase-5-citations`): Citation Engine v2 + Citation Bank — see PROJECT_STATUS.md.
 - Before: Elite Phase 3 (21 Dec 2026, branch `claude/phase-3-rank-matrix`): Rank Matrix + Underdog.
 - Before: Elite Phase 2 (21 Dec 2026, branch `claude/phase-2-lead-types`): lead types by offer.
@@ -55,6 +56,21 @@
 - [x] Phase 10 — Hardening & polish (self-tested; CI on Linux + Windows)
 
 ## Phase Log (newest first)
+### Elite Phase 7 — Other countries + personal page per lead (2026-12-21, branch `claude/phase-7-global`)
+
+| What | Proof |
+|---|---|
+| UK / Canada / Australia / Germany: 18,640 postal codes (GeoNames, CC BY) work as ZIPs; Find page Country; Maps `gl` per country; addresses per country | tests/test_countries.py |
+| Cold-email law per country on approve + send + lead page (PECR, CASL, Spam Act, UWG §7); "no unsolicited email" notes on pages (EN + German Impressum wording) | tests/test_countries.py (official sources in USER_GUIDE 4c) |
+| Personal page per lead (video, Maps case, live-checked problems, categories incl. primary check, design, booking button) + tracking (open, video 25/50/90 %, booking, design) ; emails link to it | tests/test_personal_page.py; live A&E NYC Plumbing page (5 sections) |
+| Germany: German page + A4 letter PDF with QR code (segno, BSD) | tests/test_personal_page.py |
+| Night check: same Rank Matrix cells at 9 pm local time (delayed jobs), day vs night, who moves up | tests/test_rank_matrix.py |
+| Emails: primary-category / category-gap line, night line | tests/test_rank_matrix.py, test_outreach |
+| Owner names: review-reply signatures, Companies House directors, ABN Lookup sole traders, BBB management, German Impressum | tests/test_owner_sources.py (registry answers faked in the shape of the official APIs; not run live - no keys in the sandbox) |
+| Daily backup + newer-versions list | tests/test_backup.py |
+
+Not built yet: money score outside the US (needs each country's census data), German video captions / voice.
+
 ### Elite Phase 4 — Video audit v2 (2026-12-21, branch `claude/phase-4-video-v2`)
 
 | What | Proof |

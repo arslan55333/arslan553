@@ -720,6 +720,49 @@ Settings → Video settings → **Style**: *New* (this video) or *Old* (the 60-s
 
 ---
 
+## 4c. 🌍 Other countries: UK, Canada, Australia, Germany (Phase 7)
+
+**Find leads → Country.** Outside the US type a postal code (UK `M1` or `M1 1AE`, Canada `M5V`, Australia `2000`,
+Germany `10115`), several codes, a town (`Manchester`, `Toronto`, `München`) or `near 2000 5 km`. Postal codes come
+from GeoNames (free, CC BY). The money score is US-only for now (it uses US Census data).
+
+**Cold email is not the same everywhere.** The tool checks the law of the lead's country when you approve an email
+and again right before it is sent. The lead page shows the result under the name.
+
+| Country | Rule (official source) | What the tool does |
+|---|---|---|
+| US | CAN-SPAM | as before (your postal address + unsubscribe) |
+| UK | PECR (ICO): the email rule does not apply to limited companies / LLPs; sole traders and ordinary partnerships count as individuals → consent needed | email only when the lead is a Ltd / LLP / PLC (name, or Companies House) |
+| Canada | CASL (CRTC): implied consent only when the business published the address itself, with no "no unsolicited email" note, and the message is about their business; directories don't count (Federal Court of Appeal, CompuFinder) | only emails found on their own website; the page is kept as proof |
+| Australia | Spam Act 2003, Schedule 2 clause 4: same idea (inferred consent from conspicuous publication) | same as Canada |
+| Germany | UWG § 7 (2) Nr. 2: email advertising needs prior express consent - also to businesses | no cold email; **printed letter** (allowed in principle, IHK) with a QR code to the personal page |
+
+> **Urdu:** Germany mein bina ijazat business ko bhi email bhejna mana hai - wahan tool email block karta hai aur
+> chhapne wala khat (letter PDF) banata hai. UK mein sirf Ltd / LLP companies ko email ja sakti hai.
+
+## 4d. 🧾 Personal page per lead (Phase 7)
+
+Lead page → **Make personal page**. One link with only real data: the video, where they show on Google Maps (the
+clearest smaller competitor above them + "top 3 in X of Y searches"), the problems the video checked on their live
+page, their Google categories next to the top 3, the free design, and one button (your booking link from Settings →
+Your details, else "reply to my email"). Germany: German page + **Letter (PDF)**.
+When it is online, emails use this page as the link. Opens, "watched 25 / 50 / 90 % of the video", the booking
+button and the design link show up in **Do this now**.
+
+**🌙 Night check** (Rank Matrix card): the same Google Maps searches at 9 pm their local time, day vs night side by
+side. (Whitespark's 2026 survey of local SEO experts ranks "business is open at the time of search" #5 for the map
+pack - the tool measures what really happens for this lead.) The tool must be running at that time.
+
+**👤 Find owner name**: signatures in their replies to Google reviews, UK Companies House directors (free key),
+Australian ABN Lookup (free GUID; a sole trader's registered name is the owner's), their BBB profile ("Business
+Management"), German Impressum (the law requires the owner / managing director's name). Each name shows where it came
+from.
+
+**💾 Settings → Backups & newer versions**: one backup a day (leads + keys + settings, newest 7 kept) and the newest
+test versions on GitHub with a download link.
+
+---
+
 ## 5. Email drafts (sirf drafts, kuch send nahi hota)
 
 On the lead page click **Write email drafts**, or run:
