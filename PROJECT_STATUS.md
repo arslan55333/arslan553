@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 14:46 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 14:48 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -33,12 +33,13 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 | `claude/phase-0-firecrawl-v2` | 10x | Elite Phase 0 |
 | `claude/phase-1-area-picker` | phase-0 | Elite Phase 1 — done, waiting for his test |
 | `claude/phase-2-lead-types` | phase-1 | Elite Phase 2 — done, waiting for his test |
-| `claude/phase-3-rank-matrix` | phase-2 | Elite Phase 3 — done, waiting for his test. **Newest branch** |
+| `claude/phase-3-rank-matrix` | phase-2 | Elite Phase 3 — done, waiting for his test |
+| `claude/phase-5-citations` | phase-3 | **Current work** (Elite Phase 5; Phase 4 waits for his voice recording). Newest branch |
 
 **Fresh sandbox setup:**
 ```
 git clone https://github.com/arslan55333/arslan553 && cd arslan553
-git checkout claude/phase-3-rank-matrix        # the newest branch in the table above
+git checkout claude/phase-5-citations         # the newest branch in the table above
 python3 -m venv ../venv && ../venv/bin/pip install -e ".[dev]" ruff
 ../venv/bin/python -m playwright install chromium
 ../venv/bin/python -m pytest -q               # 374+ tests, about 4 minutes
@@ -57,7 +58,8 @@ Push after every finished step and add a line to the Live log, so the next sessi
 | `claude/phase-0-firecrawl-v2` | Elite Phase 0 (Firecrawl moved to v2) + this file. Built on top of `claude/leadengine-10x` | Firecrawl part done and live-tested with your key; 374 tests pass — waiting for your test |
 | `claude/phase-1-area-picker` | Elite Phase 1 (area picker + money score). Built on top of `claude/phase-0-firecrawl-v2`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 2 |
 | `claude/phase-2-lead-types` | Elite Phase 2 (lead types by offer). Built on top of `claude/phase-1-area-picker`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 3 |
-| `claude/phase-3-rank-matrix` | Elite Phase 3 (Rank Matrix + Underdog). Built on top of `claude/phase-2-lead-types`, so it has everything above | ✅ Done 21 Dec 2026 — waiting for your test (newest: test this one) |
+| `claude/phase-3-rank-matrix` | Elite Phase 3 (Rank Matrix + Underdog). Built on top of `claude/phase-2-lead-types`, so it has everything above | ✅ Done 21 Dec 2026 — waiting for your test (newest finished branch: test this one) |
+| `claude/phase-5-citations` | Elite Phase 5 (Citation Engine v2 + Citation Bank). Built on top of `claude/phase-3-rank-matrix` | In progress |
 
 **Rule:** new work always goes on a test branch. It joins the live tool only after you test it and say OK.
 
@@ -155,8 +157,8 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 1 | Area picker + Census data + Money score | ✅ Done (21 Dec 2026) — waiting for your test |
 | 2 | Lead types by offer (your suggestion) | ✅ Done (21 Dec 2026) — waiting for your test |
 | 3 | Rank Matrix + Underdog | ✅ Done (21 Dec 2026) — waiting for your test |
-| 4 | Personal audit video v2 | **Next** — needs your voice recording + laptop details (section 4, items 7–8) |
-| 5 | Citation Engine v2 + Citation Bank, then Citation Builder | Planned |
+| 4 | Personal audit video v2 | Waiting on your voice recording + laptop details (section 4, items 7–8) |
+| 5 | Citation Engine v2 + Citation Bank, then Citation Builder | **In progress** (Engine v2 + Bank; the Builder only after your OK) |
 | 6 | Optional paid "Turbo" (DataForSEO) | Only with your OK |
 
 ### Phase 0 — Firecrawl v2 and quick fixes
@@ -295,4 +297,5 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 2026-12-21 14:26 | Phase 2 final check — full test suite + lint, push | Done — full suite 413 passed (3.7 min); no new lint issues in changed files |
 | 2026-12-21 14:42 | Phase 3 (branch claude/phase-3-rank-matrix) — Rank Matrix + Underdog built: lead page table (5 keywords x 5 places), underdog competitors with visible differences, Local SEO offer from it, email + video line | Done — live on A&E NYC Plumbing: 25 free Google Maps searches in 129 s, top 3 in 11 of 25, 5 underdogs (e.g. Brooklyn Emergency Plumbing Co, 56 reviews vs their 145); first version searched up to 12 km (Queens) — fixed to the service area. 8 tests |
 | 2026-12-21 14:42 | Phase 3 — docs, full test run + lint, push | Done — docs (USER_GUIDE 'Rank Matrix + Underdog', PROGRESS, status); full suite 421 passed (3.7 min); no new lint issues |
-| next | Phase 4 — personal audit video v2 (needs your 1-2 min voice recording + OK for voice clone, and laptop RAM/GPU) | Not started |
+| 2026-12-21 14:48 | **Now:** Phase 5 step 1 (branch claude/phase-5-citations) — Citation Bank: every citation source saved (domain, kind, area, niche, example / submit link, how many businesses and competitors are listed there, last seen); filled from every citation check; Bank page + CSV export | Running |
+| next | Phase 5 steps: 2 — deep NAP search (phone in 3-4 formats, name + street, address, more results; keep every domain) · 3 — open the listing pages and compare NAP exactly + duplicate listings · 4 — must-have list from the top competitors + lead page card v2 + 'Deep citation check' button · 5 — local footprints per city / niche (add-your-business, chamber, best-of lists, .gov) into the Bank · 6 — tests, docs, full run. Citation Builder (form filling) only after the owner's OK | Not started |
