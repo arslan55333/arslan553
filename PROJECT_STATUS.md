@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 14:30 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 14:42 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -285,4 +285,6 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 2026-12-21 14:24 | Phase 2 step 4 — My leads: offer filter chips (Website · No website · Ads waste · SEO · Unclaimed · Fake competitors) + offer tags on lead cards and the lead page | Done — chips + tags + lead page box; screenshots checked on the real leads (No website 42 · Unclaimed listing 31 · Local SEO 1) |
 | 2026-12-21 14:26 | Phase 2 step 5 — docs (USER_GUIDE, PROGRESS), full test run + lint, push, report | Docs done (USER_GUIDE 'What to sell', PROGRESS, status sections); full test run started |
 | 2026-12-21 14:26 | Phase 2 final check — full test suite + lint, push | Done — full suite 413 passed (3.7 min); no new lint issues in changed files |
-| next | Phase 3 — Rank Matrix + Underdog (exact Maps rank per keyword variation; competitors with fewer reviews ranking above → Local SEO pitch) | Not started |
+| 2026-12-21 14:42 | **Now:** Phase 3 (branch claude/phase-3-rank-matrix) — Rank Matrix + Underdog built: lead page table (5 keywords x 5 places), underdog competitors with visible differences, Local SEO offer from it, email + video line | Done — live on A&E NYC Plumbing: 25 free Google Maps searches in 129 s, top 3 in 11 of 25, 5 underdogs (e.g. Brooklyn Emergency Plumbing Co, 56 reviews vs their 145); first version searched up to 12 km (Queens) — fixed to the service area. 8 tests |
+| 2026-12-21 14:42 | **Now:** Phase 3 — docs, full test run + lint, push | Running |
+| next | Phase 4 — personal audit video v2 (needs your 1-2 min voice recording + OK for voice clone, and laptop RAM/GPU) | Not started |
