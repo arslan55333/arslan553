@@ -233,3 +233,66 @@ def video_line(summary: dict[str, Any], lead_reviews: int | None) -> str | None:
     if u.get("fewer_reviews") and lead_reviews:
         return f"\"{w['kw']}\" {w.get('text', '')}: {u['name']} ({u['reviews']} reviews) is #{w['rank']} - you're {you}"
     return f"\"{w['kw']}\" {w.get('text', '')}: {u['name']} is #{w['rank']} - you're {you}"
+
+
+def night_compare(day_cells: list[dict], night_cells: list[dict], lead_id: int, people: dict[int, Any]) -> dict:
+    """Phase 7: the same searches in the day and at the lead's local evening, cell by cell.
+
+    Whitespark's 2026 Local Search Ranking Factors survey ranks "business is open at the time of search" #5 for the
+    map pack; this measures what actually happens for this lead instead of assuming it."""
+    def pos(cell: dict) -> tuple[int | None, list[int]]:
+        ranks = cell.get("ranks") or []
+        return (ranks.index(lead_id) + 1 if lead_id in ranks else None), ranks[:3]
+
+    day = {(c["kw"], c["place"]): c for c in day_cells or [] if not c.get("error")}
+    rows, movers = [], {}
+    n = d3 = n3 = dropped = 0
+    for c in night_cells or []:
+        k = (c.get("kw"), c.get("place"))
+        if c.get("error") or k not in day:
+            continue
+        dp, dtop = pos(day[k])
+        np_, ntop = pos(c)
+        n += 1
+        d3 += bool(dp and dp <= 3)
+        n3 += bool(np_ and np_ <= 3)
+        dropped += bool(dp and dp <= 3 and not (np_ and np_ <= 3))
+        for i in ntop:
+            if i != lead_id and i not in dtop:
+                movers[i] = movers.get(i, 0) + 1
+        rows.append({"kw": c["kw"], "place": c["place"], "day": dp, "night": np_})
+    names = [people[i].name for i, _ in sorted(movers.items(), key=lambda kv: -kv[1])[:3] if i in people]
+    line = f"At night you are in Google's top 3 in {n3} of {n} searches (in the day: {d3} of {n})."
+    if names:
+        line += " At night these move into the top 3: " + ", ".join(names) + "."
+    return {"searches": n, "day_top3": d3, "night_top3": n3, "dropped": dropped, "night_movers": names,
+            "rows": rows, "line": line}
+
+
+def lead_timezone(biz) -> str:
+    """IANA time zone of a lead: US ZIP data, else the nearest postal code of its country, else the country's."""
+    from leadengine.geo.countries import get, nearby
+    from leadengine.geo.zipdata import zip_directory
+
+    cc = (biz.country or "US").upper()
+    if cc == "US":
+        z = zip_directory().get(biz.zip_code or "")
+        return z.timezone if z is not None and z.timezone else "America/New_York"
+    if biz.lat is not None and biz.lng is not None:
+        hit = nearby(cc, biz.lat, biz.lng, 40.0)
+        if hit:
+            return hit[0][0].timezone
+    return get(cc).tz
+
+
+def next_evening_utc(tz_name: str, now_utc=None, hour: int = 21) -> str | None:
+    """UTC time (ISO, naive) of the next local evening; None when it is already evening / night there."""
+    from datetime import UTC, datetime
+    from zoneinfo import ZoneInfo
+
+    now_utc = now_utc or datetime.now(UTC)
+    local = now_utc.astimezone(ZoneInfo(tz_name))
+    if local.hour >= hour or local.hour < 5:
+        return None
+    target = local.replace(hour=hour, minute=0, second=0, microsecond=0)
+    return target.astimezone(UTC).replace(tzinfo=None).isoformat(timespec="seconds")

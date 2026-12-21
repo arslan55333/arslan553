@@ -156,7 +156,7 @@ def facts_for(session, b, settings) -> dict[str, Any]:
     from leadengine.db.models import Business, RankMatrix
     from leadengine.preview.video import greeting_for
 
-    mx = session.scalars(select(RankMatrix).where(RankMatrix.business_id == b.id)
+    mx = session.scalars(select(RankMatrix).where(RankMatrix.business_id == b.id, RankMatrix.label.is_(None))
                          .order_by(RankMatrix.id.desc()).limit(1)).first()
     people: dict[int, Any] = {}
     if mx is not None:

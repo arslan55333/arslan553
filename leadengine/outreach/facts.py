@@ -72,6 +72,8 @@ class OutreachFacts:
     nap_line: str | None = None         # e.g. "Yelp still shows your old address (ZIP 11423)"
     domain_line: str | None = None      # e.g. "acme.com stopped working — the domain expired on …"
     fake_line: str | None = None        # e.g. "2 of the listings above you on Google Maps look fake"
+    category_line: str | None = None    # Phase 7: main Google category / categories the top 3 use and they don't
+    night_line: str | None = None       # Phase 7: the same Maps searches at 9 pm their time
     unclaimed_line: str | None = None   # "your Google listing isn't claimed — anyone can change your phone number"
     page1_line: str | None = None       # "X holds 3 spots on page 1 (ads + map + organic) — you don't show up"
     hook: str | None = None             # personal first line from a real detail (a 5-star review, their ad, rank, years)
@@ -214,6 +216,8 @@ def gather(session: Session, biz: Business, cfg: dict[str, Any], brand: dict[str
         review_line=review_line(rev_p),
         money_line=_money_line(session, biz),
         fake_line=_fake_line(session, biz),
+        category_line=category_line(session, biz),
+        night_line=night_line(repo, biz.id),
         unclaimed_line=(f"your Google listing{f' ({biz.rating}★, {biz.review_count} reviews)' if biz.rating else ''} isn't "
                         "claimed — anyone can suggest a new phone number or hours for it, and you can't reply to reviews"
                         if biz.claimed is False else None),
@@ -308,6 +312,36 @@ def _personal_url(repo: Repository, business_id: int) -> str | None:
     """Phase 7: the lead's personal page (video + Maps + problems + design) replaces the bare preview link."""
     e = repo.latest_enrichment(business_id, "personal", fresh_only=False)
     return ((e.payload if e else None) or {}).get("url")
+
+
+def category_line(session: Session, biz: Business) -> str | None:
+    """Whitespark 2026: the primary Google category is the #1 map-pack factor - compare theirs with the top 3."""
+    from leadengine.insights import competitor_gap
+    from leadengine.preview.personal import primary_check
+
+    try:
+        kw = next(iter(Repository(session).keywords_for(biz.id)), None)
+        g = competitor_gap(session, biz, kw, None) or {}
+    except Exception:  # noqa: BLE001 - an email without this line is still a good email
+        return None
+    top = [x for x in (session.get(Business, c["id"]) for c in g.get("competitors") or []) if x]
+    p = primary_check(biz, top)
+    if p:
+        return (f"{p['n']} of the top 3 businesses near you use \"{p['cat']}\" as their main Google category - "
+                f"yours is \"{p['mine']}\"")
+    if g.get("category_gap"):
+        cats = ", ".join(f'"{c}"' for c in g["category_gap"][:2])
+        return f"the top businesses near you also list {cats} as Google categories - your profile doesn't"
+    return None
+
+
+def night_line(repo: Repository, business_id: int) -> str | None:
+    e = repo.latest_enrichment(business_id, "night_check", fresh_only=False)
+    p = (e.payload if e else None) or {}
+    if not p.get("searches") or not p.get("dropped"):
+        return None
+    return (f"I ran the same Google Maps searches at 9 pm your time: you were in the top 3 in {p['night_top3']} of "
+            f"{p['searches']} (in the day: {p['day_top3']} of {p['searches']})")
 
 
 def _fake_line(session: Session, biz: Business) -> str | None:

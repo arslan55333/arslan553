@@ -123,7 +123,7 @@ def page_data(session: Session, settings: Settings, biz: Business) -> dict[str, 
     v = enr["video"]
     if v.get("mp4") and Path(v["mp4"]).exists():
         d["video"] = {"mp4": v["mp4"], "poster": v.get("poster")}
-    mx = session.scalars(select(RankMatrix).where(RankMatrix.business_id == biz.id)
+    mx = session.scalars(select(RankMatrix).where(RankMatrix.business_id == biz.id, RankMatrix.label.is_(None))
                          .order_by(RankMatrix.id.desc()).limit(1)).first()
     if mx is not None:
         ids = {i for c in mx.cells or [] for i in c.get("ranks") or []}
@@ -141,6 +141,12 @@ def page_data(session: Session, settings: Settings, biz: Business) -> dict[str, 
                                                mine=biz.review_count or 0, you=you))
         if summ.get("searches"):
             lines.append(t["top3"].format(a=summ.get("top3", 0), b=summ["searches"]))
+        if lang == "en":
+            from leadengine.outreach.facts import _fake_line, night_line
+
+            for extra in (night_line(repo, biz.id), _fake_line(session, biz)):
+                if extra:
+                    lines.append(extra[0].upper() + extra[1:] + ".")
         if lines:
             d["maps"] = {"lines": lines, "rows": (case or {}).get("rows") or []}
     issues = v.get("issues") or []

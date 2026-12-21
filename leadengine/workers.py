@@ -164,7 +164,7 @@ def make_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[str, Ha
             service = LeadService(settings, sf, http, CreditTracker(sf, settings))
             try:
                 return await service.rank_matrix(int(p["business_id"]), keywords=p.get("keywords"),
-                                                 on_progress=ctx.log)
+                                                 on_progress=ctx.log, night=bool(p.get("night")))
             finally:
                 await service.aclose()
 

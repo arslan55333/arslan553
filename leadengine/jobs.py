@@ -159,7 +159,13 @@ class JobRunner:
                 stmt = stmt.where(Job.id == job_id)
             else:
                 stmt = self._lane_filter(stmt)
-            for jid in s.scalars(stmt.order_by(Job.created_at, Job.id).limit(10)).all():
+            due = []
+            for jid, params in s.execute(stmt.add_columns(Job.params).order_by(Job.created_at, Job.id).limit(50)).all():
+                nb = (params or {}).get("not_before")
+                if nb and str(nb) > utcnow().isoformat():     # Phase 7: a job for later (e.g. night rank check)
+                    continue
+                due.append(jid)
+            for jid in due[:10]:
                 now = utcnow()
                 res = s.execute(update(Job).where(Job.id == jid, Job.status == "queued")
                                 .values(status="running", started_at=func.coalesce(Job.started_at, now),

@@ -448,6 +448,7 @@ class RankMatrix(Base):
     cells: Mapped[Any] = mapped_column(JSON, nullable=True)        # [{kw, place, ranks: [business ids], error}]
     summary: Mapped[Any] = mapped_column(JSON, nullable=True)      # see geo.rankmatrix.analyse
     zoom: Mapped[int | None] = mapped_column(Integer)
+    label: Mapped[str | None] = mapped_column(String(10))           # Phase 7: "night" = searched at local evening
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 

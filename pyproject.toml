@@ -24,7 +24,8 @@ dependencies = [
     "python-multipart>=0.0.9",
     "openpyxl>=3.1",
     "imageio-ffmpeg>=0.5",
-    "segno>=1.6",              # QR codes on printed letters (Phase 7, Germany) - pure Python, BSD licence     # full ffmpeg for the video audit (MP4 for iPhones, voice-over, your intro clip)
+    "segno>=1.6",
+    "tzdata>=2024.1",          # IANA time zones on Windows (night rank check)              # QR codes on printed letters (Phase 7, Germany) - pure Python, BSD licence     # full ffmpeg for the video audit (MP4 for iPhones, voice-over, your intro clip)
 ]
 
 [project.optional-dependencies]

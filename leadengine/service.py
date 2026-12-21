@@ -2318,7 +2318,7 @@ class LeadService:
 
     # ── Rank Matrix + Underdog (Elite Phase 3) ───────────────────────
     async def rank_matrix(self, business_id: int, *, keywords: list[str] | None = None,
-                          on_progress: Callable[[str], None] | None = None) -> dict:
+                          on_progress: Callable[[str], None] | None = None, night: bool = False) -> dict:
         """Google Maps searched for a few keywords from a few places around one lead (free, own browser).
         Stores the table, finds 'underdogs' (smaller competitors ranking above the lead) and rescores the lead."""
         import asyncio
@@ -2346,6 +2346,16 @@ class LeadService:
             kws = matrix_keywords(found_kw or (biz.categories or ["local service"])[0], n=n_kw)
         places = matrix_places(lat, lng, zip_code, max_places=int(cfg.get("matrix_places", 4)))
         zoom = int(cfg.get("matrix_zoom", 14))
+        day = None
+        if night:                                    # Phase 7: the same searches as the last day run, at night
+            with self._sf() as session:
+                day = session.scalars(select(RankMatrix).where(RankMatrix.business_id == business_id,
+                                                               RankMatrix.label.is_(None))
+                                      .order_by(RankMatrix.id.desc()).limit(1)).first()
+                if day is None:
+                    raise LeadEngineError("run the normal Rank Matrix first (in the day), then the night check")
+                kws, places, zoom = list(day.keywords), list(day.places), day.zoom or zoom
+                day = {"cells": day.cells, "summary": day.summary, "id": day.id}
         provider = self._ready(str(cfg.get("provider", "playwright")))
         cells = [{"kw": k, "place": i} for k in kws for i in range(len(places))]
         say(f"Rank Matrix for {name}: {len(kws)} keyword(s) x {len(places)} place(s) = {len(cells)} Google Maps "
@@ -2392,9 +2402,18 @@ class LeadService:
                 people = {b.id: b for b in (repo.get_business(i) for i in ids) if b}
                 summary = analyse(cells, people[business_id], people, keywords=kws, places=places, today=date.today())
             row = RankMatrix(business_id=business_id, keywords=kws, places=places, cells=cells, summary=summary,
-                             zoom=zoom)
+                             zoom=zoom, label="night" if night else None)
             session.add(row)
             session.flush()
+            if night:
+                from leadengine.geo.rankmatrix import night_compare
+
+                cmp = night_compare(day["cells"], cells, business_id, people)
+                repo.set_enrichment(business_id, "night_check", {**cmp, "matrix_id": row.id, "day_id": day["id"]},
+                                    ttl_days=self.settings.ttl("search"), source="rankmatrix")
+                session.commit()
+                say(f"Night check: {cmp['line']}")
+                return {"matrix_id": row.id, "line": cmp["line"], "link": f"/my-leads/{business_id}#rankmatrix"}
             repo.set_enrichment(business_id, "rank_matrix", {**summary, "matrix_id": row.id, "keywords": kws,
                                                              "places": [p["name"] for p in places]},
                                 ttl_days=self.settings.ttl("search"), source="rankmatrix")

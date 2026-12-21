@@ -460,7 +460,7 @@ def register(app, ctx: dict[str, Any]) -> None:
                 return RedirectResponse("/my-leads", status_code=303)
             repo = Repository(s)
             enr = {k: (e.payload if (e := repo.latest_enrichment(bid, k, fresh_only=False)) else None)
-                   for k in ("website", "ads", "preview", "outreach", "landing", "owners", "video", "personal", "ai_visibility",
+                   for k in ("website", "ads", "preview", "outreach", "landing", "owners", "video", "personal", "night_check", "ai_visibility",
                              "citations")}
             status = crm.current_status(s, bid)
             replies = list(s.scalars(select(InboundReply).where(InboundReply.business_id == bid)
@@ -479,7 +479,7 @@ def register(app, ctx: dict[str, Any]) -> None:
             money = money_for(s, settings, b)
             from leadengine.db.models import RankMatrix
             from leadengine.geo.rankmatrix import matrix_keywords
-            matrix = s.scalars(select(RankMatrix).where(RankMatrix.business_id == bid)
+            matrix = s.scalars(select(RankMatrix).where(RankMatrix.business_id == bid, RankMatrix.label.is_(None))
                                .order_by(RankMatrix.id.desc()).limit(1)).first()
             kws = repo.keywords_for(bid)
             matrix_kws = (matrix.keywords if matrix else None) or matrix_keywords(
@@ -520,6 +520,25 @@ def register(app, ctx: dict[str, Any]) -> None:
         jobs.enqueue(sf, "enrich", {"ids": [bid], "kinds": ["citations"], "deep": True, "refresh": True})
         return RedirectResponse(f"/my-leads/{bid}?ok={quote('Deep citation check started - a few minutes')}#citations",
                                 status_code=303)
+
+    @app.post("/my-leads/{bid}/night-check")
+    def lead_night_check(bid: int):
+        from leadengine.geo.rankmatrix import lead_timezone, next_evening_utc
+
+        with sf() as s:
+            b = s.get(Business, bid)
+            if b is None or b.lat is None:
+                return RedirectResponse(f"/my-leads/{bid}?error={quote('This lead has no map location yet')}",
+                                        status_code=303)
+            tz = lead_timezone(b)
+        when = next_evening_utc(tz)
+        params = {"business_id": bid, "night": True}
+        if when:
+            params["not_before"] = when
+        jobs.enqueue(sf, "rank_matrix", params)
+        msg = (f"Night check planned for 9 pm their time ({tz}) - keep the tool running then" if when
+               else "Night check started (it is evening there now)")
+        return RedirectResponse(f"/my-leads/{bid}?ok={quote(msg)}#rankmatrix", status_code=303)
 
     @app.post("/my-leads/{bid}/rank-matrix")
     def lead_rank_matrix(bid: int, keywords: str = Form("")):

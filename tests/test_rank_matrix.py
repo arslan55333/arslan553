@@ -6,6 +6,7 @@ import asyncio
 from dataclasses import replace
 from datetime import date
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -224,3 +225,59 @@ def test_local_seo_offer_from_the_rank_matrix():
     assert seo(strong) is None and seo({"searches": 25, "top3": 11, "underdogs": under[:1]}) is None
     no_site = B(2, website=None, review_count=145, phone="1")
     assert not any(o.key == "seo" for o in offers_for(no_site, today=TODAY, rank=weak))   # website first
+
+
+def test_night_check_compares_the_same_searches(settings, session_factory, monkeypatch):
+    """Phase 7: 'open at the time of search' (Whitespark 2026, #5) - measured: the same cells at 9 pm their time."""
+    from datetime import UTC, datetime
+
+    from leadengine.geo.rankmatrix import lead_timezone, next_evening_utc, night_compare
+
+    svc = LeadService(settings, session_factory, None)
+    maps = svc._providers["fake"] = _Maps(settings)
+    monkeypatch.setattr(LeadService, "_ready", lambda self, n: self._providers["fake"])
+    with session_factory() as s:
+        lead = Repository(s).upsert_business(BusinessRecord(
+            name="Big Reviews Plumbing", provider="fake", provider_id="lead", rating=4.8, review_count=230,
+            lat=40.7506, lng=-73.9972, website="https://bigreviews.com", phone="2125550100", zip_code="10001"))
+        s.commit()
+        bid = lead.id
+    with pytest.raises(Exception, match="normal Rank Matrix first"):
+        asyncio.run(svc.rank_matrix(bid, night=True))
+    asyncio.run(svc.rank_matrix(bid, keywords=["plumber"]))
+    calls = len(maps.calls)
+    out = asyncio.run(svc.rank_matrix(bid, keywords=["something else"], night=True))
+    assert {q.keyword for q in maps.calls[calls:]} == {"plumber"}           # the day run's searches, not new ones
+    with session_factory() as s:
+        rows = s.scalars(select(RankMatrix).order_by(RankMatrix.id)).all()
+        assert [r.label for r in rows] == [None, "night"]
+        nc = Repository(s).latest_enrichment(bid, "night_check").payload
+        assert nc["searches"] >= 1 and out["line"] == nc["line"] and nc["day_id"] == rows[0].id
+        assert Repository(s).latest_enrichment(bid, "rank_matrix").payload["matrix_id"] == rows[0].id
+        assert lead_timezone(s.get(Business, bid)) == "America/New_York"
+    people = {1: B(1), 2: B(2, name="Open 24h Plumbing"), 9: B(9)}
+    cmp = night_compare([{"kw": "plumber", "place": 0, "ranks": [9, 1, 5]}, {"kw": "plumber", "place": 1, "ranks": [1]}],
+                        [{"kw": "plumber", "place": 0, "ranks": [9, 2, 5, 1]}, {"kw": "plumber", "place": 1, "ranks": [1]}],
+                        1, people)
+    assert (cmp["day_top3"], cmp["night_top3"], cmp["dropped"]) == (2, 1, 1)
+    assert cmp["night_movers"] == ["Open 24h Plumbing"] and "in 1 of 2 searches (in the day: 2 of 2)" in cmp["line"]
+    noon_ny = datetime(2026, 12, 21, 17, 0, tzinfo=UTC)              # 12:00 in New York
+    assert next_evening_utc("America/New_York", noon_ny) == "2026-12-22T02:00:00"
+    assert next_evening_utc("America/New_York", datetime(2026, 12, 22, 3, 0, tzinfo=UTC)) is None
+
+
+def test_delayed_jobs_wait_for_their_time(session_factory):
+    from leadengine import jobs as jobs_mod
+
+    seen = []
+
+    async def handler(ctx):
+        seen.append(ctx.params.get("n"))
+
+    jobs_mod.enqueue(session_factory, "x", {"n": 1, "not_before": "2999-01-01T00:00:00"})
+    jobs_mod.enqueue(session_factory, "x", {"n": 2, "not_before": "2000-01-01T00:00:00"})
+    jobs_mod.enqueue(session_factory, "x", {"n": 3})
+    runner = jobs_mod.JobRunner(session_factory, {"x": handler})
+    while asyncio.run(runner.run_once()):
+        pass
+    assert seen == [2, 3]

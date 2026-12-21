@@ -20,3 +20,4 @@ selenium>=4.20
 # Tests
 pytest>=8
 segno>=1.6            # QR code on the printed letter (Phase 7)
+tzdata>=2024.1          # time zones on Windows (night rank check, Phase 7)
