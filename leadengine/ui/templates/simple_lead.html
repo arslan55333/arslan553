@@ -10,36 +10,23 @@
 <p class="sub" style="margin-bottom:6px">{{ b.lead_reason or '' }}</p>
 <div class="tags">{% for cls, t in c.tags %}<span class="tag {{ cls }}">{{ t }}</span>{% endfor %}</div></div>
 <div class="row" style="gap:6px"><a class="btn ghost" href="/leads/{{ b.id }}">All details (advanced)</a></div></div>
-{% if b.offers and b.lead_label != 'Skip' %}<div class="card offerbox" style="margin:12px 0"><h2>What to sell them <span class="help" title="Every offer that fits this business, each with its own rule (config.toml [offers]). 🔥 = hot for that offer.">?</span></h2>
-{% for o in b.offers %}<div class="offerline"><span class="tag offer {{ o.level }}">{{ '🔥 ' if o.level == 'hot' }}{{ o.name }}</span> <span class="small">{{ o.why }}</span></div>{% endfor %}</div>{% endif %}
-{% set cit = enr.citations or {} %}
-<div class="card citations" id="citations" style="margin:12px 0"><h2>📇 Citations (name, address, phone) <span class="help" title="Where this business is listed on the web and whether those listings show the same name, address and phone as Google. Deep check: the phone in 3 formats, name + city, name + street and the address; then the listing pages are opened and compared exactly.">?</span></h2>
-{% if cit.listings %}<p class="small"><b>Score {{ cit.score }}/100</b> · {{ cit.total }} listing(s){% if cit.inconsistent %} · <span style="color:#991b1b">{{ cit.inconsistent }} with wrong details</span>{% endif %}{% if cit.pages_checked is not none %} · {{ cit.pages_checked }} page(s) opened{% if cit.pages_blocked %}, {{ cit.pages_blocked }} blocked{% endif %}{% endif %} · {{ 'deep check' if cit.deep else 'quick check' }}</p>
- {% if cit.issues %}<ul class="clean small">{% for i in cit.issues[:8] %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
- {% if cit.found_core %}<p class="small ok">✓ Listed on {{ cit.found_core|join(', ') }}</p>{% endif %}
- {% if cit.gap %}<p class="small"><b>Competitors are listed here, they aren't:</b> {% for g in cit.gap[:8] %}{{ g.site }} ({{ g.competitors }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
-{% else %}<p class="small muted">Not checked yet.</p>{% endif %}
-{% if must %}<p class="small"><b>Must-haves from the Citation Bank</b> (sites 2+ competitors use, not found for this lead): {% for m in must %}{% if m.submit_url %}<a href="{{ m.submit_url }}" target="_blank" rel="noopener">{{ m.label or m.domain }}</a>{% else %}{{ m.label or m.domain }}{% endif %} ({{ m.competitors }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
-<form method="post" action="/my-leads/{{ b.id }}/citations" style="margin-top:6px"><button class="btn small ghost">{{ 'Run the deep check again' if cit.deep else 'Deep citation check' }} (~3 min)</button>
- <span class="small muted">Firecrawl key: about 60 credits; without it: free Google searches in your own browser.</span></form></div>
-<div class="card rankmatrix" id="rankmatrix" style="margin:12px 0"><h2>📍 Rank Matrix <span class="help" title="Google Maps searched for a few keywords (rows) from a few places (columns): their own location, their ZIP centre and nearby towns. Green = top 3 (the map pack people see), amber = 4-10, red = 11-20, — = not in the top 20. Free: uses your own browser.">?</span></h2>
-{% if matrix and matrix.summary %}{% set sm = matrix.summary %}
-<p class="small"><b>{{ sm.line }}</b> <span class="muted">· {{ matrix.created_at.strftime('%d %b %Y') }}</span></p>
-<div class="scroll"><table class="small rm"><tr><th>Keyword</th>{% for p in matrix.places %}<th>{{ p.name }}</th>{% endfor %}</tr>
-{% for kw in matrix.keywords %}<tr><td><b>{{ kw }}</b></td>{% for p in matrix.places %}{% set r = (sm.table.get(kw) or {}).get(loop.index0|string) %}
-<td class="rm-{{ 'none' if r is none else 'top3' if r <= 3 else 'top10' if r <= 10 else 'low' }}">{{ '—' if r is none else '#' ~ r }}</td>{% endfor %}</tr>{% endfor %}</table></div>
-{% if sm.underdogs %}<h3 style="margin-top:12px">Underdogs: smaller competitors that rank above them</h3>
-{% for u in sm.underdogs %}<div class="underdog"><b>{{ u.name }}</b> <span class="small muted">· {{ u.reviews or 0 }} reviews{% if u.rating %} · {{ u.rating }}★{% endif %} · beats them in {{ u.beats }} search{{ 'es' if u.beats != 1 }}</span>
- <div class="small">{% for w in u.where %}#{{ w.rank }} for “{{ w.kw }}” {{ w.text }} (them: {{ '#' ~ w.lead_rank if w.lead_rank else 'not in top 20' }}){{ ' · ' if not loop.last }}{% endfor %}</div>
- {% if u.differences %}<div class="small">What they have: {{ u.differences|join(' · ') }}</div>{% else %}<div class="small muted">No visible difference — Google likely trusts their website and links more (a local SEO job).</div>{% endif %}</div>{% endfor %}
-{% elif sm.searches %}<p class="small muted">No smaller competitor ranks above them in these searches.</p>{% endif %}
-{% else %}<p class="small muted">Not run yet. See where they show up on Google Maps for 5 keywords from 5 places, and which smaller competitors beat them.</p>{% endif %}
-{% set nc = enr.night_check or {} %}{% if nc.line %}<p class="small" style="margin:8px 0 0">🌙 <b>{{ nc.line }}</b>{% if nc.dropped %} <span class="warn">({{ nc.dropped }} search(es) drop out of the top 3 at night)</span>{% endif %} <span class="help" title="The same searches at 9 pm their time. Whitespark's 2026 Local Search Ranking Factors survey ranks 'business is open at the time of search' #5 for the map pack - this shows what really happens for this lead.">?</span></p>{% endif %}
-{% if matrix %}<form method="post" action="/my-leads/{{ b.id }}/night-check" style="margin-top:6px"><button class="btn ghost small" title="Runs the same searches at 9 pm their local time and compares day vs night (free; keep the tool running at that time)">🌙 {{ 'Night check again' if nc.line else 'Night check (9 pm their time)' }}</button></form>{% endif %}
-<form method="post" action="/my-leads/{{ b.id }}/rank-matrix" class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">
- <input name="keywords" value="{{ matrix_kws|join(', ') }}" style="flex:1;min-width:260px" title="Keywords, separated by commas (up to 5 are used)">
- <button class="btn small">{{ 'Run again' if matrix else 'Run Rank Matrix' }} (free, ~2 min)</button></form></div>
 {% if ok %}<p class="ok">✓ {{ ok }}</p>{% endif %}{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<div class="actbar" id="actions"><div class="acts3">
+ <div class="act"><b>🎨 Website design</b><span class="st">{% if prev %}{{ prev.design or 'Made' }}{% if prev.url %} · online{% endif %}{% else %}Not made yet{% endif %}</span>
+  <div class="row"><form method="post" action="/my-leads/{{ b.id }}/preview"><button class="btn small">{{ 'Make again' if prev else 'Make it' }}</button></form>
+  <button type="button" class="btn ghost small" onclick="var d=document.getElementById('designs');d.hidden=!d.hidden">Choose design</button>
+  {% if prev.url or media_url(prev.path) %}<a class="btn ghost small" href="{{ prev.url or media_url(prev.path) }}" target="_blank" rel="noopener">Open ↗</a>{% endif %}</div></div>
+ {% set vid = enr.video or {} %}<div class="act"><b>🎬 Video</b><span class="st">{% if vid %}{{ (vid.seconds or 0)|round|int }} seconds{% if vid.voice %} · with voice{% endif %}{% else %}Not made yet{% endif %}</span>
+  <div class="row"><form method="post" action="/my-leads/{{ b.id }}/video"><button class="btn small">{{ 'Make again' if vid else 'Make it' }}</button></form>
+  {% if vid.url or media_url(vid.page) %}<a class="btn ghost small" href="{{ vid.url or media_url(vid.page) }}" target="_blank">Watch ▶</a>{% endif %}</div></div>
+ {% set per = enr.personal or {} %}<div class="act"><b>🧾 Personal page</b><span class="st">{% if per %}Ready{% else %}Video + design + rank on one link{% endif %}</span>
+  <div class="row"><form method="post" action="/my-leads/{{ b.id }}/personal"><button class="btn small">{{ 'Make again' if per else 'Make it' }}</button></form>
+  {% if per.url or media_url(per.path) %}<a class="btn ghost small" href="{{ per.url or media_url(per.path) }}" target="_blank">Open ↗</a>{% endif %}{% if per.letter %}<a class="btn ghost small" href="/my-leads/{{ b.id }}/letter.pdf">Letter (PDF)</a>{% endif %}</div></div></div>
+ {% if running %}<div class="busy" hx-get="/x/lead/{{ b.id }}/running" hx-trigger="every 3s" hx-swap="innerHTML">{% include "_simple_running.html" %}</div>{% endif %}
+ <form method="post" action="/my-leads/{{ b.id }}/preview" id="designs" class="designs" hidden>
+  <p class="small">Click a design to make the page in it.{% if ai_ready %} <label><input type="checkbox" name="ai" value="1"> Let AI rewrite the text for this business (uses your {{ ai_ready }} key)</label>{% endif %}</p>
+  <div class="dgrid">{% for d in designs %}<button name="style" value="{{ d.key }}" class="dcard {{ 'on' if prev.style == d.key }}" title="{{ d.about }}"><img src="/static/designs/{{ d.key }}.jpg?v={{ ASSET_V }}" alt="" loading="lazy"><b>{{ d.label }}</b></button>{% endfor %}</div></form></div>
+
 
 <div class="proof">
  <div class="p"><h4>① Their Google ad</h4>
@@ -60,12 +47,9 @@
   {% elif prev %}Built on this computer only (not online){% else %}<span class="muted">Not built yet</span>{% endif %}
   {% if views %} · 👀 opened {{ views }} time(s){% endif %}
   {% set vid = enr.video or {} %}{% if vid.url or media_url(vid.page) %} · <a href="{{ vid.url or media_url(vid.page) }}" target="_blank">▶ video audit ({{ vid.seconds }} s)</a>{% endif %}
-  {% set per = enr.personal or {} %}{% if per.url or media_url(per.path) %}<div>🧾 <a href="{{ per.url or media_url(per.path) }}" target="_blank"><b>Personal page</b></a>{% if not per.url %} <span class="muted">(on this computer only)</span>{% endif %}{% if per.letter %} · <a href="/my-leads/{{ b.id }}/letter.pdf">🖨 Letter (PDF)</a>{% endif %}</div>{% endif %}
   {% if media_url(vid.gif) %}<a href="{{ vid.url or media_url(vid.page) }}" target="_blank" title="This moving picture goes in your email - a click opens the video"><img src="{{ media_url(vid.gif) }}" alt="video audit" style="margin-top:6px;border-radius:8px"></a>
   {% if vid.url %}{% set snip = '<a href="' ~ vid.url ~ '"><img src="' ~ vid.url ~ 'thumb.gif" width="480" alt="A short video for ' ~ b.name ~ '"></a>' %}<details><summary>Email code for this video (GIF + link)</summary><textarea readonly rows="3" style="width:100%;font-size:12px" onclick="this.select()">{{ snip }}</textarea><div class="muted">Paste it into an HTML email (for example in MailWizz). Most email apps show the moving picture; a click opens the video page.</div></details>{% endif %}{% endif %}</div>
-  <div class="row" style="gap:6px;margin-top:6px"><form method="post" action="/my-leads/{{ b.id }}/preview"><button class="btn ghost small">{{ 'Rebuild' if prev else 'Build it now' }}</button></form>
-  <form method="post" action="/my-leads/{{ b.id }}/personal" title="One link with the video, their Google Maps position, the real problems and your free design - the emails use it as the link (Germany: a printed letter with a QR code)"><button class="btn ghost small">🧾 {{ 'Rebuild personal page' if enr.personal else 'Make personal page' }}</button></form>
-  <form method="post" action="/my-leads/{{ b.id }}/video" title="A free short video: where they show on Google Maps next to a smaller competitor, their website with the real problems circled, then your new design"><button class="btn ghost small">🎬 {{ 'Remake video' if vid else 'Make a video audit' }}</button></form></div></div>
+ </div>
 </div>
 
 {% if money %}<div class="card" style="margin-bottom:16px;border-left:4px solid #16a34a"><h2>💰 Money on the table <span class="help" title="Searches from Keyword Planner/DataForSEO; ranking from the Rank map; ad price = Google's top-of-page bid. The jobs/revenue line uses your own assumptions (More tools → Keyword numbers).">?</span></h2>
@@ -76,9 +60,11 @@
 {% if money.missed_ad_value %}<li>The searches they miss would cost about <b>${{ '{:,}'.format(money.missed_ad_value) }}/month</b> as Google Ads (Google's own price)</li>{% elif money.all_clicks_value %}<li>All these searches are worth about <b>${{ '{:,}'.format(money.all_clicks_value) }}/month</b> at Google's ad prices</li>{% endif %}
 {% if money.est_revenue is defined and money.est_revenue %}<li class="small">Estimate with your numbers: ~{{ money.est_jobs }} jobs ≈ <b>${{ '{:,}'.format(money.est_revenue) }}/month</b> missed</li>{% endif %}
 </ul>{% if money.searches is not defined %}<p class="small muted">Add search numbers for “{{ money.keyword }}” in More tools → Keyword numbers to see the money.</p>{% endif %}</div>{% endif %}
+{% set rs = enr.rival_sections or {} %}{% if rs.n %}<div class="card" style="margin-bottom:16px"><h2>What the top {{ rs.n }} businesses show on their homepage <span class="help" title="We opened the websites of {{ rs.names|join(', ') }} - the first results for '{{ rs.keyword }}' near this lead.">?</span></h2>
+<table class="small cmpt"><tr><th></th><th>Top {{ rs.n }}</th><th>{{ 'Their site' if rs.site_checked else 'This lead' }}</th></tr>{% for r in rs.top[:8] %}<tr><td>{{ r.label }}</td><td><b>{{ r.count }} of {{ rs.n }}</b></td><td>{% if not rs.site_checked %}<span class="muted">no website</span>{% elif r.mine %}<span class="okc">yes</span>{% else %}<b class="bad">no</b>{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
 <div class="grid g2">
 <div class="card"><h2>Next step</h2>
-{% if running %}<div hx-get="/x/lead/{{ b.id }}/running" hx-trigger="every 3s" hx-swap="innerHTML">{% include "_simple_running.html" %}</div>
+{% if running %}<p class="small">⏳ Working on it - see the bar at the top.</p>
 {% elif status in ('Won', 'Lost') %}<p>This lead is marked <b>{{ status }}</b>.</p>
 {% elif replies %}{% set r = replies[0] %}<p><b>💬 They replied</b> - {{ reply_words.get(r.category, r.category) }} ({{ r.received_at.strftime('%b %d') if r.received_at else '' }})</p>
  <blockquote class="small" style="border-left:3px solid var(--line);margin:6px 0;padding-left:10px">{{ (r.text or '')[:600] }}</blockquote>
@@ -118,4 +104,35 @@
  {% if emails %}<h3 style="margin-top:14px">Emails</h3><ul class="clean small">{% for e in emails %}<li>{{ {'sent': '✓ sent', 'approved': '⏳ waiting', 'scheduled': '🕒 scheduled', 'draft': '✎ draft', 'cancelled': '✗ cancelled', 'failed': '✗ failed', 'skipped': '— skipped'}.get(e.status, e.status) }}
   · {{ e.subject[:60] }}{% if e.sent_at %} · {{ e.sent_at.strftime('%b %d') }}{% elif e.scheduled_for %} · {{ e.scheduled_for.strftime('%b %d') }}{% endif %}</li>{% endfor %}</ul>{% endif %}</div>
 </div>
+
+{# more tools for this lead #}
+{% if b.offers and b.lead_label != 'Skip' %}<div class="card offerbox" style="margin:12px 0"><h2>What to sell them <span class="help" title="Every offer that fits this business, each with its own rule (config.toml [offers]). 🔥 = hot for that offer.">?</span></h2>
+{% for o in b.offers %}<div class="offerline"><span class="tag offer {{ o.level }}">{{ '🔥 ' if o.level == 'hot' }}{{ o.name }}</span> <span class="small">{{ o.why }}</span></div>{% endfor %}</div>{% endif %}
+{% set cit = enr.citations or {} %}
+<div class="card citations" id="citations" style="margin:12px 0"><h2>📇 Citations (name, address, phone) <span class="help" title="Where this business is listed on the web and whether those listings show the same name, address and phone as Google. Deep check: the phone in 3 formats, name + city, name + street and the address; then the listing pages are opened and compared exactly.">?</span></h2>
+{% if cit.listings %}<p class="small"><b>Score {{ cit.score }}/100</b> · {{ cit.total }} listing(s){% if cit.inconsistent %} · <span style="color:#991b1b">{{ cit.inconsistent }} with wrong details</span>{% endif %}{% if cit.pages_checked is not none %} · {{ cit.pages_checked }} page(s) opened{% if cit.pages_blocked %}, {{ cit.pages_blocked }} blocked{% endif %}{% endif %} · {{ 'deep check' if cit.deep else 'quick check' }}</p>
+ {% if cit.issues %}<ul class="clean small">{% for i in cit.issues[:8] %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
+ {% if cit.found_core %}<p class="small ok">✓ Listed on {{ cit.found_core|join(', ') }}</p>{% endif %}
+ {% if cit.gap %}<p class="small"><b>Competitors are listed here, they aren't:</b> {% for g in cit.gap[:8] %}{{ g.site }} ({{ g.competitors }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+{% else %}<p class="small muted">Not checked yet.</p>{% endif %}
+{% if must %}<p class="small"><b>Must-haves from the Citation Bank</b> (sites 2+ competitors use, not found for this lead): {% for m in must %}{% if m.submit_url %}<a href="{{ m.submit_url }}" target="_blank" rel="noopener">{{ m.label or m.domain }}</a>{% else %}{{ m.label or m.domain }}{% endif %} ({{ m.competitors }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+<form method="post" action="/my-leads/{{ b.id }}/citations" style="margin-top:6px"><button class="btn small ghost">{{ 'Run the deep check again' if cit.deep else 'Deep citation check' }} (~3 min)</button>
+ <span class="small muted">Firecrawl key: about 60 credits; without it: free Google searches in your own browser.</span></form></div>
+<div class="card rankmatrix" id="rankmatrix" style="margin:12px 0"><h2>📍 Rank Matrix <span class="help" title="Google Maps searched for a few keywords (rows) from a few places (columns): their own location, their ZIP centre and nearby towns. Green = top 3 (the map pack people see), amber = 4-10, red = 11-20, — = not in the top 20. Free: uses your own browser.">?</span></h2>
+{% if matrix and matrix.summary %}{% set sm = matrix.summary %}
+<p class="small"><b>{{ sm.line }}</b> <span class="muted">· {{ matrix.created_at.strftime('%d %b %Y') }}</span></p>
+<div class="scroll"><table class="small rm"><tr><th>Keyword</th>{% for p in matrix.places %}<th>{{ p.name }}</th>{% endfor %}</tr>
+{% for kw in matrix.keywords %}<tr><td><b>{{ kw }}</b></td>{% for p in matrix.places %}{% set r = (sm.table.get(kw) or {}).get(loop.index0|string) %}
+<td class="rm-{{ 'none' if r is none else 'top3' if r <= 3 else 'top10' if r <= 10 else 'low' }}">{{ '—' if r is none else '#' ~ r }}</td>{% endfor %}</tr>{% endfor %}</table></div>
+{% if sm.underdogs %}<h3 style="margin-top:12px">Underdogs: smaller competitors that rank above them</h3>
+{% for u in sm.underdogs %}<div class="underdog"><b>{{ u.name }}</b> <span class="small muted">· {{ u.reviews or 0 }} reviews{% if u.rating %} · {{ u.rating }}★{% endif %} · beats them in {{ u.beats }} search{{ 'es' if u.beats != 1 }}</span>
+ <div class="small">{% for w in u.where %}#{{ w.rank }} for “{{ w.kw }}” {{ w.text }} (them: {{ '#' ~ w.lead_rank if w.lead_rank else 'not in top 20' }}){{ ' · ' if not loop.last }}{% endfor %}</div>
+ {% if u.differences %}<div class="small">What they have: {{ u.differences|join(' · ') }}</div>{% else %}<div class="small muted">No visible difference — Google likely trusts their website and links more (a local SEO job).</div>{% endif %}</div>{% endfor %}
+{% elif sm.searches %}<p class="small muted">No smaller competitor ranks above them in these searches.</p>{% endif %}
+{% else %}<p class="small muted">Not run yet. See where they show up on Google Maps for 5 keywords from 5 places, and which smaller competitors beat them.</p>{% endif %}
+{% set nc = enr.night_check or {} %}{% if nc.line %}<p class="small" style="margin:8px 0 0">🌙 <b>{{ nc.line }}</b>{% if nc.dropped %} <span class="warn">({{ nc.dropped }} search(es) drop out of the top 3 at night)</span>{% endif %} <span class="help" title="The same searches at 9 pm their time. Whitespark's 2026 Local Search Ranking Factors survey ranks 'business is open at the time of search' #5 for the map pack - this shows what really happens for this lead.">?</span></p>{% endif %}
+{% if matrix %}<form method="post" action="/my-leads/{{ b.id }}/night-check" style="margin-top:6px"><button class="btn ghost small" title="Runs the same searches at 9 pm their local time and compares day vs night (free; keep the tool running at that time)">🌙 {{ 'Night check again' if nc.line else 'Night check (9 pm their time)' }}</button></form>{% endif %}
+<form method="post" action="/my-leads/{{ b.id }}/rank-matrix" class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">
+ <input name="keywords" value="{{ matrix_kws|join(', ') }}" style="flex:1;min-width:260px" title="Keywords, separated by commas (up to 5 are used)">
+ <button class="btn small">{{ 'Run again' if matrix else 'Run Rank Matrix' }} (free, ~2 min)</button></form></div>
 {% endblock %}

@@ -145,3 +145,12 @@ table.rm td,table.rm th{text-align:center;white-space:nowrap}table.rm td:first-c
 /* Phase 7: country picker inside "2. Where?" */
 select.mini{width:auto!important;max-width:96px;display:inline-block!important;font-size:12px;padding:2px 4px;margin:0 4px;
 height:auto;min-height:0;border-radius:7px;vertical-align:middle}
+/* Phase 8: everything you can make for a lead, always on top of the lead page */
+.actbar{position:sticky;top:0;z-index:15;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px rgba(15,23,42,.08);margin:14px 0 18px;padding:12px 16px}
+.acts3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 22px}.act{display:grid;gap:5px;align-content:start;padding-left:16px;border-left:1px solid var(--line)}.act:first-child{padding-left:0;border:0}
+.act b{font-size:15px}.act .st{font-size:13px;color:var(--muted);min-height:18px}.act .row{gap:6px;flex-wrap:wrap}.act form{margin:0}
+.busy{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);display:flex;gap:16px;flex-wrap:wrap;align-items:center}.busy p,.busy ul{margin:0}
+.designs{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;max-height:62vh;overflow:auto}.designs p{margin:0 0 8px;display:flex;gap:18px;flex-wrap:wrap}
+.dgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.dcard{background:#fff;border:2px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;text-align:left;font:inherit;color:inherit}.dcard:hover,.dcard.on{border-color:#4f46e5}.dcard img{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;border-radius:6px;display:block}.dcard b{display:block;padding:6px 4px 2px;font-size:14px}
+.cmpt{width:auto;min-width:min(520px,100%)}.cmpt td,.cmpt th{padding:5px 24px 5px 0;text-align:left}.okc{color:#15803d}.bad{color:#b91c1c}
+@media(max-width:900px){.actbar{top:52px}}@media(max-width:760px){.acts3{grid-template-columns:1fr}.act{border:0;padding:0}.dgrid{grid-template-columns:1fr 1fr}.actbar{position:static}}

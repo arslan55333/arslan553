@@ -78,6 +78,14 @@ def plain(problem: str) -> str:
     return next((text for pat, text in PLAIN if _re.search(pat, problem, _re.I)), problem)
 
 
+def ai_name(settings) -> str | None:
+    """The AI whose key is set (for the "Let AI rewrite the text" tick box), or None."""
+    want = str(settings.section("llm").get("provider", "claude")).lower()
+    key, label = {"claude": ("anthropic", "Claude"), "gemini": ("gemini", "Gemini"), "groq": ("groq", "Groq"),
+                  "ollama": ("ollama_url", "Ollama")}.get(want, ("", ""))
+    return label if key and settings.llm_keys.get(key) else None
+
+
 def simple_on(settings) -> bool:
     return bool(settings.section("ui").get("simple", True))
 
@@ -455,7 +463,7 @@ def register(app, ctx: dict[str, Any]) -> None:
                 return RedirectResponse("/my-leads", status_code=303)
             repo = Repository(s)
             enr = {k: (e.payload if (e := repo.latest_enrichment(bid, k, fresh_only=False)) else None)
-                   for k in ("website", "ads", "preview", "outreach", "landing", "owners", "video", "personal", "night_check", "owner_sources", "ai_visibility",
+                   for k in ("website", "ads", "preview", "outreach", "landing", "owners", "video", "personal", "night_check", "owner_sources", "ai_visibility", "rival_sections",
                              "citations")}
             status = crm.current_status(s, bid)
             replies = list(s.scalars(select(InboundReply).where(InboundReply.business_id == bid)
@@ -494,7 +502,9 @@ def register(app, ctx: dict[str, Any]) -> None:
         drafts = enr["outreach"] or {}
         variants = drafts.get("variants") or []
         best = next((v for v in variants if v.get("angle") == drafts.get("recommended")), variants[0] if variants else None)
-        return render(request, "simple_lead.html", b=b, c=c, enr=enr, status=status, replies=replies, emails=emails,
+        from leadengine.sitebuild.designs import DESIGNS
+
+        return render(request, "simple_lead.html", designs=list(DESIGNS.values()), ai_ready=ai_name(settings), b=b, c=c, enr=enr, status=status, replies=replies, emails=emails,
                       running=running, seen=seen, views=views, best=best, drafts=drafts, ok=ok, error=error,
                       checks=checks, team_users=team_users, money=money,
                       reasons=SKIP_REASONS, reply_words=REPLY_WORDS, matrix=matrix, matrix_kws=matrix_kws,
@@ -551,8 +561,11 @@ def register(app, ctx: dict[str, Any]) -> None:
         return render(request, "_simple_running.html", running=running, bid=bid)
 
     @app.post("/my-leads/{bid}/preview")
-    def lead_simple_preview(bid: int):
-        jobs.enqueue(sf, "preview", {"ids": [bid], "style": None, "deploy": True})
+    def lead_simple_preview(bid: int, style: str = Form(""), ai: str = Form("")):
+        from leadengine.sitebuild.designs import DESIGNS
+
+        jobs.enqueue(sf, "preview", {"ids": [bid], "style": style if style in DESIGNS else None, "deploy": True,
+                                     "ai": True if ai else None})
         return RedirectResponse(f"/my-leads/{bid}", status_code=303)
 
     @app.post("/my-leads/{bid}/video")
