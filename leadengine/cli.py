@@ -156,6 +156,7 @@ def discover(
     zip_code: str = typer.Option(..., "--zip", "-z", help="US ZIP code"),
     provider: Optional[str] = typer.Option(None, "--provider", "-p", help="Discovery source (default from config: playwright)"),
     towns: Optional[bool] = typer.Option(None, "--towns/--no-towns", help="Also search each town in/around the ZIP"),
+    place: Optional[list[str]] = typer.Option(None, "--place", help="Also search '<keyword> <place>' by name, e.g. --place \"Katy, TX\" (repeatable)"),
     activity: Optional[bool] = typer.Option(None, "--activity/--no-activity", help="Open shortlisted place pages for review dates, owner replies, claimed, photos"),
     fill: Optional[bool] = typer.Option(None, "--fill/--no-fill", help="Use the paid API to fill missing phone/website for shortlisted leads"),
     emails: Optional[bool] = typer.Option(None, "--emails/--no-emails", help="Find emails on shortlisted websites"),
@@ -197,7 +198,7 @@ def discover(
                 return await service.discover(
                     keyword, zip_code, provider_name=provider, refresh=refresh, towns=towns, activity=activity,
                     fill=fill, emails=emails, website=website, ads=ads, cell_km=cell_km, max_depth=max_depth, max_cells=max_cells,
-                    scope="area" if only_in_zip else None,
+                    scope="area" if only_in_zip else None, places=place or None,
                     on_progress=lambda m: console.print(f"[dim]{m}[/]"),
                 )
             finally:

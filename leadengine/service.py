@@ -91,6 +91,23 @@ class DiscoverOutcome:
     skipped: int = 0
 
 
+def _merge_results(*lists: list[tuple[Business, int]]) -> list[tuple[Business, int]]:
+    """Join search results, each business once (first list wins: the map grid, then place searches)."""
+    seen: set[int] = set()
+    out: list[tuple[Business, int]] = []
+    for pairs in lists:
+        for biz, rank in pairs:
+            if biz.id not in seen:
+                seen.add(biz.id)
+                out.append((biz, rank))
+    return out
+
+
+def _all_results(repo: Repository, search_id: int, place_ids: list[int]) -> list[tuple[Business, int]]:
+    """Results of a ZIP scan: the map-grid search plus any by-name place searches of the same run."""
+    return _merge_results(repo.search_results(search_id), *(repo.search_results(i) for i in place_ids))
+
+
 def _places_near(zip_code: str | None) -> set[str]:
     """Lower-case town names around a ZIP (for spotting place-stuffed business names)."""
     from leadengine.geo.explorer import US_STATES
@@ -225,6 +242,35 @@ class LeadService:
             return SearchOutcome(search.id, provider.name, False, result.api_calls, repo.search_results(search.id), skipped)
 
     # ── hybrid ZIP discovery ─────────────────────────────────────────
+    async def _place_searches(self, session: Session, repo: Repository, provider, keyword: str, zip_code: str,
+                              lat: float, lng: float, places: list[str], *, refresh: bool,
+                              say: Callable[[str], None]) -> list[int]:
+        """Google Maps search 'keyword <place>' for each ticked place; each is cached per ZIP + place."""
+        ids: list[int] = []
+        for place in list(dict.fromkeys(p.strip() for p in places if p and p.strip()))[:12]:
+            key = SearchQuery(keyword=keyword, zip_code=zip_code, location=place, max_results=provider.max_per_query)
+            hit = None if refresh else repo.find_fresh_search(provider.name, key, self.settings.ttl("search"),
+                                                               mode="place")
+            if hit is not None:
+                say(f"  place search: {keyword} in {place} - cached ({hit.result_count} businesses)")
+                ids.append(hit.id)
+                continue
+            say(f"  place search: {keyword} in {place}")
+            try:
+                res = await provider.search(SearchQuery(keyword=keyword, location=place, lat=lat, lng=lng,
+                                                        max_results=provider.max_per_query))
+            except LeadEngineError as exc:
+                say(f"  place search {place} failed: {exc}")
+                continue
+            ranked, skipped = self._store(session, repo, res.records, keyword, zip_code)
+            found = repo.record_search(key, provider.name, ranked, exhausted=res.exhausted, api_calls=res.api_calls,
+                                       mode="place")
+            session.commit()
+            say(f"  place search: {keyword} in {place} - {len(ranked)} businesses" + (f" ({skipped} skipped)"
+                                                                                      if skipped else ""))
+            ids.append(found.id)
+        return ids
+
     async def discover(
         self,
         keyword: str,
@@ -244,9 +290,12 @@ class LeadService:
         max_cells: int | None = None,
         scope: str | None = None,
         grid: str | None = None,
+        places: list[str] | None = None,
         on_progress: Callable[[str], None] | None = None,
         on_found: Callable[[list[dict]], None] | None = None,
     ) -> DiscoverOutcome:
+        """Scan one ZIP for ``keyword``. ``places`` (e.g. ["Katy, TX", "Chelsea, New York, NY"]) adds a Google Maps
+        search by name for each place on top of the map-grid search; those businesses join the shortlist too."""
         cfg = self.settings.section("discovery")
         provider = self._ready(provider_name or cfg.get("provider", "playwright"))
         say = on_progress or (lambda _msg: None)
@@ -331,6 +380,12 @@ class LeadService:
                 outcome = DiscoverOutcome(search.id, provider.name, zip_code, False, repo.search_results(search.id),
                                           grid=report, towns=town_names, skipped=skipped)
 
+            place_ids = await self._place_searches(session, repo, provider, keyword, zip_code, lat, lng,
+                                                   places or [], refresh=refresh, say=say)
+            if place_ids:
+                outcome.results = _merge_results(outcome.results, *(repo.search_results(i) for i in place_ids))
+                outcome.towns = list(dict.fromkeys(list(outcome.towns) + [p.strip() for p in places or []]))
+
             def in_area(b: Business) -> bool:
                 if b.zip_code == zip_code:
                     return True
@@ -368,7 +423,7 @@ class LeadService:
                 outcome.filled, outcome.fill_cached, outcome.paid_calls = filled, cached, calls
                 session.commit()
             shortlist_ids = [b.id for b in shortlist]
-            outcome.results = repo.search_results(outcome.search_id)
+            outcome.results = _all_results(repo, outcome.search_id, place_ids)
         def push(ids: list[int]) -> None:
             if on_found and ids:
                 with self._sf() as s2:
@@ -426,11 +481,11 @@ class LeadService:
             say("Time per step: " + ", ".join(f"{k} {v:.0f}s" for k, v in sorted(timings.items(), key=lambda kv: -kv[1])))
         # Opportunity score for everything found in this run (cheap, no network)
         with self._sf() as session:
-            ids = [b.id for b, _ in Repository(session).search_results(outcome.search_id)]
+            ids = [b.id for b, _ in _all_results(Repository(session), outcome.search_id, place_ids)]
         self.rescore(ids)
         push(ids)
         with self._sf() as session:
-            outcome.results = Repository(session).search_results(outcome.search_id)
+            outcome.results = _all_results(Repository(session), outcome.search_id, place_ids)
         return outcome
 
     async def enrich_activity(self, repo: Repository, provider: PlaywrightMapsProvider,

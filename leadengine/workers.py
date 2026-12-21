@@ -13,7 +13,7 @@ from leadengine.jobs import Handler, JobContext
 from leadengine.normalize import normalize_zip
 
 DISCOVER_OPTIONS = ("provider_name", "towns", "activity", "fill", "emails", "website", "ads", "refresh", "max_cells",
-                    "scope", "grid", "max_checks")
+                    "scope", "grid", "max_checks", "places")
 
 
 def make_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[str, Handler]:
@@ -37,7 +37,9 @@ def make_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[str, Ha
                         ctx.log(f"ZIP {z}: already finished earlier, skipping")
                         continue
                     ctx.log(f"ZIP {z}: scanning '{keyword}'")
-                    out = await service.discover(keyword, z, on_progress=ctx.log, on_found=ctx.add_live, **opts)
+                    # places ticked on the Find page belong to the typed ZIP (the first one), not to nearby ZIPs
+                    run_opts = opts if z == zips[0] else {k: v for k, v in opts.items() if k != "places"}
+                    out = await service.discover(keyword, z, on_progress=ctx.log, on_found=ctx.add_live, **run_opts)
                     labels = [b.lead_label for b, _ in out.results]
                     row = {"zip": z, "businesses": len(out.results), "hot": labels.count("Hot"),
                            "warm": labels.count("Warm"), "sponsored": out.sponsored, "from_cache": out.from_cache}

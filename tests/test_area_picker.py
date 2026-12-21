@@ -11,11 +11,15 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from leadengine import jobs, workers
 from leadengine.config import HttpSettings
-from leadengine.db.models import Job
+from leadengine.db.models import Job, Search
 from leadengine.geo import housing as H
 from leadengine.geo.areas import pick_zips, zip_card
 from leadengine.http import HttpClient
+from leadengine.models import BusinessRecord
+from leadengine.providers.base import Provider, ProviderResult
+from leadengine.service import DiscoverOutcome, LeadService
 from leadengine.ui.app import create_app
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -205,3 +209,79 @@ def test_find_submit_sends_places_extra_zips_and_money_order(client, session_fac
         job2 = s.scalars(select(Job).order_by(Job.id.desc())).first()
     assert job2.params["zips"] == pick_zips("Dallas, TX", max_zips=4, order="money").zips
     assert "places" not in job2.params["options"]
+
+
+# ── searching the ticked places ──────────────────────────────────────
+class _Maps(Provider):
+    name = label = "fake"
+    max_per_query = 20
+
+    def __init__(self, settings):
+        super().__init__(settings, None)
+        self.calls = []
+
+    async def search(self, q):
+        self.calls.append(q)
+        if q.location:                                     # by-name place search
+            tag = q.location.split(",")[0].lower().replace(" ", "-")
+            recs = [BusinessRecord(name=f"{tag} plumber {i}", provider="fake", provider_id=f"{tag}-{i}", lat=29.79,
+                                   lng=-95.82, rating=4.7, review_count=50 + i, website=f"https://{tag}{i}.com")
+                    for i in range(3)]
+        else:                                              # map-grid cell
+            recs = [BusinessRecord(name=f"Grid plumber {i}", provider="fake", provider_id=f"g{i}", lat=29.8,
+                                   lng=-95.83, rating=4.5, review_count=40 + i) for i in range(4)]
+        recs.append(BusinessRecord(name="Shared plumber", provider="fake", provider_id="shared", lat=29.8, lng=-95.83,
+                                   rating=4.9, review_count=300))
+        return ProviderResult(recs, True, 1)
+
+
+def _scan(settings, session_factory, monkeypatch, **kw):
+    import asyncio
+
+    svc = LeadService(settings, session_factory, None)
+    maps = svc._providers["fake"] = _Maps(settings)
+    monkeypatch.setattr(LeadService, "_ready", lambda self, n: self._providers["fake"])
+    log = []
+    out = asyncio.run(svc.discover("plumber", "77493", provider_name="fake", activity=False, fill=False, emails=False,
+                                   website=False, ads=False, on_progress=log.append, **kw))
+    return out, maps, log
+
+
+def test_discover_searches_ticked_places_by_name_and_shortlists_them(settings, session_factory, monkeypatch):
+    out, maps, log = _scan(settings, session_factory, monkeypatch, refresh=True, places=["Katy, TX", " Katy, TX "])
+    place_calls = [q for q in maps.calls if q.location]
+    assert [q.location for q in place_calls] == ["Katy, TX"]                   # duplicates searched once
+    assert place_calls[0].lat and place_calls[0].zoom is None                 # text search, map near the ZIP
+    names = {b.name for b, _ in out.results}
+    assert {"katy plumber 0", "Grid plumber 0", "Shared plumber"} <= names
+    assert len(out.results) == len({b.id for b, _ in out.results})           # each business once
+    assert out.shortlisted == 8 and out.towns == ["Katy, TX"]                # 4 grid + 3 Katy + 1 shared
+    assert any("place search: plumber in Katy, TX - 4 businesses" in m for m in log)
+    with session_factory() as s:
+        assert s.scalars(select(Search).where(Search.mode == "place")).one().location == "Katy, TX"
+
+
+def test_place_searches_are_cached_per_zip_and_place(settings, session_factory, monkeypatch):
+    _scan(settings, session_factory, monkeypatch, refresh=True, places=["Katy, TX"])
+    out, maps, log = _scan(settings, session_factory, monkeypatch, places=["Katy, TX"])
+    assert maps.calls == []                                                   # grid and place both cached
+    assert "katy plumber 2" in {b.name for b, _ in out.results}
+    assert any("Katy, TX - cached" in m for m in log)
+    out2, maps2, _ = _scan(settings, session_factory, monkeypatch)
+    assert maps2.calls == [] and "katy plumber 2" not in {b.name for b, _ in out2.results}   # no places, no extras
+
+
+def test_discover_job_passes_places_only_to_the_typed_zip(settings, session_factory, monkeypatch):
+    import asyncio
+
+    seen = []
+
+    async def fake_discover(self, keyword, zip_code, **kw):
+        seen.append((zip_code, kw.get("places")))
+        return DiscoverOutcome(1, "playwright", zip_code, False, [])
+
+    monkeypatch.setattr(LeadService, "discover", fake_discover)
+    params = {"keyword": "plumber", "zips": ["77493", "77494"], "options": {"places": ["Katy, TX"]}}
+    ctx = jobs.JobContext(session_factory, jobs.enqueue(session_factory, "discover", params), params)
+    asyncio.run(workers.make_handlers(settings, session_factory)["discover"](ctx))
+    assert seen == [("77493", ["Katy, TX"]), ("77494", None)]
