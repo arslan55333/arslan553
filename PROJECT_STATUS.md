@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 20:04 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 20:10 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -368,5 +368,5 @@ Style (New / Old), lead page GIF + “Email code”. Demo for A&E NYC Plumbing: 
 | 2026-12-21 19:53 | Phase 7 step 3: night rank check (open at time of search), fake listings + category gap in video/email | Phase 7 step 3 done: night rank check (same searches at 9 pm their time, delayed job, day vs night table line + who moves up at night), category line (primary category vs top 3) + night line in emails, fake + night lines on the personal page |
 | 2026-12-21 19:58 | Phase 7 step 4: owner names - German Impressum, UK Companies House, Australian ABN Lookup, review-reply signatures, BBB | Phase 7 step 4 done: owner names - review-reply signatures, UK Companies House directors (also unlocks UK email for Ltd/LLP), Australian ABN Lookup (sole trader = owner's name), BBB Business Management (US/CA), German Impressum. Keys: COMPANIES_HOUSE_API_KEY, ABN_LOOKUP_GUID (free). Registry calls tested with recorded-shape fake answers, not live (no keys in the sandbox) |
 | 2026-12-21 20:02 | Phase 7 step 5: daily backup + safe update, then docs, full run, push, report | Phase 7 step 5 done: daily backup (DB + keys + settings, keep 7) + Settings -> Backups & newer versions (read-only GitHub list). Docs: USER_GUIDE 4c/4d, PROGRESS, status facts |
-| 2026-12-21 20:04 | **Now:** Phase 7: full test run, push, report | running |
-| next | Waiting on the owner: (1) test claude/phase-4-video-v2 on the laptop, (2) 1-2 min voice recording + optional hello clip, (3) yes/no for the Citation Builder, (4) DataForSEO yes/no (Phase 6). Optional work while waiting: Rank Matrix weekly re-check with a trend; owner name from 3 sources; citation mining from the top-10 competitors | Not started |
+| 2026-12-21 20:04 | Phase 7: full test run, push, report | Phase 7 finished: 455 tests pass; live UK test (plumber, Manchester M1, 1 tile): 60 businesses, country GB, UK postcodes + +44 phones parsed, 107 s. Branch claude/phase-7-global pushed |
+| next | Waiting on the owner: test claude/phase-4-video-v2 (now) then claude/phase-7-global; voice recording; booking link; optional free keys COMPANIES_HOUSE_API_KEY / ABN_LOOKUP_GUID; Citation Builder yes/no; DataForSEO yes/no. Possible next: money score outside the US (census data per country), German video captions + voice (Chatterbox multilingual) | Not started |
