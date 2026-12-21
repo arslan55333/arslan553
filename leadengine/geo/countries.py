@@ -43,7 +43,7 @@ COUNTRIES: dict[str, Country] = {
         "NT": "Australia/Darwin"}),
     "DE": Country("DE", "Germany", "de", "de", "Europe/Berlin", ("germany", "deutschland", "de")),
 }
-CHOICES = [(c.code, c.name) for c in COUNTRIES.values()]
+CHOICES = [(c.code, {"US": "USA", "GB": "UK"}.get(c.code, c.name)) for c in COUNTRIES.values()]
 
 _CODE_RE = re.compile(r"^(GB|CA|AU|DE)-([A-Z0-9]{1,5})$")
 UK_POSTCODE = re.compile(r"\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b")

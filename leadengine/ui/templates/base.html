@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}LeadEngine{% endblock %} · LeadEngine</title>
-<link rel="stylesheet" href="/static/app.css"><script src="/static/htmx.min.js" defer></script></head>
+<link rel="stylesheet" href="/static/app.css?v={{ ASSET_V }}"><script src="/static/htmx.min.js?v={{ ASSET_V }}" defer></script></head>
 <body class="{{ 'side' if SIMPLE }}">{% set p = request.url.path %}{% set na = unseen_alerts() %}
 {% if SIMPLE %}{% set tu = TEAM_USER(request) if TEAM_USER else None %}
 {% macro item(href, icon, label, active, badge=None) %}<a href="{{ href }}" class="{{ 'active' if active }}"><span class="ic">{{ icon }}</span>{{ label }}{% if badge %} <span class="nbadge">{{ badge }}</span>{% endif %}</a>{% endmacro %}

@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 21:54 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-22 03:39 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -248,6 +248,10 @@ Plan (in this order; tick in the Live log):
    GeoNames (CC BY, commercial use allowed), area picker outside the US.
    **The email-law guard (block cold email per country) was built and then REMOVED on the owner's request
    (21 Dec 2026, 21:47: "ye to maine kaha hi ni hai"). Do not add email blocking by country again; he decides.**
+   **Screen fix (22 Dec 2026): his first run of this branch showed a wall of plain links (photo). Reproduced: Chrome
+   re-used app.css of the older version (same 127.0.0.1 address). Now every page links `app.css?v=<hash>`, `/static`
+   is sent with `Cache-Control: no-cache` (FreshStatic in leadengine/ui/app.py) and .css/.js types are forced
+   (Windows registry can say text/plain). Keep this. One-time cure on an old copy: Ctrl+F5.**
 2. Personal page per lead: one link = video + Google Maps position + top problems + free design + "book a call";
    tracks opened / video watched % / clicks; German version for DE.
 3. Primary-category check (Whitespark 2026: primary category = #1 factor) + existing category gap on the Simple lead
@@ -365,4 +369,5 @@ Style (New / Old), lead page GIF + “Email code”. Demo for A&E NYC Plumbing: 
 | 2026-12-21 19:58 | Phase 7 step 4: owner names - German Impressum, UK Companies House, Australian ABN Lookup, review-reply signatures, BBB | Phase 7 step 4 done: owner names - review-reply signatures, UK Companies House directors (also unlocks UK email for Ltd/LLP), Australian ABN Lookup (sole trader = owner's name), BBB Business Management (US/CA), German Impressum. Keys: COMPANIES_HOUSE_API_KEY, ABN_LOOKUP_GUID (free). Registry calls tested with recorded-shape fake answers, not live (no keys in the sandbox) |
 | 2026-12-21 20:02 | Phase 7 step 5: daily backup + safe update, then docs, full run, push, report | Phase 7 step 5 done: daily backup (DB + keys + settings, keep 7) + Settings -> Backups & newer versions (read-only GitHub list). Docs: USER_GUIDE 4c/4d, PROGRESS, status facts |
 | 2026-12-21 20:04 | Phase 7: full test run, push, report | Phase 7 finished: 455 tests pass; live UK test (plumber, Manchester M1, 1 tile): 60 businesses, country GB, UK postcodes + +44 phones parsed, 107 s. Branch claude/phase-7-global pushed |
+| 2026-12-22 03:39 | Fix the messy screen he saw on his laptop (22 Dec photo) | Done and pushed. He was told step 1 only: press Ctrl+F5 on that page (checked: a hard refresh fixes it on his current copy). New ZIP has the permanent fix. |
 | next | Waiting on the owner: test claude/phase-4-video-v2 (now) then claude/phase-7-global; voice recording; booking link; optional free keys COMPANIES_HOUSE_API_KEY / ABN_LOOKUP_GUID; Citation Builder yes/no; DataForSEO yes/no. Possible next: money score outside the US (census data per country), German video captions + voice (Chatterbox multilingual) | Not started |

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import mimetypes
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from pathlib import Path
@@ -22,6 +23,26 @@ from leadengine.db.models import Search
 from leadengine.exporting import lead_rows, to_csv, to_google_sheet, to_xlsx
 from leadengine.http import HttpClient
 from leadengine.normalize import normalize_zip
+
+
+# Some Windows PCs map .css/.js to "text/plain" in the registry; Chrome then refuses the style file
+# and every page looks broken. Python reads those types from the registry, so set them here.
+mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("text/javascript", ".js")
+
+
+class FreshStatic(StaticFiles):
+    """Static files the browser must re-check every time.
+
+    Without this, Chrome kept app.css of an older LeadEngine (same 127.0.0.1 address) and showed the new
+    pages with the old style - a wall of links instead of the left menu.
+    """
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
 
 HERE = Path(__file__).resolve().parent
 LABELS = ["Hot", "Warm", "Cold", "Skip"]
@@ -96,7 +117,7 @@ def create_app(settings: Settings | None = None, *, start_runner: bool = True, h
     app = FastAPI(title="LeadEngine", lifespan=lifespan)
     app.state.sf = sf
     app.state.settings = settings
-    app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
+    app.mount("/static", FreshStatic(directory=str(HERE / "static")), name="static")
 
     def render(request: Request, name: str, **ctx: Any) -> HTMLResponse:
         return templates.TemplateResponse(request, name, ctx)
@@ -111,6 +132,10 @@ def create_app(settings: Settings | None = None, *, start_runner: bool = True, h
         return "/media/" + rel.as_posix()
 
     templates.env.globals["media_url"] = media_url
+    import hashlib
+
+    templates.env.globals["ASSET_V"] = hashlib.sha1(b"".join(
+        (HERE / "static" / f).read_bytes() for f in ("app.css", "htmx.min.js"))).hexdigest()[:10]
 
     def job_info(job: Job) -> dict[str, Any]:
         """Title, detail and progress for any job kind (scan, check, preview, drafts, send ...)."""
