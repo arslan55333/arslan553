@@ -22,10 +22,17 @@ from leadengine.enrich.citations import directory_of
 SOCIAL = {"Facebook", "Instagram", "X / Twitter", "LinkedIn", "YouTube", "TikTok", "Pinterest"}
 PRESS_HOSTS = ("prnewswire.com", "businesswire.com", "globenewswire.com", "einpresswire.com", "openpr.com",
                "prlog.org", "newswire.com", "patch.com")
-KINDS = ["directory", "social", "chamber", "best_list", "add_business", "gov", "press", "niche", "other"]
-KIND_NAMES = {"directory": "Directory", "social": "Social profile", "chamber": "Chamber / association",
-              "best_list": '"Best of" list', "add_business": "Add-your-business page", "gov": "Government list",
-              "press": "Press / news", "niche": "Niche site", "other": "Other"}
+# free profile / link-in-bio / blog platforms: national (one row), kind "profile"
+PROFILE_HOSTS = ("about.me", "bio.link", "linktr.ee", "gravatar.com", "tumblr.com", "weebly.com", "wordpress.com",
+                 "blogspot.com", "wixsite.com", "webflow.io", "medium.com", "youtube.com", "pinterest.com",
+                 "tiktok.com", "sites.google.com", "carrd.co", "behance.net", "issuu.com", "soundcloud.com")
+SKIP_HOSTS = ("bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "google.com", "googleusercontent.com")
+SKIP_EXT = (".csv", ".json", ".xml", ".txt", ".pdf", ".xlsx", ".zip")
+KINDS = ["directory", "social", "profile", "chamber", "best_list", "add_business", "gov", "press", "niche", "other"]
+KIND_NAMES = {"directory": "Directory", "social": "Social profile", "profile": "Free profile / blog",
+              "chamber": "Chamber / association", "best_list": '"Best of" list',
+              "add_business": "Add-your-business page", "gov": "Government list", "press": "Press / news",
+              "niche": "Niche site", "other": "Other"}
 _SUBMIT = re.compile(r"(add|submit|list|claim|register)[-_]?(your|a|my)?[-_]?(business|listing|company|free)",
                      re.IGNORECASE)
 _BEST = re.compile(r"\b(best|top \d+|top-rated|\d+ best)\b", re.IGNORECASE)
@@ -38,11 +45,24 @@ def site_domain(url: str) -> str:
     return registrable(host) if host.count(".") >= 1 else host
 
 
+def _host_in(host: str, hosts: tuple[str, ...]) -> bool:
+    return any(host == h or host.endswith("." + h) for h in hosts)
+
+
+def skip(url: str) -> bool:
+    """Link shorteners, search pages and data files are never citation sources."""
+    host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+    return _host_in(host, SKIP_HOSTS) or urlsplit(url).path.lower().endswith(SKIP_EXT)
+
+
 def kind_of(url: str, title: str = "", label: str | None = None) -> str:
     host = (urlsplit(url).hostname or "").lower()
+    path = urlsplit(url).path.lower()
     label = label or directory_of(url)[0]
     if label in SOCIAL:
         return "social"
+    if _host_in(host.removeprefix("www."), PROFILE_HOSTS):
+        return "profile"
     if host.endswith(".gov") or ".gov." in host or (host.endswith(".us") and ".state." in host):
         return "gov"
     if "chamber" in host or "chamber" in title.lower() or "chambermaster" in host:
@@ -51,16 +71,17 @@ def kind_of(url: str, title: str = "", label: str | None = None) -> str:
         return "add_business"
     if any(host.endswith(h) for h in PRESS_HOSTS):
         return "press"
-    if label:
+    if label or re.search(r"/(directory|directories|listings?|biz|business(es)?)/", path):
         return "directory"
-    if _BEST.search(title):
+    if _BEST.search(title) or re.search(r"/(best|top)-", path):
         return "best_list"
     return "other"
 
 
 def national(url: str) -> bool:
-    """Known national directory / social site: one bank row for the whole country."""
-    return directory_of(url)[0] is not None
+    """Known national directory / social / free profile site: one bank row for the whole country."""
+    host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+    return directory_of(url)[0] is not None or _host_in(host, PROFILE_HOSTS)
 
 
 def record(session: Session, listings: list[dict[str, Any]], *, business_id: int, city: str | None,
@@ -73,7 +94,7 @@ def record(session: Session, listings: list[dict[str, Any]], *, business_id: int
     area_local = ", ".join(x for x in (city, state) if x) or ""
     for row in listings:
         url = row.get("url") or ""
-        if not url.startswith("http"):
+        if not url.startswith("http") or skip(url):
             continue
         dom = site_domain(url)
         if not dom:

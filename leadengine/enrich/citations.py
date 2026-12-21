@@ -285,9 +285,86 @@ def citation_queries(biz, *, deep: bool = False) -> list[tuple[str, str]]:
     return out
 
 
+# ── open the listing pages (deep check) ──────────────────────────────
+BROWSER_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                                 "Chrome/131.0 Safari/537.36", "Accept-Language": "en-US,en;q=0.9"}
+
+
+def page_text(html: str) -> str:
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html or "", "html.parser")
+    for tag in soup(["style", "noscript", "svg"]):
+        tag.decompose()
+    return re.sub(r"\s+", " ", soup.get_text(" "))[:400_000]
+
+
+def compare_page(row: dict[str, Any], text: str, *, name: str | None, phone: str | None,
+                 address: str | None) -> dict[str, Any]:
+    """Exact name / address / phone check on the listing page itself (not the search snippet)."""
+    my_phone = normalize_phone(phone)
+    _, my_zip = street_key(address)
+    phones = phones_in(text)
+    issues: list[str] = []
+    named = same_name(name, text) if name else None
+    out = {"verified": "page", "page_phones": sorted(phones)[:3], "page_name": named}
+    if my_phone and phones:
+        out["phone_ok"] = my_phone in phones
+        if not out["phone_ok"] and named:
+            other = min(phones)
+            issues.append(f"page shows phone ({other[:3]}) {other[3:6]}-{other[6:]}, not your Google number "
+                          f"({my_phone[:3]}) {my_phone[3:6]}-{my_phone[6:]}")
+    zips = set(ZIP_RE.findall(text))
+    if my_zip and zips and named:
+        out["zip_ok"] = my_zip in zips
+        if not out["zip_ok"]:
+            issues.append(f"page shows another ZIP ({min(zips)}) — old address?")
+    if named is False and not (my_phone and my_phone in phones):
+        issues.append("page does not show the business name or phone (moved, merged or removed?)")
+    out["issues"] = issues
+    return out
+
+
+async def verify_listings(out: dict[str, Any], biz, *, http=None, firecrawl=None, max_pages: int = 12) -> None:
+    """Open up to ``max_pages`` listing pages (core directories first) and replace the snippet guess with what the
+    page really shows. A site that blocks plain requests is read through Firecrawl when it is on (1 credit),
+    otherwise it stays 'snippet only'."""
+    snippet_issues = {f"{r['site']} {r['issues'][0]}" for r in out.get("listings") or [] if r.get("issues")}
+    rows = [r for r in out.get("listings") or [] if r.get("url") and "/groups/" not in r["url"]]
+    rows.sort(key=lambda r: (not r.get("core"), not r.get("directory")))
+    checked = blocked = 0
+    for row in rows[:max(0, max_pages)]:
+        html = None
+        if http is not None:
+            try:
+                r = await http.request("GET", row["url"], retries=0, timeout=15, follow_redirects=True,
+                                       headers=BROWSER_HEADERS)
+                if r.status_code == 200 and "text/html" in r.headers.get("content-type", "text/html"):
+                    html = r.text
+            except Exception as exc:  # noqa: BLE001 - one unreachable page must not stop the check
+                log.debug("listing page failed", extra={"data": {"url": row["url"], "error": type(exc).__name__}})
+        if html is None and getattr(firecrawl, "enabled", False) and hasattr(firecrawl, "scrape"):
+            got = await firecrawl.scrape(row["url"])
+            html = (got or {}).get("html") or None
+        if not html:
+            row["verified"] = "blocked"
+            blocked += 1
+            continue
+        res = compare_page(row, page_text(html), name=biz.name, phone=biz.phone, address=biz.address)
+        page_issues = res.pop("issues")
+        row.update(res)
+        row["issues"] = page_issues or ([] if res.get("phone_ok") else row.get("issues") or [])
+        checked += 1
+    bad = [r for r in out.get("listings") or [] if r.get("issues")]
+    out["inconsistent"] = len(bad)
+    keep = [i for i in out.get("issues") or [] if i not in snippet_issues]     # duplicates, missing sites …
+    out["issues"] = [f"{r['site']} {r['issues'][0]}" for r in bad[:6]] + keep
+    out["pages_checked"], out["pages_blocked"] = checked, blocked
+
+
 async def audit_citations(biz, *, firecrawl=None, http=None, serp_key: str = "", credits=None,
                           browser: BrowserSearch | None = None, deep: bool = False,
-                          limit: int | None = None) -> dict[str, Any] | None:
+                          limit: int | None = None, verify_pages: int = 12) -> dict[str, Any] | None:
     queries = citation_queries(biz, deep=deep)
     results: list[dict] = []
     source = "none"
@@ -301,4 +378,6 @@ async def audit_citations(biz, *, firecrawl=None, http=None, serp_key: str = "",
     out = analyze(results, phone=biz.phone, address=biz.address, own_domain=biz.domain, queries=len(queries),
                   source=source, name=biz.name)
     out["deep"] = deep
+    if deep and verify_pages and (http is not None or firecrawl is not None):
+        await verify_listings(out, biz, http=http, firecrawl=firecrawl, max_pages=verify_pages)
     return out

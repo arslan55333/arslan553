@@ -124,3 +124,68 @@ def test_deep_audit_finds_duplicates_and_keeps_local_sources(session_factory):
         rows = {r.domain: r for r in bank_rows(s)}
     assert rows["katymagazine.com"].kind == "best_list" and rows["katymagazine.com"].businesses == 0
     assert rows["katychamber.com"].kind == "chamber" and rows["katychamber.com"].indexed is True
+
+
+def test_deep_check_opens_listing_pages_and_compares_nap(make_http):
+    import asyncio
+    from types import SimpleNamespace
+
+    import httpx
+
+    from leadengine.enrich.citations import verify_listings
+
+    pages = {
+        "www.yelp.com": (200, "<html><h1>Acme Plumbing</h1><p>Call (281) 555-0199</p><p>9 Old Rd, Katy, TX 77450</p>"),
+        "www.bbb.org": (200, "<html><h1>Acme Plumbing LLC</h1><span>281-555-0100</span> Katy, TX 77493</html>"),
+        "www.angi.com": (403, "blocked"),
+        "www.manta.com": (200, "<html><h1>Some Other Co</h1><p>Call (713) 555-1111</p></html>"),
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert "Mozilla" in request.headers["user-agent"]
+        code, body = pages[request.url.host]
+        return httpx.Response(code, text=body, headers={"content-type": "text/html"})
+
+    class FC:
+        enabled = True
+
+        async def scrape(self, url):
+            return {"html": "<h1>Acme Plumbing</h1> (281) 555-0100 Katy TX 77493"} if "angi" in url else None
+
+    b = SimpleNamespace(name="Acme Plumbing", phone="(281) 555-0100", address="123 Main St, Katy, TX 77493")
+    out = {"listings": [
+        {"site": "Yelp", "core": True, "directory": True, "url": "https://www.yelp.com/biz/acme", "issues": []},
+        {"site": "BBB", "core": True, "directory": True, "url": "https://www.bbb.org/us/tx/katy/acme", "issues": []},
+        {"site": "Angi", "core": True, "directory": True, "url": "https://www.angi.com/companylist/acme", "issues": []},
+        {"site": "Manta", "core": False, "directory": True, "url": "https://www.manta.com/c/acme", "issues": []}],
+        "issues": ["not found on Facebook"]}
+
+    async def go(fc):
+        async with make_http(handler) as http:
+            await verify_listings(out, b, http=http, firecrawl=fc, max_pages=12)
+
+    asyncio.run(go(None))
+    rows = {r["site"]: r for r in out["listings"]}
+    assert rows["Yelp"]["verified"] == "page" and rows["Yelp"]["phone_ok"] is False
+    assert rows["Yelp"]["issues"][0].startswith("page shows phone (281) 555-0199, not your Google number")
+    assert "page shows another ZIP (77450)" in rows["Yelp"]["issues"][1]
+    assert rows["BBB"]["phone_ok"] is True and rows["BBB"]["issues"] == []
+    assert rows["Angi"]["verified"] == "blocked"
+    assert rows["Manta"]["issues"] == ["page does not show the business name or phone (moved, merged or removed?)"]
+    assert out["pages_checked"] == 3 and out["pages_blocked"] == 1 and out["inconsistent"] == 2
+    assert out["issues"][0].startswith("Yelp page shows phone") and "not found on Facebook" in out["issues"]
+    asyncio.run(go(FC()))                                  # Firecrawl reads the page the site blocked
+    assert {r["site"]: r for r in out["listings"]}["Angi"]["phone_ok"] is True and out["pages_blocked"] == 0
+
+
+def test_profiles_are_national_and_junk_is_skipped(session_factory):
+    from leadengine.enrich.citation_bank import national, skip
+
+    assert kind_of("https://linktr.ee/topplumbernyc") == "profile" and national("https://about.me/acme")
+    assert kind_of("https://www.dispatchcore.io/directory/plumbers/new-york-ny/acme") == "directory"
+    assert skip("https://bit.ly/m/acme") and skip("https://data.ny.gov/rows.csv")
+    with session_factory() as s:
+        record(s, [{"url": "https://linktr.ee/acme", "site": "linktr.ee"}, {"url": "https://bit.ly/x", "site": "bit.ly"}],
+               business_id=1, city="New York", state="NY", niche="plumber")
+        rows = bank_rows(s)
+    assert [(r.domain, r.area, r.kind) for r in rows] == [("linktr.ee", "", "profile")]

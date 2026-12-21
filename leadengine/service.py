@@ -1531,7 +1531,8 @@ class LeadService:
                 out = await audit_citations(biz, firecrawl=fc, http=self.http, serp_key=self.settings.serpapi_api_key,
                                             credits=self.credits, browser=browser, deep=deep,
                                             limit=int(self.settings.section("citations").get("deep_results", 50))
-                                            if deep else None)
+                                            if deep else None,
+                                            verify_pages=int(self.settings.section("citations").get("verify_pages", 12)))
             except Exception as exc:
                 say(f"    citations check failed: {str(exc)[:100]}")
                 out = None
