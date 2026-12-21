@@ -160,10 +160,6 @@ class EmailFinder:
                 break
         label = ("on Facebook page" if best_cand.method == "facebook"
                  else f"{best_cand.method} on {_page_label(best_page)}")
-        from leadengine.outreach.country_rules import MARKER, NO_MARKETING
-
-        if NO_MARKETING.search(best_page.html or ""):    # CASL / Spam Act: such an address is not "published" for ads
-            label = f"{label} · {MARKER}"
         if is_non_contact(email):          # legal / privacy mailbox: keep it listed, never pick it for outreach
             score = min(score, 15)
             label = f"{label} - legal / privacy mailbox, not for outreach"

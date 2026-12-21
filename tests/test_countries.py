@@ -1,18 +1,14 @@
-"""Phase 7: UK, Canada, Australia, Germany - postal codes, addresses, Google region, cold-email law per country."""
+"""Phase 7: UK, Canada, Australia, Germany - postal codes, addresses, Google region."""
 
 from __future__ import annotations
 
 import pytest
 
-from leadengine.db import Business
-from leadengine.db.models import Email, OutboundEmail
 from leadengine.db.repo import Repository
 from leadengine.geo import countries as c
 from leadengine.geo.zipdata import zip_directory
 from leadengine.models import BusinessRecord, SearchQuery
 from leadengine.normalize import normalize_zip
-from leadengine.outreach import mail
-from leadengine.outreach.country_rules import MARKER, NO_MARKETING, email_check
 
 
 def test_postal_codes_work_like_zips():
@@ -48,65 +44,3 @@ def test_addresses_and_saving(session_factory):
         b = Repository(s).upsert_business(BusinessRecord(name="Rohr Meister", provider="test", place_id="ChIJde1",
                                                          address="Musterstraße 1, 10115 Berlin", country="DE"))
         assert (b.country, b.city, b.zip_code) == ("DE", "Berlin", "10115")
-
-
-def _lead(s, **kw) -> Business:
-    b = Business(place_id=kw.pop("place_id", "p"), **kw)
-    s.add(b)
-    s.flush()
-    return b
-
-
-def test_cold_email_rules_per_country(session_factory):
-    with session_factory() as s:
-        de = _lead(s, place_id="de", name="Rohr Meister", country="DE")
-        assert not email_check(s, de)[0] and "UWG" in email_check(s, de)[1]
-        uk_sole = _lead(s, place_id="uk1", name="Bob's Plumbing", country="GB")
-        uk_ltd = _lead(s, place_id="uk2", name="Bob's Plumbing Ltd", country="GB")
-        assert not email_check(s, uk_sole)[0] and email_check(s, uk_ltd)[0]
-        Repository(s).set_enrichment(uk_sole.id, "companies_house", {"company_type": "llp", "status": "active",
-                                                                    "company_name": "BOBS PLUMBING LLP"})
-        assert email_check(s, uk_sole)[0] and "Companies House" in email_check(s, uk_sole)[1]
-        ca = _lead(s, place_id="ca", name="Maple Plumbing", country="CA", website="https://mapleplumbing.ca")
-        s.add_all([Email(business_id=ca.id, email="info@mapleplumbing.ca", is_guess=True),
-                   Email(business_id=ca.id, email="mike@gmail.com", source="text on Yelp",
-                         source_url="https://www.yelp.ca/biz/maple")])
-        s.flush()
-        assert not email_check(s, ca)[0]                          # a guess and a directory don't count (CASL)
-        s.add(Email(business_id=ca.id, email="office@mapleplumbing.ca", source="mailto on contact page",
-                    source_url="https://www.mapleplumbing.ca/contact"))
-        s.flush()
-        ok, why = email_check(s, ca)
-        assert ok and "office@mapleplumbing.ca" in why and "/contact" in why
-        assert not email_check(s, ca, "mike@gmail.com")[0]
-        au = _lead(s, place_id="au", name="Harbour Plumbing", country="AU", website="https://harbourplumbing.com.au")
-        s.add(Email(business_id=au.id, email="hi@harbourplumbing.com.au", source=f"text on contact page · {MARKER}",
-                    source_url="https://harbourplumbing.com.au/contact"))
-        s.flush()
-        assert not email_check(s, au)[0]                           # the page says: no unsolicited email
-        us = _lead(s, place_id="us", name="Texas Plumbing")
-        assert email_check(s, us) == (True, "")
-
-
-def test_blocked_email_never_goes_out(session_factory):
-    with session_factory() as s:
-        de = _lead(s, place_id="de2", name="Sanitär Schmidt", country="DE", best_email="info@schmidt.de")
-        Repository(s).set_enrichment(de.id, "outreach", {"to": "info@schmidt.de", "variants": [
-            {"angle": "short", "subject": "Hallo", "body": "Hi"}]})
-        with pytest.raises(mail.OutreachError, match="UWG"):
-            mail.approve(s, de.id, "short")
-        row = OutboundEmail(business_id=de.id, to_email="info@schmidt.de", step=0, angle="short", subject="x",
-                            body="y", delay_days=0, status="approved")
-        s.add(row)
-        s.flush()
-        assert "UWG" in mail.row_problem(s, row)
-
-
-def test_no_unsolicited_email_notes():
-    for text in ("Please note: no unsolicited emails or sales calls.", "We do not accept solicitation.",
-                 "Do not send us marketing offers", "Keine Werbung!",
-                 ("Der Nutzung der im Impressum veröffentlichten Kontaktdaten zur Übersendung von nicht ausdrücklich "
-                  "angeforderter Werbung wird hiermit widersprochen.")):
-        assert NO_MARKETING.search(text), text
-    for text in ("Contact us for a free quote", "We answer every email within a day", "No call-out fee"):
-        assert not NO_MARKETING.search(text), text

@@ -7,7 +7,6 @@
 {% set os_ = enr.owner_sources or {} %}<p class="small" style="margin:2px 0">👤 {% if b.owner_name %}<b>{{ b.owner_name }}</b> <span class="muted">({{ b.owner_source or 'from their website' }})</span>{% else %}<span class="muted">Owner name not found yet</span>{% endif %}
 {% for c in (os_.candidates or [])[1:3] %} · <span class="muted">also: {{ c.name }} ({{ c.why }})</span>{% endfor %}
 <form method="post" action="/my-leads/{{ b.id }}/owner" style="display:inline"><button class="btn ghost small" title="Looks in more places: signatures in their replies to Google reviews, UK Companies House, Australian ABN Lookup, their BBB profile">🔎 Find owner name</button></form></p>
-{% if law %}<p class="small" style="margin:2px 0 8px"><b>{{ law.country }}</b> · {% if law.ok %}<span class="ok">✓ cold email allowed</span> <span class="muted">({{ law.why }})</span>{% else %}<span class="warn">✗ no cold email</span> - {{ law.why }}{% endif %}</p>{% endif %}
 <p class="sub" style="margin-bottom:6px">{{ b.lead_reason or '' }}</p>
 <div class="tags">{% for cls, t in c.tags %}<span class="tag {{ cls }}">{{ t }}</span>{% endfor %}</div></div>
 <div class="row" style="gap:6px"><a class="btn ghost" href="/leads/{{ b.id }}">All details (advanced)</a></div></div>

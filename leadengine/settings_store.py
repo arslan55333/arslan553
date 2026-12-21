@@ -28,8 +28,8 @@ KEYS: list[dict[str, str]] = [
              "details, competitor page counts."},
     {"env": "COMPANIES_HOUSE_API_KEY", "label": "UK Companies House", "test": "companies_house",
      "url": "https://developer.company-information.service.gov.uk/get-started",
-     "help": "UK leads: the company's directors (owner name) and whether it is a limited company - only those may "
-             "get cold email under UK law (PECR). Free key, 600 lookups every 5 minutes."},
+     "help": "UK leads: the company's directors (owner name) and company type. Free key, 600 lookups every 5 "
+             "minutes."},
     {"env": "ABN_LOOKUP_GUID", "label": "Australian ABN Lookup", "test": "abn",
      "url": "https://abr.business.gov.au/Tools/WebServices",
      "help": "Australian leads: the business register - a sole trader is registered under the owner's own name. "

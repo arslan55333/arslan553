@@ -36,7 +36,7 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 | `claude/phase-3-rank-matrix` | phase-2 | Elite Phase 3 — done, waiting for his test |
 | `claude/phase-5-citations` | phase-3 | Elite Phase 5 — done (Engine v2 + Bank), waiting for his test |
 | `claude/phase-4-video-v2` | phase-5 | Elite Phase 4 — video v2 done (his own voice / intro clip plug in later). **The one he is testing now (21 Dec)** |
-| `claude/phase-7-global` | phase-4 | Phase 7 done (countries + email law, personal page, night check, owner sources, backup). **Newest branch** |
+| `claude/phase-7-global` | phase-4 | Phase 7 done (countries, personal page, night check, owner sources, backup). **Newest branch** |
 
 **Fresh sandbox setup:**
 ```
@@ -63,7 +63,7 @@ Push after every finished step and add a line to the Live log, so the next sessi
 | `claude/phase-3-rank-matrix` | Elite Phase 3 (Rank Matrix + Underdog). Built on top of `claude/phase-2-lead-types`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 5 |
 | `claude/phase-5-citations` | Elite Phase 5 (Citation Engine v2 + Citation Bank). Built on top of `claude/phase-3-rank-matrix`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 4 |
 | `claude/phase-4-video-v2` | Elite Phase 4 (video audit v2 + website bot-check fix). Built on top of `claude/phase-5-citations`, so it has everything above | ✅ Done 21 Dec 2026 — the owner is testing this one now |
-| `claude/phase-7-global` | Elite Phase 7 (UK / CA / AU / DE + email law, personal page, night check, owner sources, daily backup). Built on top of `claude/phase-4-video-v2` | ✅ Done 21 Dec 2026 — waiting for his test (after phase-4) |
+| `claude/phase-7-global` | Elite Phase 7 (UK / CA / AU / DE, personal page, night check, owner sources, daily backup). Built on top of `claude/phase-4-video-v2` | ✅ Done 21 Dec 2026 — waiting for his test (after phase-4) |
 
 **Rule:** new work always goes on a test branch. It joins the live tool only after you test it and say OK.
 
@@ -140,7 +140,7 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 9 | 5 good and 5 bad leads from your test | Tune the score to your taste |
 | 10 | DataForSEO: yes or no (paid) | Phase 6 only |
 | 11 | Settings → Your details: booking link (Calendly / Cal.com) and sender email | The personal page's button |
-| 12 | Optional free keys: COMPANIES_HOUSE_API_KEY (UK), ABN_LOOKUP_GUID (Australia) | Owner names + UK email rule |
+| 12 | Optional free keys: COMPANIES_HOUSE_API_KEY (UK), ABN_LOOKUP_GUID (Australia) | Owner names |
 
 ---
 
@@ -245,13 +245,9 @@ Owner's words: build for UK, Canada, Germany, Australia too; a personal page per
 tools) — only verified facts, no guesses. He said: SKIP "reviews per month" and SKIP "learning from results" for now.
 Plan (in this order; tick in the Live log):
 1. Countries foundation: country per search (Google Maps `gl`), international phone numbers, postal codes from
-   GeoNames (CC BY, commercial use allowed), area picker outside the US, email-law guard per country:
-   - US: CAN-SPAM (already).  - UK (PECR): email OK to limited companies / LLPs; sole traders + ordinary partnerships
-     need consent → no cold email to them (ICO).  - Germany (UWG §7(2) Nr. 2): email ads need prior express consent,
-     B2B too → no cold email; postal letters are allowed in principle (IHK) → print letter with QR to the personal page.
-   - Canada (CASL) + Australia (Spam Act Sch. 2 cl. 4): only an address published on the business's OWN site, with no
-     "no unsolicited email" note, message about their business; keep the page URL as proof (CRTC/FCA CompuFinder:
-     directories don't count).
+   GeoNames (CC BY, commercial use allowed), area picker outside the US.
+   **The email-law guard (block cold email per country) was built and then REMOVED on the owner's request
+   (21 Dec 2026, 21:47: "ye to maine kaha hi ni hai"). Do not add email blocking by country again; he decides.**
 2. Personal page per lead: one link = video + Google Maps position + top problems + free design + "book a call";
    tracks opened / video watched % / clicks; German version for DE.
 3. Primary-category check (Whitespark 2026: primary category = #1 factor) + existing category gap on the Simple lead
@@ -313,7 +309,7 @@ Style (New / Old), lead page GIF + “Email code”. Demo for A&E NYC Plumbing: 
 
 ---
 
-### Facts checked for Phase 7 (21 Dec 2026, official sources)
+### Facts checked for Phase 7 (21 Dec 2026, official sources) - background only; the owner chose not to block emails by country
 - UK ICO (PECR B2B guidance): the electronic-mail rule doesn't apply to corporate subscribers (companies, LLPs,
   Scottish partnerships); sole traders + other partnerships = individual subscribers (consent / soft opt-in).
 - Germany: UWG § 7 (2) Nr. 2 (gesetze-im-internet.de) - email advertising needs prior express consent; IHK pages:

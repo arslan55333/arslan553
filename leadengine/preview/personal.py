@@ -5,7 +5,7 @@ the problems found on their website (the video's live-checked list, else the web
 categories next to the top 3, the free new design, and one button (your booking link, else "reply to my email").
 Visits ping /t/v: page opened, video watched 25 / 50 / 90 %, booking button, free design - each shows in "Do this now".
 
-Germany: German text, and a printed letter (PDF, A4) with a QR code to this page - cold email needs consent there.
+Germany: German text, plus a printed letter (PDF, A4) with a QR code to this page.
 """
 
 from __future__ import annotations
@@ -251,7 +251,7 @@ def render_page(d: dict[str, Any], *, track_url: str = "", files: dict[str, str]
 
 
 def letter_html(d: dict[str, Any], biz: Business, url: str, settings: Settings) -> str:
-    """German A4 letter (postal advertising is allowed in principle, IHK) with a QR code to the personal page."""
+    """German A4 letter with a QR code to the personal page."""
     import segno
 
     e = html.escape

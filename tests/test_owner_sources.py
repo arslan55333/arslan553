@@ -12,7 +12,6 @@ from leadengine.db import Business
 from leadengine.db.repo import Repository
 from leadengine.enrich import owner_sources as osrc
 from leadengine.enrich.emails.people import people_from_html
-from leadengine.outreach.country_rules import email_check
 
 
 def test_review_reply_signatures():
@@ -51,7 +50,7 @@ class FakeHttp:
         return self.handler(httpx.Request(method, url, params=kw.get("params")))
 
 
-def test_companies_house_finds_directors_and_unlocks_uk_email(settings, session_factory):
+def test_companies_house_finds_directors(settings, session_factory):
     def handler(req):
         if req.url.path == "/search/companies":
             return httpx.Response(200, json={"items": [
@@ -70,7 +69,6 @@ def test_companies_house_finds_directors_and_unlocks_uk_email(settings, session_
         s.add(b)
         s.commit()
         bid = b.id
-        assert not email_check(s, b)[0]
     res = asyncio.run(osrc.find_owner(st, session_factory, FakeHttp(handler), bid))
     assert res["picked"]["name"] == "Robert Smith" and res["picked"]["source"] == "companies_house"
     with session_factory() as s:
@@ -78,8 +76,6 @@ def test_companies_house_finds_directors_and_unlocks_uk_email(settings, session_
         assert b.owner_name == "Robert Smith" and "Companies House" in b.owner_source
         ch = Repository(s).latest_enrichment(bid, "companies_house").payload
         assert ch["company_type"] == "ltd" and ch["directors"] == ["Robert Smith"]
-        ok, why = email_check(s, b)
-        assert ok and "01234567" not in why and "Companies House" in why   # PECR: a limited company
 
 
 def test_abn_lookup_sole_trader(settings, session_factory):

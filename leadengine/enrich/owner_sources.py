@@ -1,8 +1,7 @@
 """Phase 7: more places that state who owns a business - every name keeps the source it came from.
 
 - Google review replies: owners often sign their replies ("- Mike, Owner", "Viele Grüße, Max Müller").
-- UK Companies House (free API key, 600 requests / 5 minutes): active directors of the matching company; the
-  company type is also what the UK email rule (PECR) needs.
+- UK Companies House (free API key, 600 requests / 5 minutes): active directors of the matching company.
 - Australian ABN Lookup (free GUID): for a sole trader the registered entity name is the owner's own name.
 - BBB profile (US / Canada), found by the citation check: the "Business Management" section.
 - Germany: the Impressum must name the owner / managing director (§ 5 DDG) - read by the email finder.

@@ -67,14 +67,9 @@ def foreign_area_card(cc: str, area: str, max_zips: int, service: str) -> str:
         return f'<p class="warn small">{escape(problem)}</p>'
     items = "".join(f"<li><b>{escape(r.code)}</b> · {escape(r.label)}</li>" for r in rows[:15])
     more = f"<li class='muted'>… and {len(rows) - 15} more</li>" if len(rows) > 15 else ""
-    rule = {"pecr": "UK: cold email only to limited companies / LLPs (PECR) - the lead page shows which ones.",
-            "casl": "Canada (CASL): only emails published on the business's own website.",
-            "spam_act": "Australia (Spam Act): only emails published on the business's own website.",
-            "uwg": "Germany (UWG §7): no cold email - the tool makes a printed letter with a QR code instead."}
-    note = rule.get(countries.get(cc).email_rule, "")
     return (f'<div class="areacard"><div class="ok small">✓ {len(rows)} postal code(s) in {escape(countries.get(cc).name)}'
             f'</div><ul class="clean small">{items}{more}</ul><div class="small muted">Money score: US only for now '
-            f'(it uses US Census data). {escape(note)}</div></div>')
+            f'(it uses US Census data).</div></div>')
 
 
 def plain(problem: str) -> str:
@@ -496,13 +491,6 @@ def register(app, ctx: dict[str, Any]) -> None:
             checks = cross_check(b, enr["website"])
             if stale_leads(s, [bid], int(settings.section("accuracy").get("max_age_days", 30))):
                 checks.append("this lead's data is more than 30 days old - press 'All details' → re-check before emailing")
-            from leadengine.geo import countries as _countries
-            from leadengine.outreach.country_rules import email_check
-
-            law = None
-            if (b.country or "US").upper() != "US":
-                ok_mail, why = email_check(s, b)
-                law = {"country": _countries.get(b.country).name, "ok": ok_mail, "why": why}
         drafts = enr["outreach"] or {}
         variants = drafts.get("variants") or []
         best = next((v for v in variants if v.get("angle") == drafts.get("recommended")), variants[0] if variants else None)
@@ -510,7 +498,7 @@ def register(app, ctx: dict[str, Any]) -> None:
                       running=running, seen=seen, views=views, best=best, drafts=drafts, ok=ok, error=error,
                       checks=checks, team_users=team_users, money=money,
                       reasons=SKIP_REASONS, reply_words=REPLY_WORDS, matrix=matrix, matrix_kws=matrix_kws,
-                      must=must[:12], law=law)
+                      must=must[:12])
 
     @app.post("/my-leads/{bid}/citations")
     def lead_citations(bid: int):

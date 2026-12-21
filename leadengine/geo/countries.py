@@ -23,26 +23,25 @@ class Country:
     name: str
     gl: str                 # Google's region parameter
     lang: str               # language for letters / personal pages / video captions
-    email_rule: str         # see leadengine/outreach/country_rules.py
     tz: str                 # default time zone
     aliases: tuple[str, ...] = ()
     tz_by_region: dict[str, str] = field(default_factory=dict)
 
 
 COUNTRIES: dict[str, Country] = {
-    "US": Country("US", "United States", "us", "en", "can_spam", "America/New_York", ("usa", "us", "united states")),
-    "GB": Country("GB", "United Kingdom", "uk", "en", "pecr", "Europe/London",
+    "US": Country("US", "United States", "us", "en", "America/New_York", ("usa", "us", "united states")),
+    "GB": Country("GB", "United Kingdom", "uk", "en", "Europe/London",
                   ("uk", "gb", "united kingdom", "england", "scotland", "wales", "northern ireland", "great britain")),
-    "CA": Country("CA", "Canada", "ca", "en", "casl", "America/Toronto", ("canada", "ca"), {
+    "CA": Country("CA", "Canada", "ca", "en", "America/Toronto", ("canada", "ca"), {
         "AB": "America/Edmonton", "BC": "America/Vancouver", "MB": "America/Winnipeg", "NB": "America/Moncton",
         "NL": "America/St_Johns", "NS": "America/Halifax", "NT": "America/Yellowknife", "NU": "America/Iqaluit",
         "ON": "America/Toronto", "PE": "America/Halifax", "QC": "America/Toronto", "SK": "America/Regina",
         "YT": "America/Whitehorse"}),
-    "AU": Country("AU", "Australia", "au", "en", "spam_act", "Australia/Sydney", ("australia", "au"), {
+    "AU": Country("AU", "Australia", "au", "en", "Australia/Sydney", ("australia", "au"), {
         "ACT": "Australia/Sydney", "NSW": "Australia/Sydney", "VIC": "Australia/Melbourne",
         "QLD": "Australia/Brisbane", "SA": "Australia/Adelaide", "WA": "Australia/Perth", "TAS": "Australia/Hobart",
         "NT": "Australia/Darwin"}),
-    "DE": Country("DE", "Germany", "de", "de", "uwg", "Europe/Berlin", ("germany", "deutschland", "de")),
+    "DE": Country("DE", "Germany", "de", "de", "Europe/Berlin", ("germany", "deutschland", "de")),
 }
 CHOICES = [(c.code, c.name) for c in COUNTRIES.values()]
 

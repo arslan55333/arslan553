@@ -726,19 +726,7 @@ Settings → Video settings → **Style**: *New* (this video) or *Old* (the 60-s
 Germany `10115`), several codes, a town (`Manchester`, `Toronto`, `München`) or `near 2000 5 km`. Postal codes come
 from GeoNames (free, CC BY). The money score is US-only for now (it uses US Census data).
 
-**Cold email is not the same everywhere.** The tool checks the law of the lead's country when you approve an email
-and again right before it is sent. The lead page shows the result under the name.
-
-| Country | Rule (official source) | What the tool does |
-|---|---|---|
-| US | CAN-SPAM | as before (your postal address + unsubscribe) |
-| UK | PECR (ICO): the email rule does not apply to limited companies / LLPs; sole traders and ordinary partnerships count as individuals → consent needed | email only when the lead is a Ltd / LLP / PLC (name, or Companies House) |
-| Canada | CASL (CRTC): implied consent only when the business published the address itself, with no "no unsolicited email" note, and the message is about their business; directories don't count (Federal Court of Appeal, CompuFinder) | only emails found on their own website; the page is kept as proof |
-| Australia | Spam Act 2003, Schedule 2 clause 4: same idea (inferred consent from conspicuous publication) | same as Canada |
-| Germany | UWG § 7 (2) Nr. 2: email advertising needs prior express consent - also to businesses | no cold email; **printed letter** (allowed in principle, IHK) with a QR code to the personal page |
-
-> **Urdu:** Germany mein bina ijazat business ko bhi email bhejna mana hai - wahan tool email block karta hai aur
-> chhapne wala khat (letter PDF) banata hai. UK mein sirf Ltd / LLP companies ko email ja sakti hai.
+Germany leads also get a printed **Letter (PDF)** with a QR code to their personal page (section 4d).
 
 ## 4d. 🧾 Personal page per lead (Phase 7)
 
@@ -755,7 +743,7 @@ pack - the tool measures what really happens for this lead.) The tool must be ru
 
 **👤 Find owner name**: signatures in their replies to Google reviews, UK Companies House directors (free key),
 Australian ABN Lookup (free GUID; a sole trader's registered name is the owner's), their BBB profile ("Business
-Management"), German Impressum (the law requires the owner / managing director's name). Each name shows where it came
+Management"), German Impressum (it has to name the owner / managing director). Each name shows where it came
 from.
 
 **💾 Settings → Backups & newer versions**: one backup a day (leads + keys + settings, newest 7 kept) and the newest
