@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-21 13:59 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-21 14:02 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -31,12 +31,13 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 | `claude/project-analysis-issues-fr1dyt` | — | His live tool (GitHub default branch). Never push here without his OK. |
 | `claude/leadengine-10x` | live branch | Round 6 + 7 |
 | `claude/phase-0-firecrawl-v2` | 10x | Elite Phase 0 |
-| `claude/phase-1-area-picker` | phase-0 | **Current work** (Elite Phase 1) |
+| `claude/phase-1-area-picker` | phase-0 | Elite Phase 1 — done, waiting for his test. **Newest branch.** |
+| `claude/phase-2-lead-types` | phase-1 | Elite Phase 2 — not created yet. Create it from `claude/phase-1-area-picker` when Phase 2 starts |
 
 **Fresh sandbox setup:**
 ```
 git clone https://github.com/arslan55333/arslan553 && cd arslan553
-git checkout claude/phase-1-area-picker        # the newest branch in the table above
+git checkout claude/phase-1-area-picker        # the newest existing branch in the table above
 python3 -m venv ../venv && ../venv/bin/pip install -e ".[dev]" ruff
 ../venv/bin/python -m playwright install chromium
 ../venv/bin/python -m pytest -q               # 374+ tests, about 4 minutes
@@ -53,7 +54,7 @@ Push after every finished step and add a line to the Live log, so the next sessi
 | `claude/project-analysis-issues-fr1dyt` | Your live tool (GitHub default branch) | Untouched since Round 5 |
 | `claude/leadengine-10x` | Round 6 + Round 7: Simple mode, "10x" features, speed | Built, 370 tests pass — waiting for your test |
 | `claude/phase-0-firecrawl-v2` | Elite Phase 0 (Firecrawl moved to v2) + this file. Built on top of `claude/leadengine-10x` | Firecrawl part done and live-tested with your key; 374 tests pass — waiting for your test |
-| `claude/phase-1-area-picker` | Elite Phase 1 (area picker). Built on top of `claude/phase-0-firecrawl-v2` | In progress |
+| `claude/phase-1-area-picker` | Elite Phase 1 (area picker + money score). Built on top of `claude/phase-0-firecrawl-v2`, so it has everything above | ✅ Done 21 Dec 2026 — waiting for your test (test this one: it is the newest) |
 
 **Rule:** new work always goes on a test branch. It joins the live tool only after you test it and say OK.
 
@@ -117,7 +118,8 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 
 | # | What | Why |
 |---|---|---|
-| 1 | Test the branch on your laptop (the Phase 0 branch already includes everything from `claude/leadengine-10x`) | Real Google, real network |
+| 1 | Test the newest branch on your laptop: `claude/phase-1-area-picker` (it includes Phase 0 and `claude/leadengine-10x`) | Real Google, real network |
+| 1b | On **Find leads** type a ZIP, then press **Show neighborhoods** — send a screenshot | OpenStreetMap could not be reached from Claude's sandbox; it should work on your laptop |
 | 2 | PageSpeed key → Settings → Keys | Faster, complete website checks (25,000 free checks a day) |
 | 3 | Firecrawl key → Settings → Keys, then press **Test** | The tool needs its own key. The Firecrawl connector in Claude is only for Claude's own research; it does not give the key to the tool |
 | 4 | MailWizz API key → Settings → Keys (type it yourself, never in chat) | Sending |
@@ -135,6 +137,7 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 - Picking the listing photo on real Google Maps pages.
 - Free citation search when Google shows a captcha.
 - Voice-over (the build machine has no voice engine).
+- **Show neighborhoods** on the Find page (OpenStreetMap is blocked inside Claude's sandbox; tested with a fake server).
 
 ---
 
@@ -146,8 +149,8 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | Phase | What | Status |
 |---|---|---|
 | 0 | Firecrawl v1 → v2; PageSpeed key check; fix the slowest step from the time log | Firecrawl ✅ · slowest step ✅ (domains 27 s → 2 s) · PageSpeed key waiting on you |
-| 1 | Area picker + Census data + Money score | Next |
-| 2 | Lead types by offer (your suggestion) | Planned |
+| 1 | Area picker + Census data + Money score | ✅ Done (21 Dec 2026) — waiting for your test |
+| 2 | Lead types by offer (your suggestion) | **Next** |
 | 3 | Rank Matrix + Underdog | Planned |
 | 4 | Personal audit video v2 | Planned |
 | 5 | Citation Engine v2 + Citation Bank, then Citation Builder | Planned |
@@ -172,10 +175,18 @@ Settings → Bring over (brings your keys and old leads from the old folder).
   Your own "Time per step" log is still welcome (your laptop and network may have a different slow step).
 
 ### Phase 1 — Area picker
-- Type a ZIP → three lists: cities/towns in it (Census ZIP–place file, with % overlap), neighborhoods (OpenStreetMap, free), nearby ZIPs.
-- Per ZIP card: people, households, income (already there) + house age, owner-occupied homes, home value, how many businesses of your keyword we found.
-- "Money score" per ZIP from these numbers.
-- Census data is stored inside the tool (no key needed); the free Census key is only for yearly updates.
+- ✅ Done (21 Dec 2026, branch `claude/phase-1-area-picker`). Census data is stored inside the tool (no key).
+- Type a ZIP on **Find leads** → a card: people, homes, % owner-occupied, % detached houses, % built before 1980
+  (+ median year), income, **💰 money score** (with "why"), how many businesses of your service were already found.
+  - Tick boxes: cities / towns covering the ZIP (Census ZIP–place file, % of the ZIP) and neighborhoods
+    (OpenStreetMap, button "Show neighborhoods"). Ticked places are also searched by name ("plumber Katy, TX").
+  - Nearby ZIPs with distance, people, money score and "found so far" — ticked ones are searched after yours.
+- Type a city / county / state → ZIP table with money score + **Search order**: biggest towns or best money score.
+- Money score 0–100 = owners 25 %, detached houses 20 %, homes built before 1980 25 %, income 15 %, home value 15 %
+  (each compared with all US homes; weights in `config.toml` → `[area_money]`). 80+ Excellent, 60+ Good, 40+ Fair.
+- ✅ Tested: 21 new tests; screenshots of the card; live run 77493: one map box found 85 plumbers, the
+  "plumber Katy, TX" search found 117 — 65 of them new (69 s, free).
+- Command line: `python -m leadengine discover "plumber" --zip 77493 --place "Katy, TX"`.
 
 ### Phase 2 — Lead types by offer
 Each lead gets one or more labels, each with its own Hot rule:
@@ -256,8 +267,9 @@ Each lead gets one or more labels, each with its own Hot rule:
 | 2026-12-20 19:58 | What the live run showed | All 5 deep checks went to big players: 3 Roto-Rooter listings (same chain, same domain) + Petri (1,181 reviews) + Taylor Group (412) → all "Skip" (modern sites 89–98). Proves Phase 2: skip chains / repeat domains before deep checks and pick by offer, not by review count. Ads check worked (2 Google searches, no captcha); Ads Transparency Center showed a captcha → skipped safely. Time per step: domains 27 s (slowest — RDAP timeouts), ads 8 s, emails 5 s, local SEO 4 s, websites 3 s. Email bug: `privacy.policy@rotorooter.com` was picked as best email — privacy / legal addresses must never be picked |
 | 2026-12-20 20:10 | Phase 0: faster domain step | Done — live: 27 s → 2 s for the same 5 businesses; 375 tests pass; on both phase branches |
 | 2026-12-20 20:12 | Phase 1 step 1 — Census data: ZIP→city/town file (2020 ZCTA–Place relationship) + ACS 2020–2024 housing tables (B25003 owners, B25024 detached houses, B25034 year built, B25035 median year built, B25077 home value). No API key needed (bulk files) | Done — `zip_housing.csv.gz` (33,772 ZIPs) + `zip_places.csv.gz` (70,086 rows); script `scripts/build_zip_extras.py` |
-| 2026-12-20 20:03 | Phase 1 step 2 — `leadengine/geo/housing.py` (loader + Money score 0–100, percentiles weighted by homes) + `pick_zips` / `zip_card` in `leadengine/geo/areas.py` | Done — 12 new tests pass. Examples: 30062 Marietta GA 71 Good, 60634 Chicago 66 Good, 77493 Katy 60 Good, 10001 Manhattan 40 Fair, 75201 Downtown Dallas 30 Low; weights in config.toml [area_money] |
+| 2026-12-20 20:15 | Phase 1 step 2 — `leadengine/geo/housing.py` (loader + Money score 0–100, percentiles weighted by homes) + `pick_zips` / `zip_card` in `leadengine/geo/areas.py` | Done — 12 new tests pass. Examples: 30062 Marietta GA 71 Good, 60634 Chicago 66 Good, 77493 Katy 60 Good, 10001 Manhattan 40 Fair, 75201 Downtown Dallas 30 Low; weights in config.toml [area_money] |
 | 2026-12-21 13:49 | Phase 1 step 3 — Find page area card: one ZIP → its cities/towns (Census %), neighborhoods (OpenStreetMap, loads on click), nearby ZIPs with money score, tick boxes; many ZIPs → table with money score + 'search order: biggest / best money score' | Done — screenshots checked (ZIP 77493 card + Dallas, TX table); 17 area tests pass. Note: OpenStreetMap (Overpass) can't be reached from Claude's sandbox (proxy closes the connection); the button is tested with a fake server and shows a friendly message when offline — please check it on your laptop |
 | 2026-12-21 13:55 | Phase 1 step 4 — search the ticked places: discover() runs 'service in <place>' Google Maps searches (cached per ZIP + place), adds those businesses to the shortlist; places only for the typed ZIP; extra ZIPs searched after it | Done — live: ZIP 77493 with 1 map cell found 85 plumbers; the 'plumber Katy, TX' search found 117, 65 of them new (69 s, no paid services). 20 area tests pass. CLI: --place "Katy, TX" |
-| 2026-12-21 13:59 | **Now:** Phase 1 step 5 — docs (USER_GUIDE 'Area picker', PROGRESS entry), full test run + lint, push, short report to owner | Running |
+| 2026-12-21 13:59 | Phase 1 step 5 — docs (USER_GUIDE 'Area picker', PROGRESS entry), full test run + lint, push, short report to owner | Done — USER_GUIDE 'Area picker + money score', PROGRESS entry, status file sections 0/1/4/5/6 updated; extra: card shows how many businesses of the typed service were already found per ZIP (21 area tests) |
+| 2026-12-21 14:02 | **Now:** Phase 1 final check — full test suite (about 400 tests, ~4 min) + lint of changed files, then push | Running |
 | next | Phase 2 — lead types by offer (skip chains / repeat domains before deep checks, shortlist by offer fit, never pick privacy@ / legal@ emails) | Not started |

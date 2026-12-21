@@ -285,3 +285,25 @@ def test_discover_job_passes_places_only_to_the_typed_zip(settings, session_fact
     ctx = jobs.JobContext(session_factory, jobs.enqueue(session_factory, "discover", params), params)
     asyncio.run(workers.make_handlers(settings, session_factory)["discover"](ctx))
     assert seen == [("77493", ["Katy, TX"]), ("77494", None)]
+
+
+def test_area_card_shows_businesses_already_found_for_the_service(client, session_factory):
+    from leadengine.db.repo import Repository
+    from leadengine.models import SearchQuery
+
+    with session_factory() as s:
+        repo = Repository(s)
+        ranked = []
+        for i, z in enumerate(["77493", "77493", "77494"]):
+            b = repo.upsert_business(BusinessRecord(name=f"P{i}", provider="fake", provider_id=f"x{i}", zip_code=z,
+                                                    lat=29.8, lng=-95.8))
+            b.zip_code = z
+            ranked.append((b, i + 1))
+        repo.record_search(SearchQuery(keyword="plumber", zip_code="77493"), "fake", ranked, exhausted=True,
+                           api_calls=1, mode="grid")
+        s.commit()
+    html = client.get("/find/area", params={"area": "77493", "service": "Plumber"}).text
+    assert "Already found in this ZIP for “plumber”: <b>2</b>" in html and "1 found" in html     # 77494 is nearby
+    assert "Already found" not in client.get("/find/area", params={"area": "77493", "service": "roofer"}).text
+    table = client.get("/find/area", params={"area": "77493 77494", "service": "plumber"}).text
+    assert "Found so far" in table

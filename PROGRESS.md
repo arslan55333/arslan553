@@ -2,7 +2,8 @@
 
 ## Current Status
 - Current phase: **all phases (0–10) + Rounds 2–5 built and self-tested**. Remaining: owner's live runs on a real PC/network (see "Next Steps").
-- Latest: Elite Phase 0 (20 Dec 2026, branch `claude/phase-0-firecrawl-v2`): Firecrawl moved to API v2 — see PROJECT_STATUS.md.
+- Latest: Elite Phase 1 (21 Dec 2026, branch `claude/phase-1-area-picker`): area picker + money score — see PROJECT_STATUS.md.
+- Before: Elite Phase 0 (20 Dec 2026, branch `claude/phase-0-firecrawl-v2`): Firecrawl moved to API v2 + faster domain step.
 - Before: Round 6 (Dec 2026, branch `claude/leadengine-10x`): Simple mode UI + 15 "10x" features + 3 reply fixes + Round 7. 370 tests pass. Waiting on the owner's live test (USER_GUIDE section 0) and MailWizz API key.
 - Before: Round 5 (lead-finding engine L1–L8, Lead Hunter). 294 tests pass.
 - Last completed step: Round 4 (area explorer, reviews audit, money insights, pro landing page, citations,
@@ -50,6 +51,21 @@
 - [x] Phase 10 — Hardening & polish (self-tested; CI on Linux + Windows)
 
 ## Phase Log (newest first)
+### Elite Phase 1 — area picker + money score (2026-12-21, branch `claude/phase-1-area-picker`)
+
+The owner wanted to see the towns inside a ZIP and pick where to search, and to know which areas have the
+homeowners who pay for home services. All data is bundled (no key, no paid service).
+
+| What | Proof |
+|---|---|
+| Census data per ZIP: homes, owners %, detached houses %, built before 1980 %, median year built, home value (ACS 2020–2024, 33,772 ZIPs) + cities / towns covering each ZIP with land share (2020 ZCTA–Place file, 70,086 rows); rebuild script | `scripts/build_zip_extras.py`; tests on its parsers with sample lines |
+| Money score 0–100 (owners 25, houses 20, old homes 25, income 15, home value 15; percentiles weighted by homes; weights in `[area_money]`) | test_money_score_prefers_owner_houses_over_downtown_apartments (30062 Marietta 71 Good vs 75201 Downtown Dallas 30 Low) |
+| Find page card: one ZIP → facts, money score + why, town tick boxes, neighborhoods (OpenStreetMap, on click), nearby ZIPs with money score; city/county/state → ZIP table + search order (biggest / best money score) | tests/test_area_picker.py UI tests; screenshots checked (77493, Dallas, TX) |
+| Ticked places searched by name ("plumber Katy, TX") on top of the map grid, cached per ZIP + place, only for the typed ZIP; ticked nearby ZIPs searched after it; CLI `--place` | test_discover_searches_ticked_places_by_name_and_shortlists_them, cache + job tests |
+| Live: 77493, 1 map cell + "plumber Katy, TX" | grid 85, place search 117, 65 new; 69 s, no paid service |
+
+Not checked live from the sandbox: OpenStreetMap (Overpass) — the sandbox proxy drops that connection; tested with a fake server.
+
 ### Elite Phase 0 — Firecrawl API v2 (2026-12-20, branch `claude/phase-0-firecrawl-v2`)
 
 Firecrawl removed API v1 (free plans 10 Dec 2026, everyone 17 Dec 2026; v1 now answers HTTP 410). LeadEngine used v1

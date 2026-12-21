@@ -200,8 +200,23 @@ def register(app, ctx: dict[str, Any]) -> None:
         return render(request, "find.html", services=list(dict.fromkeys(past[:40] + COMMON_SERVICES)),
                       recent=recent, job_id=job, error=error)
 
+    def found_per_zip(keyword: str, zips: list[str]) -> dict[str, int]:
+        """Businesses already found for this service, per ZIP (from earlier scans in this tool)."""
+        from leadengine.db.models import SearchResult
+        from leadengine.normalize import normalize_keyword
+
+        if not keyword.strip() or not zips:
+            return {}
+        with sf() as s:
+            rows = s.execute(select(Business.zip_code, func.count(func.distinct(Business.id)))
+                             .join(SearchResult, SearchResult.business_id == Business.id)
+                             .join(Search, Search.id == SearchResult.search_id)
+                             .where(Search.keyword_norm == normalize_keyword(keyword), Business.zip_code.in_(zips))
+                             .group_by(Business.zip_code)).all()
+        return {z: n for z, n in rows if z}
+
     @app.get("/find/area", response_class=HTMLResponse)
-    def find_area(request: Request, area: str = "", max_zips: int = 25, order: str = "population"):
+    def find_area(request: Request, area: str = "", max_zips: int = 25, order: str = "population", service: str = ""):
         from leadengine.geo.areas import pick_zips, zip_card
         from leadengine.geo.housing import money_score, money_weights
         from leadengine.geo.zipdata import zip_directory
@@ -216,7 +231,10 @@ def register(app, ctx: dict[str, Any]) -> None:
             info, m = zip_directory().get(z), money_score(z, weights) or {}
             rows.append({"zip": z, "label": info.label if info else "", "population": info.population if info else None,
                          "money": m.get("score"), "money_label": m.get("label", "")})
-        return render(request, "_area_card.html", a=a, card=card, rows=rows, order=order)
+        shown = [r["zip"] for r in rows] + ([n["zip"] for n in card["nearby"]] if card else [])
+        found = found_per_zip(service, shown)
+        return render(request, "_area_card.html", a=a, card=card, rows=rows, order=order, found=found,
+                      service=service.strip().lower())
 
     @app.get("/find/neighborhoods", response_class=HTMLResponse)
     async def find_neighborhoods(zip: str = ""):

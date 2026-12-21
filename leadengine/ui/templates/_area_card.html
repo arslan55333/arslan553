@@ -5,6 +5,7 @@
 <div class="areacard">
  <p class="ok" style="margin:0">✓ <b>{{ card.zip }} · {{ card.label }}</b> &nbsp;{{ money(card.money) }}</p>
  <div class="small muted">{{ num(card.population) }} people · {{ num(card.housing.homes if card.housing else None) }} homes{% if card.housing %} · {{ '%.0f'|format(card.housing.owner_pct or 0) }}% owner-occupied · {{ '%.0f'|format(card.housing.detached_pct or 0) }}% detached houses · {{ '%.0f'|format(card.housing.pre1980_pct or 0) }}% built before 1980{% if card.housing.median_year_built %} (median {{ card.housing.median_year_built }}){% endif %}{% endif %}{% if card.income %} · income ${{ num(card.income) }}{% endif %}</div>
+ {% if found.get(card.zip) %}<div class="small">🔎 Already found in this ZIP for “{{ service }}”: <b>{{ found[card.zip] }}</b> businesses (from your earlier scans)</div>{% endif %}
  {% if card.money %}<details class="small"><summary class="muted">Why this money score?</summary><ul class="clean">{% for w in card.money.why %}<li>{{ w }}</li>{% endfor %}</ul>
   <span class="muted">Each part is compared with all US homes (Census 2020–2024). Weights: config.toml [area_money].</span></details>{% endif %}
 
@@ -15,18 +16,18 @@
  </div>
 
  {% if card.nearby %}<div class="pickbox"><b class="small">Add nearby ZIP codes</b> <span class="help" title="Optional. Tick ZIPs to search them too, after this one. Green money scores = more homeowners.">?</span>
-  <div class="pick">{% for n in card.nearby %}<label><input type="checkbox" name="extra_zips" value="{{ n.zip }}"> {{ n.zip }} {{ n.label }} <span class="muted">· {{ n.km }} km · {{ num(n.population) }} people</span> {{ money(None, n.money, n.money_label) }}</label>{% endfor %}</div></div>{% endif %}
+  <div class="pick">{% for n in card.nearby %}<label><input type="checkbox" name="extra_zips" value="{{ n.zip }}"> {{ n.zip }} {{ n.label }} <span class="muted">· {{ n.km }} km · {{ num(n.population) }} people{% if found.get(n.zip) %} · {{ found[n.zip] }} found{% endif %}</span> {{ money(None, n.money, n.money_label) }}</label>{% endfor %}</div></div>{% endif %}
 </div>
 {% else %}
 <div class="areacard">
  <p class="ok" style="margin:0">✓ <b>{{ a.label }}</b> → {{ a.zips|length }} ZIP code(s)</p>
  {% for n in a.notes %}<div class="small muted">{{ n }}</div>{% endfor %}
  {% if a.zips|length > 1 %}<label class="small" style="margin-top:6px">Search order <span class="help" title="Big areas are searched ZIP by ZIP. 'Biggest towns' searches where most people live first. 'Best money score' searches where most homeowners with older houses live first.">?</span>
-  <select name="order" hx-get="/find/area" hx-trigger="change" hx-target="#areaPreview" hx-include="[name=area],[name=max_zips]">
+  <select name="order" hx-get="/find/area" hx-trigger="change" hx-target="#areaPreview" hx-include="[name=area],[name=max_zips],[name=service]">
    <option value="population"{{ ' selected' if order != 'money' }}>Biggest towns first</option>
    <option value="money"{{ ' selected' if order == 'money' }}>Best money score first</option></select></label>{% endif %}
- <table class="small" style="margin-top:6px"><tr><th>ZIP</th><th>Town</th><th>People</th><th>Money score</th></tr>
- {% for r in rows %}<tr><td>{{ r.zip }}</td><td>{{ r.label }}</td><td class="num">{{ num(r.population) }}</td><td>{{ money(None, r.money, r.money_label) }}</td></tr>{% endfor %}</table>
+ <table class="small" style="margin-top:6px"><tr><th>ZIP</th><th>Town</th><th>People</th><th>Money score</th>{% if service %}<th>Found so far</th>{% endif %}</tr>
+ {% for r in rows %}<tr><td>{{ r.zip }}</td><td>{{ r.label }}</td><td class="num">{{ num(r.population) }}</td><td>{{ money(None, r.money, r.money_label) }}</td>{% if service %}<td class="num">{{ found.get(r.zip) or '–' }}</td>{% endif %}</tr>{% endfor %}</table>
  {% if a.zips|length > rows|length %}<div class="small muted">… and {{ a.zips|length - rows|length }} more ZIP codes</div>{% endif %}
 </div>
 {% endif %}

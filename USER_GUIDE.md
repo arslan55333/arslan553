@@ -173,6 +173,31 @@ ones (20+ reviews, 4.0+ stars): emails, Website Score, Google Ads check → Hot 
 Which ZIPs are worth it? `python -m leadengine zips --state TX --keyword "septic service"` ranks ZIPs by
 population/income and marks what you already scanned.
 
+### Area picker + 💰 money score (Find page, Phase 1)
+
+Type an area on **Find leads** and a card opens under it (no key, no internet needed — Census data is inside the tool):
+
+- **One ZIP** (e.g. `77493`): people, homes, % owner-occupied, % detached houses, % built before 1980, income
+  and the **💰 money score**. Below it:
+  - **Also search these places by name** — the cities / towns that cover this ZIP (with how much of the ZIP each
+    covers). Tick one and the tool also searches Google Maps for “plumber Katy, TX”, not only the map of the ZIP.
+    **Show neighborhoods** loads neighborhoods from OpenStreetMap (free) as more tick boxes.
+  - **Add nearby ZIP codes** — each with its distance, people and money score. Ticked ZIPs are searched after yours.
+- **A city / county / state**: a table of the ZIPs with their money score, and **Search order**:
+  *Biggest towns first* or *Best money score first* (big areas keep the best ZIPs when they are cut to “Max ZIP codes”).
+
+**Money score (0–100)** = how good an area is for home services (plumber, roofer, HVAC, lawn care…). It mixes 5
+Census numbers, each compared with all US homes: owners (they pay for repairs, renters call the landlord) 25%,
+detached houses 20%, homes built before 1980 (old pipes, roofs, wiring) 25%, income 15%, home value 15%.
+80+ Excellent · 60+ Good · 40+ Fair · below 40 Low. Change the weights in `config.toml` → `[area_money]`
+(e.g. for dentists put `old_homes = 0`).
+
+> **Urdu:** Ek ZIP likhen to neeche us ke towns aur aas paas ke ZIP tick box ke saath aa jate hain. Jo town tick
+> karenge, tool us naam se bhi Google Maps par search karega (live test: 77493 mein “plumber Katy, TX” se 65 naye
+> businesses mile). Hara 💰 number = zyada ghar walay apne ghar ke maalik + purane ghar = zyada kaam.
+
+Command line: `python -m leadengine discover "plumber" --zip 77493 --place "Katy, TX"` (repeat `--place` for more).
+
 ---
 
 ## 2b. Your best leads: Ads finder (sab se behtar tareeqa)
