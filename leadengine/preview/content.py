@@ -57,6 +57,7 @@ class Facts:
     hero_photo: str | None = None        # top photo of their Google listing
     logo_file: str | None = None
     hero_file: str | None = None
+    loose_services: bool = False         # services read from page headings, not from a clean list
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)

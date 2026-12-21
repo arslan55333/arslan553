@@ -1,0 +1,21 @@
+{% extends 'base.html' %}{% import 'parts.html' as P with context %}{% import 'blocks.html' as B with context %}{% import 'house.html' as H %}
+{% block page %}{{ B.head(m) }}
+<main class="t-{{ (m.niche or 'x')|replace(' ', '-') }}">
+<section class="hero"><div class="wrap"><div class="say"><h1>{{ m.text.title }}</h1><p class="sub">{{ m.text.sub }}</p><div class="acts">{{ P.call(m) }}<a class="btn alt" href="#visit">Request a visit</a></div></div>
+<figure>{{ H.house(m) }}</figure></div>
+<div class="wrap"><dl class="titleblock"><div><dt>Company</dt><dd>{{ m.name }}</dd></div><div><dt>Location</dt><dd>{{ m.city }}{% if m.state %}, {{ m.state }}{% endif %}</dd></div>{% if m.rating %}<div><dt>Google rating</dt><dd>{{ '%.1f'|format(m.rating) }} from {{ '{:,}'.format(m.reviews_n or 0) }}</dd></div>{% endif %}{% if m.hours %}<div><dt>Hours</dt><dd>{{ P.open_now(m) }}</dd></div>{% endif %}<div><dt>Phone</dt><dd>{% if m.phone %}<a href="{{ m.tel }}">{{ m.phone }}</a>{% endif %}</dd></div></dl></div></section>
+
+<section id="services" class="key"><div class="wrap"><h2>Key to the drawing</h2><p class="lead">Each number in the house is something we work on. Point at one to see where it is.</p>
+<ol>{% for s in m.services %}<li id="s{{ loop.index }}" data-n="{{ loop.index }}"><span>{{ loop.index }}</span><div><h3>{{ s.name }}</h3><p>{{ s.text }}</p>{% if s['items'] %}<p class="it">{{ s['items']|join(', ') }}</p>{% endif %}</div></li>{% endfor %}</ol></div></section>
+
+{{ B.picker(m, 'Start from the symptom', 'What you notice points to where the problem is.') }}
+<section class="plan"><div class="wrap"><h2>Work schedule</h2><ol>{% for t, x, i in m.text.process %}<li style="--i:{{ loop.index0 }}"><div class="bar">{{ t }}</div><p>{{ x }}</p></li>{% endfor %}</ol></div></section>
+{{ B.photos(m, 4) }}
+<section id="reviews" class="margin"><div class="wrap"><div><h2>Notes from customers</h2>{{ P.google_line(m) }}</div>{% if m.reviews %}<div class="mnotes">{% for r in m.reviews[:5] %}{% set cut = r.text.find('. ') %}<figure><blockquote>{% if 12 < cut < 130 %}<mark>{{ r.text[:cut + 1] }}</mark>{{ r.text[cut + 1:] }}{% else %}{{ r.text }}{% endif %}</blockquote><figcaption>{{ r.author or 'Google reviewer' }}</figcaption></figure>{% endfor %}</div>{% else %}<div>{{ B.no_reviews(m) }}</div>{% endif %}</div></section>
+<section id="areas" class="site"><div class="wrap"><div><h2>Site plan</h2><p class="lead">{{ m.short }} is based in {{ m.city }}. These are the towns we drive to, drawn where they really are.</p>{% if m.hours %}{{ P.hours_list(m) }}{% endif %}</div>{% if m.map %}{{ P.towns(m) }}{% else %}{{ P.gmap(m) }}{% endif %}</div></section>
+{{ B.about(m) }}
+{{ B.tips(m, 'Homeowner notes') }}
+{{ B.faq(m, 'Questions') }}
+<section class="order" id="visit"><div class="wrap"><div><h2>Request a visit</h2><p>{{ m.text.urgent[0] }} {{ m.text.urgent[1] }}</p>{{ P.call(m) }}</div><form data-demo>{{ P.fields(m) }}<button class="btn" type="submit">Request a visit</button>{{ P.sent() }}</form></div></section>
+</main>{{ B.foot(m, brand) }}
+<script>for (const e of document.querySelectorAll('[data-n]')) { const on = v => document.querySelectorAll('[data-n="' + e.dataset.n + '"]').forEach(x => x.classList.toggle('hot', v)); e.addEventListener('pointerenter', () => on(true)); e.addEventListener('pointerleave', () => on(false)); e.addEventListener('focus', () => on(true)); e.addEventListener('blur', () => on(false)); }</script>{% endblock %}

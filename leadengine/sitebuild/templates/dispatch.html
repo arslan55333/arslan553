@@ -1,0 +1,56 @@
+{% extends 'base.html' %}{% import 'parts.html' as P with context %}
+{% block page %}
+<header class="head"><div class="wrap"><div>{{ P.logo(m) }}</div>
+<nav aria-label="Main"><a href="#signs">What's wrong?</a><a href="#services">Services</a><a href="#reviews">Reviews</a><a href="#areas">Areas</a><a href="#faq">Questions</a></nav>
+{{ P.call(m, m.phone, 'btn headcall') }}</div></header>
+<main>
+<section class="hero"><div class="wrap">
+ <div class="say"><h1>{{ m.text.title }}</h1><p class="sub">{{ m.text.sub }}</p>
+  <div class="acts">{{ P.call(m) }}<a class="btn alt" href="#signs">Find my problem</a></div>{{ P.google_line(m) }}</div>
+ <form class="ticket" id="visit" data-demo><div class="stub"><b>Service request</b><span>{{ m.city }}{% if m.state %}, {{ m.state }}{% endif %}</span></div>
+  <div class="tbody">{{ P.fields(m) }}
+   <fieldset><legend>When works for you?</legend>{% for w in ('As soon as possible', 'This week', 'I just want a price') %}<label class="opt"><input type="radio" name="when" {{ 'checked' if loop.first }}><span>{{ w }}</span></label>{% endfor %}</fieldset>
+   <button class="btn" type="submit">Request a visit</button>{{ P.sent() }}</div></form>
+</div></section>
+
+<section class="facts" aria-label="At a glance"><div class="wrap">
+ {% if m.hours %}<div>{{ P.icon('clock', 'bold') }}<p><b>{{ P.open_now(m) }}</b><span>{{ m.hours.short|map(attribute='days')|join(', ') if not m.hours.always else 'Including weekends and holidays' }}</span></p></div>{% endif %}
+ {% if m.rating %}<div>{{ P.icon('star', 'bold') }}<p><b>{{ '%.1f'|format(m.rating) }} on Google</b><span>{{ '{:,}'.format(m.reviews_n or 0) }} reviews</span></p></div>{% endif %}
+ <div>{{ P.icon('map-pin', 'bold') }}<p><b>Based in {{ m.city }}</b><span>{{ m.areas[1:4]|join(', ') if m.areas|length > 1 else m.address }}</span></p></div>
+ {% if m.since %}<div>{{ P.icon('house-line', 'bold') }}<p><b>Since {{ m.since }}</b><span>Working in {{ m.city }}</span></p></div>
+ {% else %}<div>{{ P.icon('chat-circle-text', 'bold') }}<p><b>Price before work</b><span>You agree it first</span></p></div>{% endif %}
+ {% if m.license %}<div>{{ P.icon('identification-badge', 'bold') }}<p><b>License {{ m.license }}</b><span>Look it up any time</span></p></div>{% endif %}
+</div></section>
+
+{% if m.symptoms %}<section id="signs" class="signs"><div class="wrap"><h2>What do you notice?</h2><p class="lead">Start with what you can see, hear or smell. That's usually enough for us to bring the right parts.</p>
+<table><thead><tr><th scope="col">You notice</th><th scope="col">Usually means</th><th scope="col"><span class="vh">Call</span></th></tr></thead><tbody>
+{% for s in m.symptoms %}<tr><th scope="row">{{ s.q }}</th><td>{{ s.svc }}</td><td>{% if m.phone %}<a href="{{ m.tel }}">Call about this</a>{% endif %}</td></tr>{% endfor %}</tbody></table>
+<div class="urgent">{{ P.icon('warning', 'fill') }}<p><b>{{ m.text.urgent[0] }}</b> {{ m.text.urgent[1] }}</p>{{ P.call(m, 'Call now') }}</div></div></section>{% endif %}
+
+<section id="services" class="svc"><div class="wrap"><h2>{{ m.trade|capitalize }} work we do in {{ m.city }}</h2>
+<div class="list">{% for s in m.services %}<article>{{ P.icon(s.icon) }}<h3>{{ s.name }}</h3><p>{{ s.text }}</p>{% if s['items'] %}<ul>{% for i in s['items'] %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}</article>{% endfor %}</div></div></section>
+
+{% if m.photos|length > 1 %}<section class="photos" aria-label="Photos"><div class="wrap">{% for f in m.photos[:4] %}<img src="{{ f }}" alt="{{ m.name }}, photo {{ loop.index }}" loading="lazy">{% endfor %}</div></section>{% endif %}
+
+<section class="steps"><div class="wrap"><h2>What happens after you call</h2><ol>{% for t, x, i in m.text.process %}<li><span class="n">{{ loop.index }}</span><h3>{{ t }}</h3><p>{{ x }}</p></li>{% endfor %}</ol></div></section>
+
+<section id="reviews" class="revs"><div class="wrap"><div class="rhead"><h2>Said by people in {{ m.city }}</h2>{{ P.google_line(m) }}</div>
+{% if m.reviews %}<div class="slips">{% for r in m.reviews[:6] %}<figure><blockquote>{{ r.text }}</blockquote><figcaption>{{ r.author or 'Google reviewer' }}{% if r.rating %} {{ P.stars(r.rating) }}{% endif %}</figcaption></figure>{% endfor %}</div>
+{% elif m.maps_url %}<p class="lead">Every review is public. <a href="{{ m.maps_url }}" target="_blank" rel="noopener">Read all {{ '{:,}'.format(m.reviews_n or 0) }} on Google</a> before you call anyone.</p>{% endif %}</div></section>
+
+<section class="about"><div class="wrap"><div><h2>About {{ m.short }}</h2><p>{{ m.text.about }}</p>{% if m.offers %}<ul class="ticks">{% for o in m.offers %}<li>{{ P.icon('check', 'bold') }}{{ o }}</li>{% endfor %}</ul>{% endif %}{{ P.call(m) }}</div>
+{% if m.hero %}<img src="{{ m.hero }}" alt="{{ m.name }}" loading="lazy">{% else %}{{ P.van(m) }}{% endif %}</div></section>
+
+<section id="areas" class="areas"><div class="wrap"><div><h2>Where we work</h2><p class="lead">{{ m.city }} and the towns around it. A bit further out? Ask, we'll tell you honestly.</p>
+<ul class="towns-list">{% for a in m.areas %}<li>{{ a }}</li>{% endfor %}</ul>{{ P.hours_list(m) }}</div>{{ P.gmap(m) }}</div></section>
+
+{% if m.text.tips %}<section class="tips"><div class="wrap"><h2>Good to know</h2><div>{% for t, x in m.text.tips %}<article><h3>{{ t }}</h3><p>{{ x }}</p></article>{% endfor %}</div></div></section>{% endif %}
+
+<section id="faq" class="faq"><div class="wrap"><h2>Questions people ask first</h2><div>{% for q, a in m.text.faq %}<details {{ 'open' if loop.first }}><summary>{{ q }}{{ P.icon('plus', 'bold') }}</summary><p>{{ a }}</p></details>{% endfor %}</div></div></section>
+
+<section class="last"><div class="wrap"><p>{{ m.text.urgent[0] if m.symptoms else 'Ready when you are.' }}</p>{% if m.phone %}<a href="{{ m.tel }}">{{ m.phone }}</a>{% endif %}<a class="btn" href="#visit">Request a visit</a></div></section>
+</main>
+<footer class="foot"><div class="wrap"><div>{{ P.logo(m) }}<p>{{ m.address or '' }}</p>{% if m.phone %}<p><a href="{{ m.tel }}">{{ m.phone }}</a></p>{% endif %}</div>
+<div><h3>Services</h3><ul>{% for s in m.services[:8] %}<li>{{ s.name }}</li>{% endfor %}</ul></div><div><h3>Areas</h3><ul>{% for a in m.areas[:8] %}<li>{{ a }}</li>{% endfor %}</ul></div>
+<div><h3>Hours</h3>{{ P.hours_list(m) or 'Call to ask' }}</div></div><div class="wrap">{{ P.foot_common(m, brand) }}</div></footer>
+{% endblock %}

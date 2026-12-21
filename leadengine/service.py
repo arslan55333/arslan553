@@ -1096,6 +1096,8 @@ class LeadService:
         renderer = WebsiteRenderer() if screenshots else None
         builder = PreviewBuilder(self.settings, self.http, llm=llm, renderer=renderer)
         rows = []
+        if cfg.get("fresh_facts", True):
+            await self.preview_facts(business_ids, say)
         try:
             with self._sf() as session:
                 repo = Repository(session)
@@ -1107,6 +1109,9 @@ class LeadService:
                     extras = {k: (e.payload if (e := repo.latest_enrichment(bid, k, fresh_only=False)) else None)
                               for k in ("site_info", "reviews", "website")}
                     extras["keyword"] = next(iter(repo.keywords_for(bid)), None)
+                    e = repo.latest_enrichment(bid, "rival_sections", fresh_only=False)
+                    extras["study"] = e.payload if e and (e.payload or {}).get("n", 0) >= 3 else None
+                    extras["used_designs"] = recent_designs(session, bid)
                     say(f"  building preview for {biz.name}")
                     try:
                         payload = await builder.build(biz, act.payload if act else None, style=style, deploy=deploy,
@@ -1125,6 +1130,57 @@ class LeadService:
                 await renderer.aclose()
         await self._publish_pending(rows, "preview", say)
         return rows
+
+    async def preview_facts(self, business_ids: list[int], say) -> None:
+        """What a good page needs and a quick search doesn't bring: opening hours, photos and reviews from the
+        Google listing, and what the top businesses nearby show on their homepages. Free; skipped when fresh."""
+        from leadengine.normalize import is_shared_domain
+        from leadengine.sitebuild.study import study_lead
+
+        provider = None
+        try:
+            provider = self._ready("playwright")
+        except Exception as exc:                       # no browser installed: build from what we have
+            say(f"listing check skipped ({str(exc)[:80]})")
+        for bid in business_ids:
+            with self._sf() as s:
+                biz = s.get(Business, bid)
+                if biz is None:
+                    continue
+                old = Repository(s).latest_enrichment(bid, "maps_activity", fresh_only=False)
+                have = dict(old.payload or {}) if old else {}
+                url, name = biz.google_maps_url, biz.name
+                study = Repository(s).latest_enrichment(bid, "rival_sections")
+                has_site = bool(biz.website) and not is_shared_domain(biz.domain or "")
+            if provider is not None and url and "photos" not in have:
+                say(f"  {name}: reading hours, photos and reviews from the Google listing")
+                for _ in range(2):                     # the reviews tab sometimes needs a second try
+                    try:
+                        got = activity_payload(await provider.place_details(url, reviews=True))
+                    except Exception as exc:
+                        log.warning("listing check failed", extra={"data": {"name": name, "error": str(exc)[:150]}})
+                        break
+                    have = {**have, **{k: v for k, v in got.items() if v not in (None, [], {})},
+                            "photos": got.get("photos") or have.get("photos") or []}
+                    if have.get("top_reviews") or not (have.get("review_count") or 0) > 4:
+                        break
+                if "photos" in have:
+                    with self._sf() as s:
+                        biz = s.get(Business, bid)
+                        apply_activity(biz, have)
+                        Repository(s).set_enrichment(bid, "maps_activity", have, source="playwright",
+                                                     ttl_days=self.settings.ttl("activity"))
+                        s.commit()
+            if study is None and self.settings.section("preview").get("study_rivals", True):
+                say(f"  {name}: looking at the homepages of the top businesses nearby"
+                    + (" and their own" if has_site else ""))
+                try:
+                    res = await study_lead(self._sf, bid)
+                    if res and res["n"]:
+                        say("    " + ", ".join(f"{r['label']} {r['count']} of {res['n']}" for r in res["top"][:5]))
+                except Exception as exc:
+                    log.warning("rival study failed", extra={"data": {"name": name, "error": str(exc)[:150]}})
+                    say("    could not open them this time - using the usual sections")
 
     async def _publish_pending(self, rows: list[dict], kind: str, say) -> None:
         """hosting = "single": everything built in this run goes up in ONE upload (one deploy, not one per lead)."""
@@ -2535,6 +2591,20 @@ def fill_location(biz: Business) -> bool:
     return True
 
 
+def recent_designs(session: Session, bid: int, limit: int = 7) -> list[str]:
+    """Designs of the last previews of other leads, oldest first (the next page gets a different look)."""
+    from sqlalchemy import select
+
+    from leadengine.db.models import Enrichment
+
+    rows = session.execute(select(Enrichment.business_id, Enrichment.payload).where(
+        Enrichment.kind == "preview", Enrichment.business_id != bid).order_by(Enrichment.id.desc()).limit(limit * 3))
+    seen: dict[int, str] = {}
+    for i, p in rows:
+        seen.setdefault(i, str((p or {}).get("style") or ""))
+    return list(seen.values())[:limit][::-1]
+
+
 def apply_activity(biz: Business, payload: dict) -> None:
     from datetime import datetime
 
@@ -2548,6 +2618,8 @@ def apply_activity(biz: Business, payload: dict) -> None:
         biz.last_review_at = datetime.fromisoformat(payload["last_review_at"])
     if payload.get("owner_response_rate") is not None:
         biz.owner_response_rate = payload["owner_response_rate"]
+    if payload.get("hours"):
+        biz.hours = payload["hours"]
 
 
 def _record_json(rec: BusinessRecord) -> dict:

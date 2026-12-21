@@ -1,0 +1,20 @@
+{% extends 'base.html' %}{% import 'parts.html' as P with context %}{% import 'blocks.html' as B with context %}
+{% block page %}{{ B.head(m) }}
+<main>
+<section class="hero"><div class="hang" aria-hidden="true"><i></i><i></i></div><div class="sign"><p class="place">{{ m.city }}{% if m.state %}, {{ m.state }}{% endif %}</p><h1>{{ m.text.title }}</h1><p class="sub">{{ m.text.sub }}</p>
+{% if m.phone %}<a class="plate" href="{{ m.tel }}">{{ m.phone }}</a>{% endif %}<p class="under">{% if m.since %}Since {{ m.since }}{% elif m.rating %}{{ '%.1f'|format(m.rating) }} stars from {{ '{:,}'.format(m.reviews_n or 0) }} people on Google{% endif %}</p></div>
+<div class="acts center">{{ P.call(m, 'Call us') }}<a class="btn alt" href="#visit">Request a visit</a></div></section>
+
+<section class="counter"><div class="wrap"><div class="doorsign">{% if m.hours %}<b>{{ P.open_now(m) }}</b>{{ P.hours_list(m) }}{% else %}<b>Call any time</b><p>If we can't pick up, we call back.</p>{% endif %}</div>
+<div class="book"><h2>Guest book</h2>{{ P.google_line(m) }}{% if m.reviews %}<ul id="reviews">{% for r in m.reviews[:4] %}<li><p>{{ r.text }}</p><span>{{ r.author or 'Google reviewer' }}</span></li>{% endfor %}</ul>{% else %}<div id="reviews">{{ B.no_reviews(m) }}</div>{% endif %}</div></div></section>
+
+<section id="services" class="plates"><div class="wrap"><h2>Work we take on</h2><div>{% for s in m.services %}<article>{{ P.icon(s.icon, 'fill') }}<h3>{{ s.name }}</h3><p>{{ s.text }}</p></article>{% endfor %}</div></div></section>
+{{ B.picker(m, 'What brings you in?') }}
+{{ B.photos(m, 4) }}
+{{ B.about(m, 'The people behind the sign' if m.owner else None) }}
+{{ B.steps(m, 'How we work') }}
+{{ B.areas(m, 'Where you\'ll see us', 'towns') }}
+{{ B.tips(m, 'Handy to know', ('wrench', 'magnifying-glass', 'calendar-check')) }}
+{{ B.faq(m, 'Asked at the counter') }}
+<section class="visit" id="visit"><div class="wrap"><form data-demo><h2>Leave a note</h2><p>Tell us what you need and we'll call you back.</p>{{ P.fields(m) }}<button class="btn" type="submit">Request a visit</button>{{ P.sent() }}</form>{{ P.van(m) }}</div></section>
+</main>{{ B.foot(m, brand) }}{% endblock %}

@@ -1,0 +1,32 @@
+<!doctype html><html lang="{{ m.lang }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive"><title>{{ m.text.title }} | {{ m.name }}</title>
+<meta name="description" content="{{ m.text.sub }}"><script type="application/ld+json">{{ ld|safe }}</script>
+<style>{{ css|safe }}</style></head>
+<body id="top" class="d-{{ d.key }}">
+<div class="concept"><p><b>Design preview</b> made for {{ m.name }} by {{ brand.name }}.</p>{% import 'parts.html' as P with context %}{{ P.notes(m, brand, shot) }}</div>
+{% block page %}{% endblock %}
+{{ P.bar(m) }}
+<script>
+(() => {
+  const $ = (s, r = document) => [...r.querySelectorAll(s)];
+  // open now, in the business's own time zone
+  for (const el of $('.opennow')) { try {
+    const week = JSON.parse(el.dataset.week), tz = el.dataset.tz || undefined;
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone: tz, weekday: 'long', hour: 'numeric', minute: 'numeric', hourCycle: 'h23'}).formatToParts(new Date()).map(x => [x.type, x.value]));
+    const names = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'], di = names.indexOf(p.weekday), now = +p.hour * 60 + +p.minute;
+    const say = x => { x %= 1440; const h = Math.floor(x / 60), q = x % 60; return (h % 12 || 12) + (q ? ':' + String(q).padStart(2, '0') : '') + (h < 12 ? ' AM' : ' PM'); };
+    if (week.every(d => d.length === 1 && d[0][0] === 0 && d[0][1] === 1440)) { el.textContent = 'Open now, day and night'; el.classList.add('is-open'); continue; }
+    const yest = week[(di + 6) % 7].find(r => r[1] > 1440 && now < r[1] - 1440), cur = week[di].find(r => now >= r[0] && now < r[1]) || yest;
+    if (cur) { el.textContent = 'Open now until ' + say(cur[1]); el.classList.add('is-open'); continue; }
+    for (let i = 0; i < 8; i++) { const r = week[(di + i) % 7].find(r => i > 0 || r[0] > now); if (r) { el.textContent = 'Opens ' + (i === 0 ? 'today' : i === 1 ? 'tomorrow' : names[(di + i) % 7]) + ' at ' + say(r[0]); break; } }
+  } catch (e) {} }
+  // the forms only show a note here
+  for (const f of $('form[data-demo]')) f.addEventListener('submit', e => { e.preventDefault(); const s = f.querySelector('.sent'); if (s) { s.hidden = false; s.scrollIntoView({block: 'nearest'}); } });
+  // "what's wrong" picker
+  for (const b of $('[data-pick]')) b.addEventListener('click', () => { const box = b.closest('[data-picker]');
+    $('[data-pick]', box).forEach(x => x.setAttribute('aria-pressed', x === b)); $('[data-answer]', box).forEach(x => x.hidden = x.dataset.answer !== b.dataset.pick); });
+  const o = document.querySelector('.notes-open'), n = document.getElementById('notes');
+  const set = v => { n.hidden = !v; o.setAttribute('aria-expanded', v); }; o?.addEventListener('click', () => set(n.hidden));
+  n?.querySelector('.notes-x').addEventListener('click', () => { set(false); o.focus(); }); document.addEventListener('keydown', e => e.key === 'Escape' && set(false));
+})();
+</script></body></html>

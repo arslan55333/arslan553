@@ -1,0 +1,24 @@
+{% extends 'base.html' %}{% import 'parts.html' as P with context %}{% import 'blocks.html' as B with context %}
+{% macro skyline() %}<svg class="sky" viewBox="0 0 1440 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle class="moon" cx="1180" cy="66" r="34"/>
+{% for x, w, h, lit in ((0, 150, 120, (1, 4)), (168, 120, 168, (0,)), (306, 176, 110, (2, 3)), (500, 130, 150, (5,)), (650, 190, 118, (0, 1, 2, 3)), (860, 124, 176, (3,)), (1002, 168, 112, (1,)), (1190, 126, 158, (0, 4)), (1334, 130, 120, (2,))) %}<g transform="translate({{ x }} {{ 300 - h }})"><path class="hs" d="M0 {{ h }}V0L{{ w / 2 }} -46L{{ w }} 0V{{ h }}z"/>{% for i in range(6) %}<rect class="{{ 'on' if i in lit else 'off' }}" x="{{ 18 + (i % 2) * (w - 64) }}" y="{{ 18 + (i // 2) * 40 }}" width="28" height="22"/>{% endfor %}</g>{% endfor %}</svg>{% endmacro %}
+{% block page %}{{ B.head(m) }}
+<main>
+<section class="hero"><div class="wrap"><p class="now"><i></i>{{ P.open_now(m) }}</p><h1>{{ 'Day or night, a ' ~ m.category ~ ' in ' ~ m.city if m.hours.always and m.category[0] not in 'aeiouAEIOU' else m.text.title }}</h1><p class="sub">{{ m.text.sub }}</p><div class="acts">{{ P.call(m) }}<a class="btn alt" href="#visit">Request a visit</a></div>{{ P.google_line(m) }}</div>{{ skyline() }}</section>
+
+{% if m.symptoms %}<section id="signs" class="when"><div class="wrap"><div class="u"><h2>Call right now</h2><p>These get worse by the hour.</p><ul>{% for s in m.symptoms if s.urgent %}<li><a href="{{ m.tel or '#visit' }}">{{ s.q }}<span>{{ s.svc }}</span></a></li>{% endfor %}</ul><div class="tipbox">{{ P.icon('warning', 'fill') }}<p><b>{{ m.text.urgent[0] }}</b> {{ m.text.urgent[1] }}</p></div></div>
+<div class="p"><h2>Book for this week</h2><p>Annoying, but it can wait for daylight.</p><ul>{% for s in m.symptoms if not s.urgent %}<li><a href="#visit">{{ s.q }}<span>{{ s.svc }}</span></a></li>{% endfor %}</ul></div></div></section>{% endif %}
+
+<section class="week"><div class="wrap"><div><h2>Our week</h2><p class="lead">{% if m.hours.always %}Every hour of every day. If it's 3 AM and the floor is wet, call.{% else %}The bright part is when someone picks up. Outside those hours, send the form and we'll call first thing.{% endif %}</p></div>
+<div class="clock" role="img" aria-label="Opening hours by day">{% set names = ('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun') %}{% for day in m.hours.week %}<div class="d"><b>{{ names[loop.index0] }}</b><div class="bar">{% for a, z in day %}<i style="left:{{ (a / 14.4)|round(2) }}%;width:{{ (([z, 1440]|min - a) / 14.4)|round(2) }}%"></i>{% endfor %}</div></div>{% endfor %}<div class="d scale"><b></b><div><span>12 AM</span><span>6 AM</span><span>Noon</span><span>6 PM</span><span>12 AM</span></div></div></div></div></section>
+
+<section id="services" class="big"><div class="wrap"><h2>What we handle</h2><div>{% for s in m.services %}<article>{{ P.icon(s.icon, 'duotone') }}<div><h3>{{ s.name }}</h3><p>{{ s.text }}</p></div></article>{% endfor %}</div></div></section>
+{{ B.photos(m, 4) }}
+<section id="reviews" class="lit"><div class="wrap"><h2>From people we've helped</h2>{% if m.reviews %}<div>{% for r in m.reviews[:4] %}<figure><blockquote>{{ r.text }}</blockquote><figcaption>{{ r.author or 'Google reviewer' }}</figcaption></figure>{% endfor %}</div>{% else %}{{ B.no_reviews(m) }}{% endif %}</div></section>
+{{ B.steps(m, 'What happens when you call') }}
+{{ B.about(m) }}
+{{ B.areas(m, 'How far we drive', 'google') }}
+{{ B.tips(m, 'Until we get there') }}
+{{ B.faq(m, 'Quick answers') }}
+<section class="visit" id="visit"><div class="wrap"><div><h2>Not urgent? Leave the details.</h2><p>We'll call you back and set a time.</p>{{ P.call(m, 'Urgent? Call now') }}</div><form data-demo>{{ P.fields(m) }}<button class="btn" type="submit">Request a visit</button>{{ P.sent() }}</form></div></section>
+</main>{{ B.foot(m, brand) }}
+<script>(() => { const c = document.querySelector('.clock'), el = document.querySelector('.opennow'); if (!c || !el) return; try { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone: el.dataset.tz || undefined, weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23'}).formatToParts(new Date()).map(x => [x.type, x.value])); const row = [...c.querySelectorAll('.d')][['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(p.weekday)]; const m = document.createElement('u'); m.style.left = (+p.hour * 60 + +p.minute) / 14.4 + '%'; m.title = 'Now'; row.querySelector('.bar').append(m); row.classList.add('today'); } catch (e) {} })();</script>{% endblock %}

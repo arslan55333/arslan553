@@ -316,12 +316,40 @@ def parse_place_dom(dom: dict[str, Any], now: datetime) -> dict[str, Any]:
         "claimed": claimed,
         "photo_count": photo_count,
         "hero_photo": big_photo(dom.get("hero_img")),
+        "photos": photo_list(dom.get("imgs")),
+        "hours": parse_hours_rows(dom.get("hours_rows")),
         "recent_review_dates": [d.date().isoformat() for d in sorted(dates, reverse=True)] or None,
         "last_review_at": max(dates) if dates else None,
         "owner_response_rate": round(owner_rate, 2) if owner_rate is not None else None,
         "reviews_sample": [{k: r.get(k) for k in ("rating", "text", "author")} for r in sampled if r.get("text")],
         "owner_replies": [r["response_text"] for r in sampled if r.get("response_text")][:10],
     }
+
+
+def parse_hours_rows(rows: list[str] | None) -> dict[str, str] | None:
+    """["Monday, 7 AM to 8 PM, Copy open hours", ...] -> {"Monday": "7 AM - 8 PM", ...}."""
+    out: dict[str, str] = {}
+    for row in rows or []:
+        text = re.sub(r"[\u202f\u00a0]", " ", str(row))
+        m = re.match(r"\s*((?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day)\s*(?:\([^)]*\))?\s*,\s*(.+)", text, re.I)
+        if not m:
+            continue
+        value = re.sub(r",?\s*(copy open hours|hours might differ).*$", "", m.group(2), flags=re.I).strip(" ,;")
+        value = re.sub(r"\s+to\s+|\s*\u2013\s*", " - ", value)
+        if value and m.group(1).capitalize() not in out:
+            out[m.group(1).capitalize()] = value[:60]
+    return out or None
+
+
+def photo_list(urls: list[str] | None, limit: int = 10) -> list[str]:
+    """Listing photos at website size, each picture once."""
+    seen, out = set(), []
+    for u in urls or []:
+        big, key = big_photo(u), str(u).split("=")[0]
+        if big and key not in seen:
+            seen.add(key)
+            out.append(big)
+    return out[:limit]
 
 
 def is_blocked_page(url: str, text: str) -> bool:

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}{% import 'parts.html' as P with context %}{% import 'blocks.html' as B with context %}
+{% block page %}{{ B.head(m) }}
+<main>
+<section class="hero"><div class="wrap"><h1>{{ m.text.title }}</h1>{% if m.rating %}<a class="burst" {% if m.maps_url %}href="{{ m.maps_url }}" target="_blank" rel="noopener"{% endif %}><svg viewBox="0 0 200 200" aria-hidden="true"><path d="{{ d.extra.burst }}"/></svg><span><b>{{ '%.1f'|format(m.rating) }}</b>{{ P.stars(m.rating) }}{{ '{:,}'.format(m.reviews_n or 0) }} Google reviews</span></a>{% endif %}
+<div class="row"><p class="sub">{{ m.text.sub }}</p>{% if m.phone %}<a class="ph" href="{{ m.tel }}">{{ m.phone }}</a>{% endif %}</div></div>
+<div class="tabs" aria-hidden="true">{% for _ in range(12) %}<span>{{ m.short[:22] }}<b>{{ m.phone or m.city }}</b></span>{% endfor %}</div></section>
+
+<section id="services" class="menu"><div class="wrap"><div class="mh"><h2>The list</h2><p>Everything we get called for in {{ m.city }}. Not on it? Ask.</p>{% if m.hours %}<p class="hrs">{{ P.icon('clock', 'bold') }}{{ P.open_now(m) }}</p>{% endif %}{{ P.call(m) }}</div><dl>{% for s in m.services %}<div><dt><span>{{ s.name }}</span></dt><dd>{{ s.text }}</dd></div>{% endfor %}</dl></div></section>
+
+{% if m.offers or 'coupons' in m.wants %}<section class="cut"><div class="wrap"><h2>Cut one out</h2><div>{% for o in m.offers[:3] %}<div class="coupon">{{ P.icon('scissors', 'bold') }}<b>{{ o }}</b><span>Show this when you book</span></div>{% endfor %}{% if not m.offers %}<div class="coupon sample">{{ P.icon('scissors', 'bold') }}<b>Your offer here</b><span>{{ m.study_counts.coupons.count }} of the {{ m.study.n }} top businesses near you show offers on their homepage. Pick one and we'll print it here.</span></div>{% endif %}</div></div></section>{% endif %}
+
+{{ B.picker(m, 'Point at the problem') }}
+{{ B.photos(m, 4) }}
+<section id="reviews" class="shout"><div class="wrap"><h2>Ask around</h2>{{ P.google_line(m) }}{% if m.reviews %}<div>{% for r in m.reviews[:5] %}<figure><blockquote>{{ r.text }}</blockquote><figcaption>{{ r.author or 'Google reviewer' }}</figcaption></figure>{% endfor %}</div>{% else %}{{ B.no_reviews(m) }}{% endif %}</div></section>
+{{ B.steps(m, 'How it goes') }}
+{{ B.about(m) }}
+{{ B.areas(m, 'We come to you', 'google') }}
+{{ B.tips(m, 'Free advice') }}
+{{ B.faq(m, 'You asked') }}
+<section class="visit" id="visit"><div class="wrap"><h2>Fill this in, we'll call you</h2><form data-demo>{{ P.fields(m) }}<button class="btn" type="submit">Request a visit</button>{{ P.sent() }}</form></div></section>
+</main>{{ B.foot(m, brand) }}{% endblock %}

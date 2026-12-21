@@ -1,0 +1,64 @@
+{# Shared pieces for every design. `m` is the page model (sitebuild/model.py), `d` the design. #}
+{% macro icon(name, style='regular') %}{% set i = ICONS.get(name) or ICONS['check-circle'] %}<svg class="i" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">{{ (i.get(style) or i.regular)|safe }}</svg>{% endmacro %}
+
+{% macro stars(rating) %}<span class="stars" role="img" aria-label="{{ '%.1f'|format(rating) }} out of 5 stars"><span class="on" style="width:{{ (rating / 5 * 100)|round(1) }}%">★★★★★</span><span class="off">★★★★★</span></span>{% endmacro %}
+
+{% macro call(m, label=None, cls='btn') %}{% if m.phone %}<a class="{{ cls }}" href="{{ m.tel }}">{{ icon('phone', 'fill') }}<span>{{ label or ('Call ' ~ m.phone) }}</span></a>{% endif %}{% endmacro %}
+
+{% macro logo(m) %}<a class="logo" href="#top">{% if m.logo %}<img src="{{ m.logo }}" alt="{{ m.name }}">{% else %}<span class="mark">{{ m.initials }}</span><span class="word">{{ m.short }}</span>{% endif %}</a>{% endmacro %}
+
+{% macro open_now(m) %}{% if m.hours %}<span class="opennow" data-week='{{ m.hours.week|tojson }}' data-tz="{{ m.tz or '' }}">{{ 'Open 24 hours, every day' if m.hours.always else m.hours.short[0].days ~ ', ' ~ m.hours.short[0].time }}</span>{% endif %}{% endmacro %}
+
+{% macro hours_list(m) %}{% if m.hours %}<dl class="hours">{% for r in (m.hours.short if m.hours.short|length <= 4 else m.hours.rows) %}<div><dt>{{ r.days or r.day }}</dt><dd>{{ r.time }}</dd></div>{% endfor %}</dl>{% endif %}{% endmacro %}
+
+{% macro fields(m, what_label="What's wrong?", id='f') %}
+<div class="field"><label for="{{ id }}w">{{ what_label }}</label><select id="{{ id }}w" name="what">{% for s in m.symptoms %}<option>{{ s.q }}</option>{% endfor %}{% if not m.symptoms %}{% for s in m.services %}<option>{{ s.name }}</option>{% endfor %}{% endif %}<option>Something else</option></select></div>
+<div class="field"><label for="{{ id }}n">Your name</label><input id="{{ id }}n" name="name" autocomplete="name"></div>
+<div class="field"><label for="{{ id }}p">Phone</label><input id="{{ id }}p" name="phone" type="tel" autocomplete="tel" inputmode="tel"></div>
+{% endmacro %}
+
+{% macro sent() %}<p class="sent" role="status" hidden>Got it. This is a design preview, so nothing was sent. On your live site this goes straight to your phone and inbox.</p>{% endmacro %}
+
+{% macro google_line(m) %}{% if m.rating and m.reviews_n %}<a class="gline" {% if m.maps_url %}href="{{ m.maps_url }}" target="_blank" rel="noopener"{% endif %}>{{ stars(m.rating) }}<b>{{ '%.1f'|format(m.rating) }}</b><span>from {{ '{:,}'.format(m.reviews_n) }} Google reviews</span></a>{% endif %}{% endmacro %}
+
+{# towns at their real positions around the business #}
+{% macro towns(m) %}{% if m.map %}<svg class="towns" viewBox="0 0 {{ m.map.w }} {{ m.map.h }}" role="img" aria-label="Map of the towns served around {{ m.city }}">
+<g class="rings">{% for r in (70, 150, 230, 310) %}<circle cx="{{ m.map.cx }}" cy="{{ m.map.cy }}" r="{{ r }}"/>{% endfor %}</g>
+<g class="lines">{% for t in m.map.towns %}<line x1="{{ m.map.cx }}" y1="{{ m.map.cy }}" x2="{{ t.x }}" y2="{{ t.y }}"/>{% endfor %}</g>
+{% for t in m.map.towns if not t.home %}<g class="town" transform="translate({{ t.x }} {{ t.y }})"><rect x="{{ -t.w / 2 }}" y="-18" width="{{ t.w }}" height="36" rx="{{ d.extra.get('town_r', 5) }}"/><text text-anchor="middle" y="6">{{ t.name }}</text></g>{% endfor %}
+<g class="home" transform="translate({{ m.map.cx }} {{ m.map.cy }})"><circle r="13"/><circle class="dot" r="5"/><text text-anchor="middle" y="40">{{ m.city }}</text></g></svg>{% endif %}{% endmacro %}
+
+{% macro gmap(m) %}{% if m.lat %}<iframe class="gmap" title="Map: {{ m.name }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q={{ m.lat }},{{ m.lng }}&z=12&output=embed"></iframe>{% endif %}{% endmacro %}
+
+{# a van with their name on it #}
+{% macro van(m) %}<svg class="van" viewBox="0 0 680 320" role="img" aria-label="{{ m.short }} van">
+<ellipse class="shadow" cx="345" cy="290" rx="300" ry="13"/>
+<path class="body" d="M52 262V74c0-16 12-28 28-28h352c17 0 31 6 42 18l88 96 58 14c18 5 30 21 30 40v48H52z"/>
+<path class="stripe" d="M52 196h508l88 14v52H52z"/>
+<path class="glass" d="M452 68c9 1 17 5 23 12l72 80H452z"/>
+<path class="line" d="M436 46v216M248 46v150"/>
+<rect class="lamp" x="632" y="206" width="17" height="24" rx="4"/><rect class="tail" x="50" y="112" width="8" height="42" rx="2"/>
+<text class="vname" x="72" y="112" {% if m.short|length > 17 %}textLength="348" lengthAdjust="spacingAndGlyphs"{% endif %}>{{ m.short }}</text>
+<text class="vsub" x="74" y="148">{{ m.trade|capitalize }} in {{ m.city }}</text>
+<text class="vphone" x="212" y="243" {% if (m.phone or '')|length > 14 %}textLength="270" lengthAdjust="spacingAndGlyphs"{% endif %}>{{ m.phone or '' }}</text>
+{% for x in (158, 540) %}<circle class="tyre" cx="{{ x }}" cy="264" r="38"/><circle class="rim" cx="{{ x }}" cy="264" r="20"/><circle class="hub" cx="{{ x }}" cy="264" r="6"/>{% endfor %}</svg>{% endmacro %}
+
+{% macro notes(m, brand, shot) %}
+<button class="notes-open" type="button" aria-controls="notes" aria-expanded="false">{{ icon('info', 'fill') }} Why this page looks like this</button>
+<aside id="notes" class="notes" hidden aria-label="Notes for {{ m.name }}"><div class="notes-in">
+<button class="notes-x" type="button" aria-label="Close notes">{{ icon('x', 'bold') }}</button>
+<h2>Notes for {{ m.short }}</h2>
+<p>A design preview made by {{ brand.name }}{% if brand.email %} (<a href="mailto:{{ brand.email }}">{{ brand.email }}</a>){% endif %}. It isn't your official website, and search engines can't see it.</p>
+{% if m.study and m.study.n %}<h3>What the {{ m.study.n }} businesses above you show on their homepage</h3>
+<p class="tiny">We opened the websites of {{ m.study.names|join(', ') }}: the top results for "{{ m.study.keyword }}" near you on Google Maps.</p>
+<ul class="cmp">{% for c in m.study.top %}<li><span>{{ c.label }}</span><b>{{ c.count }} of {{ m.study.n }}</b><i>{{ 'on this page' if c.here else ('your site has it' if c.mine else 'tell us if you offer it') }}</i></li>{% endfor %}</ul>{% endif %}
+{% if m.improvements %}<h3>What this fixes</h3><ul>{% for x in m.improvements %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+<h3>Please check</h3><ul>{% if m.services_guessed %}<li>The services are the usual ones for a {{ m.category }}. Tell us which you do and we'll change them.</li>{% endif %}
+<li>The words are a draft written for your trade. Anything that doesn't match how you work, we change.</li>
+{% if m.reviews %}<li>The reviews are real, copied from your Google listing.</li>{% endif %}</ul>
+{% if shot %}<h3>Your homepage today</h3><img src="{{ shot }}" alt="Current homepage of {{ m.name }}" loading="lazy">{% endif %}
+</div></aside>{% endmacro %}
+
+{% macro bar(m) %}<div class="callbar">{{ call(m, 'Call now') }}<a class="btn alt" href="#visit">{{ icon('calendar-check', 'fill') }}<span>Request a visit</span></a></div>{% endmacro %}
+
+{% macro foot_common(m, brand) %}<p class="fine">© {{ m.name }}. Design preview by {{ brand.name }}{% if brand.url %} (<a href="{{ brand.url }}">{{ brand.url|replace('https://', '')|replace('http://', '') }}</a>){% endif %}. Reviews and business details come from the public Google listing.</p>{% endmacro %}

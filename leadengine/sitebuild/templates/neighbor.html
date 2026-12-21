@@ -1,0 +1,26 @@
+{% extends 'base.html' %}{% import 'parts.html' as P with context %}{% import 'blocks.html' as B with context %}
+{% macro houses() %}<svg class="street" viewBox="0 0 1440 190" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path class="hill" d="M0 120c220-70 420-60 640-18s470 40 800-34v122H0z"/>
+{% for x, w, h, r in ((60, 96, 70, 34), (190, 120, 58, 40), (372, 88, 84, 30), (560, 132, 62, 44), (770, 100, 78, 36), (930, 124, 60, 40), (1110, 90, 86, 32), (1250, 128, 64, 42)) %}<g transform="translate({{ x }} {{ 172 - h }})"><path class="roof" d="M-10 0 L{{ w / 2 }} {{ -r }} L{{ w + 10 }} 0z"/><rect class="wall" width="{{ w }}" height="{{ h }}"/><rect class="door" x="{{ w / 2 - 9 }}" y="{{ h - 32 }}" width="18" height="32"/><rect class="win" x="12" y="{{ h * 0.28 }}" width="16" height="16"/><rect class="win" x="{{ w - 28 }}" y="{{ h * 0.28 }}" width="16" height="16"/></g>{% endfor %}
+{% for x in (160, 330, 500, 735, 900, 1080, 1225, 1405) %}<g transform="translate({{ x }} 172)"><rect class="trunk" x="-3" y="-22" width="6" height="22"/><circle class="tree" cy="-36" r="20"/></g>{% endfor %}<rect class="ground" y="172" width="1440" height="18"/></svg>{% endmacro %}
+{% block page %}{{ B.head(m) }}
+<main>
+<section class="hero"><div class="wrap"><div><h1>{{ m.text.title }}</h1><p class="sub">{{ m.text.sub }}</p><div class="acts">{{ P.call(m) }}<a class="btn alt" href="#visit">Request a visit</a></div>
+{% if m.hours %}<p class="openline">{{ P.icon('clock', 'duotone') }}{{ P.open_now(m) }}</p>{% endif %}</div>
+<div class="pic">{% if m.hero %}<img src="{{ m.hero }}" alt="{{ m.name }}">{% elif m.map %}<div class="mapcard">{{ P.towns(m) }}</div>{% else %}{{ P.van(m) }}{% endif %}
+{% if m.rating %}<a class="seal" {% if m.maps_url %}href="{{ m.maps_url }}" target="_blank" rel="noopener"{% endif %}><b>{{ '%.1f'|format(m.rating) }}</b>{{ P.stars(m.rating) }}<span>{{ '{:,}'.format(m.reviews_n or 0) }} reviews on Google</span></a>{% endif %}</div></div>{{ houses() }}</section>
+
+{{ B.picker(m, "What's going on at home?", 'Pick the closest one. No need to know the right word for it.') }}
+
+<section id="services" class="bento"><div class="wrap"><h2>Things we help with in {{ m.city }}</h2><div class="tiles">{% for s in m.services %}<article class="t{{ loop.index }}">{{ P.icon(s.icon, 'duotone') }}<h3>{{ s.name }}</h3><p>{{ s.text }}</p>{% if loop.index in (1, 4) and s['items'] %}<ul>{% for i in s['items'] %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}</article>{% endfor %}</div></div></section>
+
+<section id="reviews" class="talk"><div class="wrap"><h2>What the neighbors say</h2>{% if m.reviews %}<div class="bubbles">{% for r in m.reviews[:5] %}<figure><blockquote>{{ r.text }}</blockquote><figcaption>{{ r.author or 'Google reviewer' }}</figcaption></figure>{% endfor %}</div>{% else %}{{ B.no_reviews(m) }}{% endif %}</div></section>
+
+<section class="letter"><div class="wrap"><div class="paper"><h2>{% if m.first %}Hi, I'm {{ m.first }}{% else %}Hello from {{ m.short }}{% endif %}</h2><p>{{ m.text.about }}</p><p>Call and tell us what happened in your own words. We'll ask two or three questions, tell you what we think it is, and agree a time. You hear the price before anyone picks up a tool.</p>{% if m.offers %}<ul class="ticks">{% for o in m.offers %}<li>{{ P.icon('check', 'bold') }}{{ o }}</li>{% endfor %}</ul>{% endif %}<p class="sign"><b>{{ m.owner or m.name }}</b>{% if m.owner %}, {{ m.name }}{% endif %}</p></div>
+<figure>{% if m.photos|length > 1 %}<img src="{{ m.photos[1] }}" alt="{{ m.name }}" loading="lazy">{% else %}{{ P.van(m) }}{% endif %}</figure></div></section>
+{{ B.photos(m, 4) if m.photos|length > 3 }}
+{{ B.steps(m, 'How a visit goes') }}
+<section id="areas" class="near"><div class="wrap"><div><h2>Your side of town</h2><p class="lead">These are the places we drive to most. Live a little further out? Ask anyway.</p>{% if m.hours %}<h3 class="hh">Hours</h3>{{ P.hours_list(m) }}{% endif %}</div>{% if m.map %}{{ P.towns(m) }}{% else %}{{ P.gmap(m) }}{% endif %}</div></section>
+{{ B.tips(m, 'Small things that save a call', ('lightbulb', 'magnifying-glass', 'calendar-check')) }}
+{{ B.faq(m, 'Good questions') }}
+<section class="visit" id="visit"><div class="wrap"><form data-demo><h2>Ask us to come by</h2>{{ P.fields(m) }}<button class="btn" type="submit">Request a visit</button>{{ P.sent() }}</form><div class="vside"><p>{{ m.text.urgent[0] }}</p><p class="small">{{ m.text.urgent[1] }}</p>{{ P.call(m) }}</div></div>{{ houses() }}</section>
+</main>{{ B.foot(m, brand) }}{% endblock %}

@@ -119,6 +119,12 @@ PLACE_JS = r"""
     hours_label: attr('[data-hide-tooltip-on-mouse-move][aria-label], div[aria-label*="hours" i]', 'aria-label'),
     claim_link: claim,
     photos_text: photos,
+    // "Monday, 7 AM to 8 PM, Copy open hours" - one label per day
+    hours_rows: Array.from(main.querySelectorAll('[aria-label]')).map(e => e.getAttribute('aria-label') || '')
+      .filter(l => /^(mon|tues|wednes|thurs|fri|satur|sun)day\b.*(\d|closed|24 hours)/i.test(l)).slice(0, 14),
+    // photos shown on the listing (Google-hosted), used in the free preview
+    imgs: Array.from(new Set(Array.from(main.querySelectorAll('img')).map(i => i.currentSrc || i.src || '')
+      .filter(u => /googleusercontent\.com\/(p|gps-cs-s|geougc-cs)\//.test(u)))).slice(0, 14),
     // the listing's top photo (Google-hosted), used as a hero picture in the free preview
     hero_img: (Array.from(main.querySelectorAll('button[aria-label^="Photo of" i] img, button[jsaction*="heroHeaderImage"] img, img'))
       .map(i => i.currentSrc || i.src || '').find(u => /googleusercontent\.com\/(p|gps-cs-s|geougc-cs)\//.test(u)) || null),
@@ -659,6 +665,8 @@ def activity_payload(details: dict[str, Any]) -> dict[str, Any]:
         "claimed": details.get("claimed"),
         "photo_count": details.get("photo_count"),
         "hero_photo": details.get("hero_photo"),
+        "photos": details.get("photos") or [],
+        "hours": details.get("hours") or None,
         "recent_review_dates": details.get("recent_review_dates"),
         "last_review_at": last.isoformat() if last else None,
         "owner_response_rate": details.get("owner_response_rate"),

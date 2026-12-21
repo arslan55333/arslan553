@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-22 03:39 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-22 03:58 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -370,4 +370,5 @@ Style (New / Old), lead page GIF + “Email code”. Demo for A&E NYC Plumbing: 
 | 2026-12-21 20:02 | Phase 7 step 5: daily backup + safe update, then docs, full run, push, report | Phase 7 step 5 done: daily backup (DB + keys + settings, keep 7) + Settings -> Backups & newer versions (read-only GitHub list). Docs: USER_GUIDE 4c/4d, PROGRESS, status facts |
 | 2026-12-21 20:04 | Phase 7: full test run, push, report | Phase 7 finished: 455 tests pass; live UK test (plumber, Manchester M1, 1 tile): 60 businesses, country GB, UK postcodes + +44 phones parsed, 107 s. Branch claude/phase-7-global pushed |
 | 2026-12-22 03:39 | Fix the messy screen he saw on his laptop (22 Dec photo) | Done and pushed. He was told step 1 only: press Ctrl+F5 on that page (checked: a hard refresh fixes it on his current copy). New ZIP has the permanent fix. |
+| 2026-12-22 03:58 | **Now:** Phase 8 (22 Dec 03:53 PKT) - his test: preview page too basic, one look only; video 20 s with only name + phone view; buttons only after scrolling the whole preview. Wants: detailed pages built from what top competitor sites show, many designs, AI optional, human-like video. Branch claude/phase-8-sites-video (from phase-7). | In progress |
 | next | Waiting on the owner: test claude/phase-4-video-v2 (now) then claude/phase-7-global; voice recording; booking link; optional free keys COMPANIES_HOUSE_API_KEY / ABN_LOOKUP_GUID; Citation Builder yes/no; DataForSEO yes/no. Possible next: money score outside the US (census data per country), German video captions + voice (Chatterbox multilingual) | Not started |

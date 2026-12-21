@@ -1,0 +1,30 @@
+{# Whole sections that several designs share (each design styles them differently). #}
+{% import 'parts.html' as P with context %}
+{% macro head(m, cls='') %}<header class="head {{ cls }}"><div class="wrap"><div>{{ P.logo(m) }}</div>
+<nav aria-label="Main">{% if m.symptoms %}<a href="#signs">What's wrong?</a>{% endif %}<a href="#services">Services</a><a href="#reviews">Reviews</a><a href="#areas">Areas</a><a href="#faq">Questions</a></nav>
+{{ P.call(m, m.phone, 'btn headcall') }}</div></header>{% endmacro %}
+
+{% macro picker(m, title="What's going on?", lead='') %}{% if m.symptoms %}<section id="signs" class="picker"><div class="wrap"><h2>{{ title }}</h2>{% if lead %}<p class="lead">{{ lead }}</p>{% endif %}
+<div data-picker class="pbox"><div class="picks">{% for s in m.symptoms %}<button type="button" data-pick="{{ loop.index }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ s.q }}</button>{% endfor %}</div>
+<div class="answers">{% for s in m.symptoms %}{% set sv = m.services|selectattr('name', 'equalto', s.svc)|first %}<div data-answer="{{ loop.index }}" {{ 'hidden' if not loop.first }}>{{ P.icon(sv.icon if sv else 'wrench', 'duotone') }}<h3>{{ s.svc }}</h3><p>{{ sv.text if sv }}</p>{% if sv and sv['items'] %}<ul>{% for i in sv['items'] %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}{{ P.call(m, 'Call about this') }}</div>{% endfor %}</div></div></div></section>{% endif %}{% endmacro %}
+
+{% macro steps(m, title='What happens after you call') %}<section class="steps"><div class="wrap"><h2>{{ title }}</h2><ol>{% for t, x, i in m.text.process %}<li><span class="n">{{ loop.index }}</span><h3>{{ t }}</h3><p>{{ x }}</p></li>{% endfor %}</ol></div></section>{% endmacro %}
+
+{% macro about(m, title=None, pic='van') %}<section class="about"><div class="wrap"><div><h2>{{ title or ('About ' ~ m.short) }}</h2><p>{{ m.text.about }}</p>{% if m.license %}<p>License {{ m.license }}.</p>{% endif %}{% if m.offers %}<ul class="ticks">{% for o in m.offers %}<li>{{ P.icon('check', 'bold') }}{{ o }}</li>{% endfor %}</ul>{% endif %}{{ P.call(m) }}</div>
+{% if m.photos|length > 1 %}<img src="{{ m.photos[1] }}" alt="{{ m.name }}" loading="lazy">{% elif m.hero and pic != 'van' %}<img src="{{ m.hero }}" alt="{{ m.name }}" loading="lazy">{% else %}{{ P.van(m) }}{% endif %}</div></section>{% endmacro %}
+
+{% macro areas(m, title='Where we work', map='google') %}<section id="areas" class="areas"><div class="wrap"><div><h2>{{ title }}</h2><p class="lead">{{ m.city }} and the towns around it. A bit further out? Ask, we'll tell you honestly.</p>
+<ul class="towns-list">{% for a in m.areas %}<li>{{ a }}</li>{% endfor %}</ul>{% if m.hours %}<h3 class="hh">Hours</h3>{{ P.hours_list(m) }}{% endif %}</div>
+{% if map == 'towns' and m.map %}{{ P.towns(m) }}{% else %}{{ P.gmap(m) }}{% endif %}</div></section>{% endmacro %}
+
+{% macro tips(m, title='Good to know', icons=()) %}{% if m.text.tips %}<section class="tips"><div class="wrap"><h2>{{ title }}</h2><div>{% for t, x in m.text.tips %}<article>{% if icons %}{{ P.icon(icons[loop.index0], 'duotone') }}{% endif %}<h3>{{ t }}</h3><p>{{ x }}</p></article>{% endfor %}</div></div></section>{% endif %}{% endmacro %}
+
+{% macro faq(m, title='Questions people ask first') %}<section id="faq" class="faq"><div class="wrap"><h2>{{ title }}</h2><div>{% for q, a in m.text.faq %}<details {{ 'open' if loop.first }}><summary>{{ q }}{{ P.icon('plus', 'bold') }}</summary><p>{{ a }}</p></details>{% endfor %}</div></div></section>{% endmacro %}
+
+{% macro no_reviews(m) %}{% if m.maps_url %}<p class="lead">Every review is public. <a href="{{ m.maps_url }}" target="_blank" rel="noopener">Read all {{ '{:,}'.format(m.reviews_n or 0) }} on Google</a> before you call anyone.</p>{% endif %}{% endmacro %}
+
+{% macro photos(m, n=4) %}{% if m.photos|length > 1 %}<section class="photos" aria-label="Photos"><div class="wrap">{% for f in m.photos[:n] %}<img src="{{ f }}" alt="{{ m.name }}, photo {{ loop.index }}" loading="lazy">{% endfor %}</div></section>{% endif %}{% endmacro %}
+
+{% macro foot(m, brand) %}<footer class="foot"><div class="wrap"><div>{{ P.logo(m) }}<p>{{ m.address or '' }}</p>{% if m.phone %}<p><a href="{{ m.tel }}">{{ m.phone }}</a></p>{% endif %}</div>
+<div><h3>Services</h3><ul>{% for s in m.services[:8] %}<li>{{ s.name }}</li>{% endfor %}</ul></div><div><h3>Areas</h3><ul>{% for a in m.areas[:8] %}<li>{{ a }}</li>{% endfor %}</ul></div>
+<div><h3>Hours</h3>{% if m.hours %}{{ P.hours_list(m) }}{% else %}<p>Call and ask, we'll tell you when we're free.</p>{% endif %}</div></div><div class="wrap">{{ P.foot_common(m, brand) }}</div></footer>{% endmacro %}

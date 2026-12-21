@@ -1,0 +1,22 @@
+{% extends 'base.html' %}{% import 'parts.html' as P with context %}{% import 'blocks.html' as B with context %}
+{% block page %}{{ B.head(m) }}
+<main>
+<section class="hero"><div class="wrap"><h1>{{ m.text.title }}</h1><p class="sub">{{ m.text.sub }}</p>
+<form class="line" id="visit" data-demo>{{ P.fields(m, 'What do you need?') }}<button class="btn" type="submit">Request a visit</button>{{ P.sent() }}</form>
+<p class="orcall">Prefer to talk? {% if m.phone %}<a href="{{ m.tel }}">{{ m.phone }}</a>{% endif %}{% if m.hours %} <span>{{ P.open_now(m) }}</span>{% endif %}</p></div>
+{% if m.hero %}<img class="wide" src="{{ m.hero }}" alt="{{ m.name }}">{% elif m.map %}<div class="wide mapwide">{{ P.towns(m) }}</div>{% endif %}</section>
+
+{% if m.rating and m.reviews_n %}<section class="say1"><div class="wrap"><p>{{ '{:,}'.format(m.reviews_n) }} people have reviewed {{ m.short }} on Google. The average is {{ '%.1f'|format(m.rating) }} out of 5{% if m.since %}, and they've been working here since {{ m.since }}{% endif %}.</p>{{ P.stars(m.rating) }}</div></section>{% endif %}
+
+<section id="services" class="open"><div class="wrap"><h2>Services</h2><div>{% for s in m.services %}<details {{ 'open' if loop.first }}><summary><span>{{ s.name }}</span>{{ P.icon('plus', 'regular') }}</summary><div class="in"><p>{{ s.text }}</p>{% if s['items'] %}<ul>{% for i in s['items'] %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}</div></details>{% endfor %}</div></div></section>
+
+{{ B.photos(m, 3) if m.photos|length > 3 }}
+{{ B.picker(m, 'Not sure what you need?', 'Choose what you see. We\'ll tell you what it usually is.') }}
+<section id="reviews" class="plain"><div class="wrap"><h2>Reviews</h2>{% if m.reviews %}<div class="cols3">{% for r in m.reviews[:6] %}<figure><blockquote>{{ r.text }}</blockquote><figcaption>{{ r.author or 'Google reviewer' }}</figcaption></figure>{% endfor %}</div>{% endif %}{{ B.no_reviews(m) }}</div></section>
+{{ B.steps(m, 'How it works') }}
+{{ B.about(m, pic='photo') }}
+<section id="areas" class="where"><div class="wrap"><h2>Where and when</h2><div class="ww"><div><ul>{% for a in m.areas %}<li>{{ a }}</li>{% endfor %}</ul></div>{% if m.hours %}<div>{{ P.hours_list(m) }}</div>{% endif %}<div>{{ P.gmap(m) }}</div></div></div></section>
+{{ B.tips(m, 'Worth knowing') }}
+{{ B.faq(m, 'Questions') }}
+<section class="bye"><div class="wrap"><h2>{{ m.text.urgent[0] if m.symptoms else 'Talk to us' }}</h2><p>{{ m.text.urgent[1] }}</p>{{ P.call(m) }}</div></section>
+</main>{{ B.foot(m, brand) }}{% endblock %}

@@ -1,0 +1,28 @@
+.d-truck{--hw:900;--r-btn:3px;--r-field:2px;--r-mark:2px}
+.d-truck section{padding:96px 0}.d-truck h2{font-size:clamp(46px,6vw,84px);line-height:.92;letter-spacing:-.005em}
+.d-truck .head{background:var(--brand);color:var(--on-brand)}.d-truck .head .mark{background:var(--on-brand);color:var(--brand)}.d-truck .head .logo img{background:#fff;padding:7px}.d-truck .head .logo{font-size:1.5rem;font-weight:900}.d-truck .head nav a:hover{box-shadow:0 2px 0 currentColor}
+.d-truck .headcall{background:var(--on-brand);color:var(--brand-ink);font-family:var(--head);font-size:23px;font-weight:700}
+.d-truck .hero{background:var(--brand);color:var(--on-brand);padding:34px 0 0;overflow:hidden}
+.d-truck .hero h1{font-size:clamp(64px,11.4vw,164px);line-height:.84;letter-spacing:-.012em;max-width:12ch}
+.under{display:grid;grid-template-columns:1fr 1.25fr;gap:40px;align-items:end;position:relative}.under>div:first-child{padding:36px 0 64px}.under .sub{font-size:20px;max-width:38ch;margin-bottom:26px}
+.under .art{position:relative;margin:-90px -60px -34px 0}.under .art::before{content:'';position:absolute;inset:38% -50vw 0 8%;background:#fff;transform:skewX(-24deg);transform-origin:bottom}
+.under .van{position:relative;width:100%}
+.bigphone{display:block;background:#fff;text-decoration:none;color:var(--brand-ink);text-align:center;line-height:.86;padding:40px 0 34px;overflow:hidden;font:900 min(15.6vw,236px)/1 var(--head);letter-spacing:-.02em}.bigphone:hover{color:var(--ink)}
+.strip{border-block:4px solid var(--ink)}.strip .wrap{display:flex;justify-content:space-between;gap:14px 34px;flex-wrap:wrap;padding:18px 0;font-weight:500}.strip span{display:inline-flex;gap:8px;align-items:center}
+.rows{margin-top:46px;border-top:4px solid var(--ink)}.rows article{display:grid;grid-template-columns:1.05fr 1fr 54px;gap:34px;align-items:center;padding:22px 0;border-bottom:1px solid var(--line)}
+.rows h3{font-size:clamp(34px,4vw,56px);line-height:.95}.rows .it{font-size:15.5px;color:#54626E;margin-top:6px}.rows article>.i{width:46px;height:46px;color:var(--brand)}
+.d-truck .picker{background:var(--soft)}.d-truck .picks{display:grid;gap:8px}.d-truck .picks button{font:700 26px/1.1 var(--head);padding:14px 18px;border:0}
+.d-truck .answers>div{background:var(--brand);color:var(--on-brand);padding:38px;min-height:100%;display:flex;flex-direction:column;align-items:flex-start;gap:10px}.d-truck .answers h3{font-size:46px}.d-truck .answers .btn{margin-top:auto}
+.d-truck .road{padding-bottom:0;background:#fff}.road ol{display:grid;grid-template-columns:repeat(4,1fr);gap:34px;margin:44px 0 40px}.road h3{font-size:32px;margin-bottom:8px;line-height:1}
+.lane{height:74px;background:#2B333A;position:relative}.lane::after{content:'';position:absolute;inset:34px 0 auto;height:6px;background:repeating-linear-gradient(90deg,#fff 0 54px,transparent 54px 96px)}
+.road li{position:relative}.road li::after{content:'';position:absolute;bottom:-62px;left:6px;z-index:2;width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--brand);box-shadow:inset 0 0 0 7px var(--brand),inset 0 0 0 20px #fff}
+.d-truck .photos{padding:0}.d-truck .photos .wrap{width:100%;gap:0}.d-truck .photos img{aspect-ratio:1}
+.qh{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap}.track{display:flex;gap:70px;overflow-x:auto;scroll-snap-type:x proximity;padding:44px max(24px,calc((100vw - 1180px)/2)) 20px;scrollbar-width:thin}
+.track figure{flex:0 0 min(620px,84vw);scroll-snap-align:center;border-left:8px solid var(--brand);padding-left:28px}.track blockquote{font-size:23px;line-height:1.45;font-weight:500}.track figcaption{font:700 25px var(--head);margin-top:18px}
+.d-truck .signage{background:var(--ink);color:#fff}.towns-big{font:900 clamp(46px,7.6vw,112px)/1 var(--head);letter-spacing:-.01em}.towns-big span{display:inline-block;margin-right:.22em}.towns-big span:nth-child(even){color:color-mix(in srgb,var(--brand) 55%,#fff)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:60px;margin-top:44px}.signage .hours div{border-color:rgb(255 255 255/.22)}
+.d-truck .about img{aspect-ratio:4/3}.d-truck .tips{background:var(--soft)}.d-truck .tips h3{font-size:32px;line-height:1}.d-truck .faq summary{font-size:28px;font-weight:700;line-height:1.1}
+.final{background:var(--brand);color:var(--on-brand)}.final .wrap{display:grid;grid-template-columns:1fr 1fr;gap:70px;align-items:start}.final p{margin:20px 0 28px;font-size:19px}.final form{background:#fff;color:var(--ink);padding:32px;display:grid;gap:16px}.final .sent{margin:0;font-size:15px}
+.d-truck .foot h3{font-size:26px}
+@media(max-width:860px){.d-truck section{padding:66px 0}.under{grid-template-columns:1fr;gap:0}.under>div:first-child{padding:24px 0 10px}.under .art{margin:0 -40px -20px -10px}.rows article{grid-template-columns:1fr 40px;gap:6px 14px}.rows article>div{grid-column:1/-1;order:3}.rows article>.i{width:34px;height:34px}
+.road ol{grid-template-columns:1fr;gap:20px}.road li::after{display:none}.cols,.final .wrap{grid-template-columns:1fr;gap:30px}.d-truck .photos .wrap{grid-template-columns:1fr 1fr}.strip .wrap{display:grid;gap:10px}}
