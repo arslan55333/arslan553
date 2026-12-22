@@ -126,10 +126,12 @@ def create_app(settings: Settings | None = None, *, start_runner: bool = True, h
         if not path:
             return None
         try:
-            rel = Path(path).resolve().relative_to(data_dir)
+            file = Path(path).resolve()
+            rel = file.relative_to(data_dir)
         except ValueError:
             return None
-        return "/media/" + rel.as_posix()
+        # a page or video that was made again keeps its file name: the time in the link stops Chrome showing the old one
+        return "/media/" + rel.as_posix() + (f"?v={int(file.stat().st_mtime)}" if file.is_file() else "")
 
     templates.env.globals["media_url"] = media_url
     import hashlib
@@ -1082,7 +1084,7 @@ def create_app(settings: Settings | None = None, *, start_runner: bool = True, h
         target = (data_dir / path).resolve()
         if data_dir not in target.parents or not target.is_file():
             raise HTTPException(404)
-        return FileResponse(target)
+        return FileResponse(target, headers={"Cache-Control": "no-cache"})
 
     @app.get("/health")
     def health():

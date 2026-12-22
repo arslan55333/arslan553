@@ -23,7 +23,7 @@ p{text-wrap:pretty}img,svg{display:block;max-width:100%}a{color:inherit}button,i
 .concept{background:#101820;color:#E7ECF1;font-family:system-ui,sans-serif;font-size:14px;display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap;padding:7px 16px;line-height:1.4}
 .notes-open{background:#FFD24A;color:#101820;border:0;border-radius:5px;padding:6px 12px;font-weight:600;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
 .notes{position:fixed;inset:0 0 0 auto;width:min(460px,100%);background:#fff;color:#1B2530;z-index:100;overflow:auto;box-shadow:-10px 0 40px rgb(8 20 32/.28);font-size:15.5px}
-.notes-in{padding:26px 28px 60px;display:grid;gap:12px}.notes h2{font-family:inherit;font-size:23px}.notes h3{font-family:inherit;font-size:17px;margin-top:12px}.notes ul{display:grid;gap:7px}
+.notes-in{padding:26px 28px 60px;display:grid;gap:12px}.notes .notes-in h2,.notes .notes-in h3{font-family:inherit;font-weight:700;letter-spacing:0;line-height:1.25;text-transform:none;margin:0}.notes .notes-in h2{font-size:23px}.notes .notes-in h3{font-size:17px;margin-top:12px}.notes ul{display:grid;gap:7px}
 .notes ul:not(.cmp){list-style:disc;padding-left:20px}.notes .tiny{font-size:14px;color:#566574}.notes img{border:1px solid #D5DEE6;margin-top:4px}
 .notes-x{justify-self:end;background:none;border:0;cursor:pointer;padding:6px;font-size:18px}
 .cmp li{display:grid;grid-template-columns:1fr auto;gap:0 12px;border-bottom:1px solid #E4EAEF;padding:6px 0}.cmp i{grid-column:1/-1;font-style:normal;font-size:13.5px;color:#566574}

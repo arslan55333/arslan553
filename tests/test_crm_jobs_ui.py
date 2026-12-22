@@ -174,6 +174,7 @@ def test_media_is_confined_to_data_dir(client, settings):
     shots.mkdir(parents=True, exist_ok=True)
     (shots / "1.jpg").write_bytes(b"\xff\xd8\xffjpeg")
     assert client.get("/media/screenshots/1.jpg").content.startswith(b"\xff\xd8")
+    assert client.get("/media/screenshots/1.jpg").headers["cache-control"] == "no-cache"            # a page made again shows its new picture
     assert client.get("/media/../config.toml").status_code == 404
     assert client.get("/media/%2e%2e/config.toml").status_code == 404
 
