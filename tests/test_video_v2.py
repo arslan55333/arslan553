@@ -104,7 +104,7 @@ def test_video_job_makes_v2_video_with_gif(settings, session_factory, tmp_path):
     sections = dict(settings.sections)
     sections["preview"] = {**settings.section("preview"), "hosting": "single", "deploy": "folder",
                            "public_url": "https://previews.aunseo.com"}
-    sections["video"] = {"style": "v2", "fps": 4}
+    sections["video"] = {"style": "v2-old", "fps": 4}
     st = replace(settings, sections=sections)
     site = tmp_path / "site.html"
     site.write_text("<html><body style='height:2600px'><header>Call <a href='tel:+12125550100'>(212) 555-0100</a>"

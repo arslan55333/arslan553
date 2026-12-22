@@ -119,28 +119,39 @@ def test_logo_and_listing_photo_in_the_preview(settings, tmp_path):
         "https://lh3.googleusercontent.com/p/AF1Qip=w1600-h1000-k-no"
     assert big_photo("https://streetviewpixels-pa.googleapis.com/x") is None
 
-    png = b"\x89PNG\r\n\x1a\n" + b"0" * 400
+    import io
+
+    from PIL import Image
+
+    def picture(fmt, size, flat=False):
+        im = Image.new("RGB", size, (200, 30, 30)) if flat else Image.effect_noise(size, 90).convert("RGB")
+        buf = io.BytesIO()
+        im.save(buf, fmt)
+        return buf.getvalue()
+
+    png = picture("PNG", (160, 60), flat=True)
 
     class Http:
         async def request(self, method, url, **kw):
             if "logo" in url:
                 return httpx.Response(200, content=png, headers={"content-type": "image/png"})
             if "googleusercontent" in url:
-                return httpx.Response(200, content=b"\xff\xd8\xff" + b"1" * 900, headers={"content-type": "image/jpeg"})
+                return httpx.Response(200, content=picture("JPEG", (900, 600)), headers={"content-type": "image/jpeg"})
             return httpx.Response(404)
 
     st = replace(settings, sections={**settings.sections, "preview": {**settings.section("preview"), "deploy": "none",
-                                                                       "hosting": "per_lead", "style": "pro"}})
+                                                                       "hosting": "per_lead", "style": "neighbor"}})
     pb = PreviewBuilder(st, Http(), out_dir=tmp_path / "previews")
     b = Business(id=77, name="Bob Plumbing", city="Dallas", state="TX", categories=["Plumber"], phone="(214) 555-0147",
                  rating=4.8, review_count=90)
     out = asyncio.run(pb.build(b, {"hero_photo": "https://lh3.googleusercontent.com/p/AF1Qip=w1600-h1000-k-no"},
-                               style="pro", deploy=False,
+                               style="neighbor", deploy=False,
                                extras={"website": {"html": {"logo": "https://bobplumbing.com/img/bob-logo.png"}}}))
     page = Path(out["path"]).read_text()
     site = Path(out["path"]).parent
-    assert (site / "logo.png").exists() and (site / "hero.jpg").exists()
-    assert 'class="logoimg" src="logo.png"' in page and "url('hero.jpg')" in page
+    assert (site / "logo.png").exists() and (site / "photo1.jpg").exists()
+    assert '<img src="logo.png"' in page and 'src="photo1.jpg"' in page
+    assert "#C81E1E" in page or "#C81E1D" in page                    # the page takes the color of their logo
 
 
 def test_place_page_reads_the_listing_photo(pw_settings, make_http):  # noqa: F811 (pytest fixture)
@@ -168,13 +179,16 @@ def test_video_settings_page(settings):
     from leadengine.ui.app import create_app
 
     with TestClient(create_app(settings, start_runner=False)) as c:
-        assert "Your intro (5-10 seconds)" in c.get("/settings/video").text
-        r = c.post("/settings/video", data={"voice": "true", "title_card": "true", "rank_line": "false", "voice_rate": "1"},
+        page = c.get("/settings/video").text
+        assert "Your own intro" in page and "/static/voices/am_michael.mp3" in page and "Your face in the corner" in page
+        assert c.get("/static/voices/af_heart.mp3").status_code == 200
+        r = c.post("/settings/video", data={"talk": "af_heart", "voice": "true", "title_card": "true", "rank_line": "false", "voice_rate": "1"},
                    files={"intro": ("me.mp4", b"\x00\x00\x00\x18ftypmp42" + b"0" * 2000, "video/mp4")})
         assert "Saved" in r.text and "Using intro.mp4" in r.text
         assert "Upload an .mp4" in c.post("/settings/video", files={"intro": ("x.exe", b"MZ", "application/octet-stream")}).text
     cfg = settings.section("video")
     assert cfg["voice"] is True and cfg["rank_line"] is False and cfg["intro_clip"].endswith("intro.mp4")
+    assert cfg["style"] == "v3" and cfg["talk"] is True and cfg["talk_voice"] == "af_heart"
 
 
 def test_video_v2_with_voice_and_intro(settings, session_factory, tmp_path):
@@ -192,7 +206,7 @@ def test_video_v2_with_voice_and_intro(settings, session_factory, tmp_path):
                         f"sine=frequency=440:duration={min(2.5, 0.6 + len(text) / 60):.2f}", str(path)], check=True)
         return path
 
-    sections = {**settings.sections, "video": {"style": "v2", "fps": 4, "intro_clip": str(intro)},
+    sections = {**settings.sections, "video": {"style": "v2-old", "fps": 4, "intro_clip": str(intro)},
                 "preview": {**settings.section("preview"), "hosting": "per_lead", "brand_name": "Aun SEO"}}
     st = replace(settings, sections=sections)
     site = tmp_path / "site.html"

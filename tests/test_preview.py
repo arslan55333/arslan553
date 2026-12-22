@@ -184,7 +184,12 @@ def test_pro_page_uses_real_site_facts_schema_and_notes():
     assert ld[1]["mainEntity"][0]["@type"] == "Question" and "Free Quote" in html and "Pumped our tank" in html
 
 
-def test_pro_is_default_style():
+def test_each_lead_gets_a_different_design():
     from leadengine.preview.builder import pick_style
-    assert pick_style(make_biz(), None) == "pro" and pick_style(make_biz(), "auto") == "pro"
-    assert pick_style(make_biz(), "rotate") in ("clean", "bold", "warm") and pick_style(make_biz(), "warm") == "warm"
+
+    m = {"niche": "plumber", "hours": None, "seed": 3}
+    first = pick_style(None, m, [])
+    second = pick_style("auto", {**m, "seed": 11}, [first])
+    assert first != second and pick_style("truck", m, []) == "truck" and pick_style("pro", m) == "pro"
+    assert "night" not in {pick_style(None, {**m, "seed": i}, []) for i in range(20)}            # needs real opening hours
+    assert "blueprint" not in {pick_style(None, {**m, "niche": "moving", "seed": i}, []) for i in range(20)}
