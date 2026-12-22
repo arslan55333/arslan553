@@ -50,6 +50,15 @@ def pick_style(requested: str | None, model: dict[str, Any], used: list[str] | N
     return designs.pick(model, None, used)
 
 
+def saved_style(value: Any) -> str | None:
+    """The style in config.toml. Older files say "pro", which used to be the only full page: that now means "pick a
+    design". The old look is still there as "classic-pro"."""
+    v = str(value or "").strip().lower()
+    if v.startswith("classic-"):
+        return v.removeprefix("classic-")
+    return v if v in designs.DESIGNS else None
+
+
 def trim_borders(path: Path) -> None:
     """Cut plain white or black bars off a listing photo (many phones and editors add them)."""
     try:
@@ -190,7 +199,7 @@ class PreviewBuilder:
             shutil.copyfile(facts.current_screenshot, site / "current.jpg")    # "your homepage today" in the notes
             shot = "current.jpg"
         model = page_model(b, facts, copy, study, pictures)
-        style = pick_style(style or self.cfg.get("style"), model, extras.get("used_designs"))
+        style = pick_style(style or saved_style(self.cfg.get("style")), model, extras.get("used_designs"))
         if style in CLASSIC:
             html = render_page(facts, copy, style, self.brand, shot)
         else:

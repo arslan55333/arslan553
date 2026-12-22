@@ -1088,7 +1088,7 @@ class LeadService:
         say = on_progress or (lambda _m: None)
         cfg = self.settings.section("preview")
         llm = None
-        if (cfg.get("use_ai", True) if use_ai is None else use_ai):
+        if (cfg.get("ai_text", False) if use_ai is None else use_ai):
             try:
                 llm = build_llm(self.settings, "preview")
             except (LLMError, ImportError) as exc:

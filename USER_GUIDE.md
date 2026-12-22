@@ -696,6 +696,10 @@ There are written texts for 16 trades. Other trades get a general version with t
 
 **Only true things:** license, "since", offers, stars and reviews appear only when the listing or their website shows
 them. The yellow button "Why this page looks like this" tells the owner what we compared and what to confirm.
+A business without a single review gets a button **Write the first review** instead of an empty review section.
+
+**UK, Canada, Australia:** the page uses local words (taps, stopcock, cooker), local phone numbers (0161 524 1503)
+and the towns around the business. German pages are still in English.
 
 **AI text (optional):** off by default. With an AI key in Settings → Keys, "Choose design" shows a tick box
 "Let AI rewrite the text for this business".
@@ -718,6 +722,8 @@ Press **Video → Make it**. It takes about 2-4 minutes and gives a 60-110 secon
 7. The new design on a computer and on a phone. Then "just reply to my email".
 
 If the lead has no page yet, the tool makes the page first. The video says nothing that wasn't looked up.
+Under the video on the lead page you see what it points at ("number 7 in the search, no FAQ on the homepage ..."). If
+nothing was wrong, the video says the site is in good shape and the lead page tells you this may not be the right lead.
 
 **Settings → Video settings:**
 - **Voice:** listen to the samples and pick one. It is free and runs on your computer (one download, 120-350 MB).

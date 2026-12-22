@@ -297,7 +297,9 @@ is 20 seconds and explains nothing; it must feel like "kisi human ne beth k mera
 What was wrong: the video only used checks that already existed (no Rank Matrix, no website = name + phone picture, 19 s).
 What was built: see PROGRESS.md (Phase 8 table) and USER_GUIDE sections 4 and 4b.
 Rules that must stay: pages and videos say only what the listing, the website or the search really shows; AI text stays
-off unless he turns it on; everything is free. Old saved style "v2" now means the new video ("v2-old" = the silent one).
+off unless he turns it on (`[preview] ai_text`); everything is free. Old saved style "v2" now means the new video
+("v2-old" = the silent one), an old `style = "pro"` in config.toml means "pick a new design" ("classic-pro" = the old page).
+Runtime data (`/data/`) is not part of the repo: never `git add` it (leads, keys, pages, videos live there).
 Ideas left: his own cloned voice (needs his recording), German texts for the pages and the video, more trade packs.
 
 ## 7. Parked ideas (for later)

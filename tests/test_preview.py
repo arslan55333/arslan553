@@ -97,7 +97,7 @@ def test_builder_writes_site_and_marks_crm(settings, session_factory, tmp_path):
     from leadengine import crm
     from leadengine.service import LeadService
 
-    s = replace(settings, sections={**settings.sections, "preview": {"brand_name": "Arslan Web Studio", "use_ai": False}})
+    s = replace(settings, sections={**settings.sections, "preview": {"brand_name": "Arslan Web Studio", "ai_text": False}})
     with session_factory() as db:
         b = Repository(db).upsert_business(BusinessRecord(name="Acme Roofing", provider="t", place_id="R1",
                                                           phone="2145550100", address="1 Main St, Dallas, TX 75201",

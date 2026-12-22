@@ -230,3 +230,10 @@ def test_no_gap_is_left_open_in_any_trade(cat, tmp_path):
         html = _page("dispatch", _model(categories=[cat], country=country), tmp_path)
         text = re.sub(r"<(style|script)\b.*?</\1>|<[^>]+>", " ", html, flags=re.S)
         assert not re.search(r"\{\w+\}|\bNone\b|undefined", text), re.search(r".{30}(\{\w+\}|\bNone\b|undefined).{10}", text)
+
+
+def test_an_old_config_file_still_gets_the_new_designs():
+    from leadengine.preview.builder import saved_style
+
+    assert saved_style("pro") is None and saved_style("rotate") is None and saved_style("auto") is None and saved_style(None) is None
+    assert saved_style("truck") == "truck" and saved_style("classic-pro") == "pro"

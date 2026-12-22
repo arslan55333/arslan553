@@ -67,7 +67,10 @@ His test of Phase 7: preview too basic and always the same look; video 20 s with
 | Hours, photos, reviews read from the listing before building | `service.preview_facts` | ✅ |
 | Video v3: real Maps search, listing, rivals, their site, new page; free natural voice; face window | `preview/video_v3.py`, `preview/screens.py`, `media/kokoro.py` | ✅ |
 | Lead page: action bar on top, design picker with pictures | `simple_lead.html`, `scripts/build_design_thumbs.py` | ✅ |
-| Bug: a listing without reviews got the stars of a business from "People also search for"; one-time repair job `stars_check` | `providers/playwright_maps.py`, `service.recheck_stars` | ✅ |
+| Bug: a listing without reviews got the stars of a business from "People also search for"; repair job `stars_check` (12 leads at a time, only while the browser is free, marks each lead with `stars_checked`) | `providers/playwright_maps.py`, `service.recheck_stars`, `ui/extra.stars_loop` | ✅ |
+| Stress test: 7 kinds of leads x 8 designs x 4 screen widths (224 pages): long names, no reviews, no hours, UK, Australia, unknown trade: nothing sticks out, no empty section, no open gap | `tests/test_sitebuild.py` | ✅ |
+| UK/CA/AU pages: local words, phone numbers and towns; call links always with the country code | `sitebuild/model.py`, `geo/countries.towns_near`, `preview/content.tel_link` | ✅ |
+| Fresh install from the ZIP: old leads imported, page and video made with one click (voice downloaded by itself) | tested in the sandbox | ✅ |
 
 ### Elite Phase 7 — Other countries + personal page per lead (2026-12-21, branch `claude/phase-7-global`)
 

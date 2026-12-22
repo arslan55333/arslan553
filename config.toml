@@ -201,8 +201,8 @@ brand_name = ""           # your agency name, shown in the preview banner and fo
 brand_url = ""
 brand_email = ""
 style = "auto"            # auto = a different design for each lead, or one by name: dispatch | truck | neighbor |
-                          # blueprint | enamel | clean | night | flyer (pick one per lead on the lead page)
-use_ai = false            # true = your AI key ([llm]) rewrites the page text for each business (costs a little per page)
+                          # blueprint | enamel | clean | night | flyer (pick one per lead on the lead page) | classic-pro (old look)
+ai_text = false           # true = your AI key ([llm]) rewrites the page text for each business (costs a little per page)
 fresh_facts = true        # before building: read hours, photos and reviews from the Google listing (free)
 study_rivals = true       # before building: open the homepages of the top businesses nearby and count what they show (free)
 use_logo_color = true     # color the page like their logo
