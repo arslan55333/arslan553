@@ -1,7 +1,7 @@
 {# Whole sections that several designs share (each design styles them differently). #}
 {% import 'parts.html' as P with context %}
 {% macro head(m, cls='') %}<header class="head {{ cls }}"><div class="wrap"><div>{{ P.logo(m) }}</div>
-<nav aria-label="Main">{% if m.symptoms %}<a href="#signs">What's wrong?</a>{% endif %}<a href="#services">Services</a><a href="#reviews">Reviews</a><a href="#areas">Areas</a><a href="#faq">Questions</a></nav>
+<nav aria-label="Main">{% if m.symptoms %}<a href="#signs">What's wrong?</a>{% endif %}<a href="#services">Services</a>{% if m.reviews or m.reviews_n or m.maps_url %}<a href="#reviews">Reviews</a>{% endif %}<a href="#areas">Areas</a><a href="#faq">Questions</a></nav>
 {{ P.call(m, m.phone, 'btn headcall') }}</div></header>{% endmacro %}
 
 {% macro picker(m, title="What's going on?", lead='') %}{% if m.symptoms %}<section id="signs" class="picker"><div class="wrap"><h2>{{ title }}</h2>{% if lead %}<p class="lead">{{ lead }}</p>{% endif %}
@@ -21,7 +21,10 @@
 
 {% macro faq(m, title='Questions people ask first') %}<section id="faq" class="faq"><div class="wrap"><h2>{{ title }}</h2><div>{% for q, a in m.text.faq %}<details {{ 'open' if loop.first }}><summary>{{ q }}{{ P.icon('plus', 'bold') }}</summary><p>{{ a }}</p></details>{% endfor %}</div></div></section>{% endmacro %}
 
-{% macro no_reviews(m) %}{% if m.maps_url %}<p class="lead">Every review is public. <a href="{{ m.maps_url }}" target="_blank" rel="noopener">Read all {{ '{:,}'.format(m.reviews_n or 0) }} on Google</a> before you call anyone.</p>{% endif %}{% endmacro %}
+{% macro no_reviews(m) %}{% if m.reviews_n and m.maps_url %}<p class="lead">Every review is public. <a href="{{ m.maps_url }}" target="_blank" rel="noopener">Read all {{ '{:,}'.format(m.reviews_n) }} on Google</a> before you call anyone.</p>{% elif m.reviews_n and m.rating %}<p class="lead">{{ '%.1f'|format(m.rating) }} out of 5 from {{ '{:,}'.format(m.reviews_n) }} people on Google.</p>{% endif %}{% endmacro %}
+
+{# a business without a single review: the page helps to get the first ones #}
+{% macro first_review(m) %}{% if m.maps_url %}<section id="reviews" class="firstrev"><div class="wrap"><div><h2>Worked with us before?</h2><p class="lead">We don't have Google reviews yet. Two sentences from you help the next person in {{ m.city }} decide.</p></div><a class="btn" href="{{ m.maps_url }}" target="_blank" rel="noopener">{{ P.icon('star', 'fill') }}Write the first review</a></div></section>{% endif %}{% endmacro %}
 
 {% macro photos(m, n=4) %}{% if m.photos|length > 1 %}<section class="photos" aria-label="Photos"><div class="wrap">{% for f in m.photos[:n] %}<img src="{{ f }}" alt="{{ m.name }}, photo {{ loop.index }}" loading="lazy">{% endfor %}</div></section>{% endif %}{% endmacro %}
 

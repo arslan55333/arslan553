@@ -13,13 +13,13 @@
 
 <section id="services" class="bento"><div class="wrap"><h2>Things we help with in {{ m.city }}</h2><div class="tiles">{% for s in m.services %}<article class="t{{ loop.index }}">{{ P.icon(s.icon, 'duotone') }}<h3>{{ s.name }}</h3><p>{{ s.text }}</p>{% if loop.index in (1, 4) and s['items'] %}<ul>{% for i in s['items'] %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}</article>{% endfor %}</div></div></section>
 
-<section id="reviews" class="talk"><div class="wrap"><h2>What the neighbors say</h2>{% if m.reviews %}<div class="bubbles">{% for r in m.reviews[:5] %}<figure><blockquote>{{ r.text }}</blockquote><figcaption>{{ r.author or 'Google reviewer' }}</figcaption></figure>{% endfor %}</div>{% else %}{{ B.no_reviews(m) }}{% endif %}</div></section>
+{% if m.reviews or m.reviews_n %}<section id="reviews" class="talk"><div class="wrap"><h2>What the neighbors say</h2>{% if m.reviews %}<div class="bubbles">{% for r in m.reviews[:5] %}<figure><blockquote>{{ r.text }}</blockquote><figcaption>{{ r.author or 'Google reviewer' }}</figcaption></figure>{% endfor %}</div>{% else %}{{ B.no_reviews(m) }}{% endif %}</div></section>{% else %}{{ B.first_review(m) }}{% endif %}
 
 <section class="letter"><div class="wrap"><div class="paper"><h2>{% if m.first %}Hi, I'm {{ m.first }}{% else %}Hello from {{ m.short }}{% endif %}</h2><p>{{ m.text.about }}</p><p>Call and tell us what happened in your own words. We'll ask two or three questions, tell you what we think it is, and agree a time. You hear the price before anyone picks up a tool.</p>{% if m.offers %}<ul class="ticks">{% for o in m.offers %}<li>{{ P.icon('check', 'bold') }}{{ o }}</li>{% endfor %}</ul>{% endif %}<p class="sign"><b>{{ m.owner or m.name }}</b>{% if m.owner %}, {{ m.name }}{% endif %}</p></div>
 <figure>{% if m.photos|length > 1 %}<img src="{{ m.photos[1] }}" alt="{{ m.name }}" loading="lazy">{% else %}{{ P.van(m) }}{% endif %}</figure></div></section>
 {{ B.photos(m, 4) if m.photos|length > 3 }}
 {{ B.steps(m, 'How a visit goes') }}
-<section id="areas" class="near"><div class="wrap"><div><h2>Your side of town</h2><p class="lead">These are the places we drive to most. Live a little further out? Ask anyway.</p>{% if m.hours %}<h3 class="hh">Hours</h3>{{ P.hours_list(m) }}{% endif %}</div>{% if m.map %}{{ P.towns(m) }}{% else %}{{ P.gmap(m) }}{% endif %}</div></section>
+<section id="areas" class="near"><div class="wrap"><div><h2>Your side of town</h2><p class="lead">{{ m.city }} and the towns around it. Live a little further out? Ask anyway.</p>{% if m.hours %}<h3 class="hh">Hours</h3>{{ P.hours_list(m) }}{% endif %}</div>{% if m.map %}{{ P.towns(m) }}{% else %}{{ P.gmap(m) }}{% endif %}</div></section>
 {{ B.tips(m, 'Small things that save a call', ('lightbulb', 'magnifying-glass', 'calendar-check')) }}
 {{ B.faq(m, 'Good questions') }}
 <section class="visit" id="visit"><div class="wrap"><form data-demo><h2>Ask us to come by</h2>{{ P.fields(m) }}<button class="btn" type="submit">Request a visit</button>{{ P.sent() }}</form><div class="vside"><p>{{ m.text.urgent[0] }}</p><p class="small">{{ m.text.urgent[1] }}</p>{{ P.call(m) }}</div></div>{{ houses() }}</section>

@@ -3,11 +3,11 @@
 .d-truck .head{background:var(--brand);color:var(--on-brand)}.d-truck .head .mark{background:var(--on-brand);color:var(--brand)}.d-truck .head .logo img{background:#fff;padding:7px}.d-truck .head .logo{font-size:1.5rem;font-weight:900}.d-truck .head nav a:hover{box-shadow:0 2px 0 currentColor}
 .d-truck .headcall{background:var(--on-brand);color:var(--brand-ink);font-family:var(--head);font-size:23px;font-weight:700}
 .d-truck .hero{background:var(--brand);color:var(--on-brand);padding:34px 0 0;overflow:hidden}
-.d-truck .hero h1{font-size:clamp(64px,11.4vw,164px);line-height:.84;letter-spacing:-.012em;max-width:12ch}
+.d-truck .hero h1{font-size:calc(clamp(68px,11.4vw,164px)*var(--hl,1));line-height:.86;letter-spacing:-.012em;max-width:calc(12ch/var(--hl,1))}
 .under{display:grid;grid-template-columns:1fr 1.25fr;gap:40px;align-items:end;position:relative}.under>div:first-child{padding:36px 0 64px}.under .sub{font-size:20px;max-width:38ch;margin-bottom:26px}
 .under .art{position:relative;margin:-90px -60px -34px 0}.under .art::before{content:'';position:absolute;inset:38% -50vw 0 8%;background:#fff;transform:skewX(-24deg);transform-origin:bottom}
-.under .van{position:relative;width:100%}
-.bigphone{display:block;background:#fff;text-decoration:none;color:var(--brand-ink);text-align:center;line-height:.86;padding:40px 0 34px;overflow:hidden;font:900 min(15.6vw,236px)/1 var(--head);letter-spacing:-.02em}.bigphone:hover{color:var(--ink)}
+.under .van{position:relative;width:100%}.hero.long .art{margin-top:-6px}
+.bigphone{display:block;background:#fff;text-decoration:none;color:var(--brand-ink);text-align:center;line-height:.86;padding:40px 0 34px;overflow:hidden;font:900 calc(min(15.6vw,236px)*var(--pl,1))/1 var(--head);white-space:nowrap;letter-spacing:-.02em}.bigphone:hover{color:var(--ink)}
 .strip{border-block:4px solid var(--ink)}.strip .wrap{display:flex;justify-content:space-between;gap:14px 34px;flex-wrap:wrap;padding:18px 0;font-weight:500}.strip span{display:inline-flex;gap:8px;align-items:center}
 .rows{margin-top:46px;border-top:4px solid var(--ink)}.rows article{display:grid;grid-template-columns:1.05fr 1fr 54px;gap:34px;align-items:center;padding:22px 0;border-bottom:1px solid var(--line)}
 .rows h3{font-size:clamp(34px,4vw,56px);line-height:.95}.rows .it{font-size:15.5px;color:#54626E;margin-top:6px}.rows article>.i{width:46px;height:46px;color:var(--brand)}

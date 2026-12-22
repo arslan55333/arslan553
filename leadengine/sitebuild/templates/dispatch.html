@@ -1,7 +1,7 @@
-{% extends 'base.html' %}{% import 'parts.html' as P with context %}
+{% extends 'base.html' %}{% import 'parts.html' as P with context %}{% import 'blocks.html' as B with context %}
 {% block page %}
 <header class="head"><div class="wrap"><div>{{ P.logo(m) }}</div>
-<nav aria-label="Main"><a href="#signs">What's wrong?</a><a href="#services">Services</a><a href="#reviews">Reviews</a><a href="#areas">Areas</a><a href="#faq">Questions</a></nav>
+<nav aria-label="Main"><a href="#signs">What's wrong?</a><a href="#services">Services</a>{% if m.reviews or m.reviews_n or m.maps_url %}<a href="#reviews">Reviews</a>{% endif %}<a href="#areas">Areas</a><a href="#faq">Questions</a></nav>
 {{ P.call(m, m.phone, 'btn headcall') }}</div></header>
 <main>
 <section class="hero"><div class="wrap">
@@ -16,7 +16,7 @@
 <section class="facts" aria-label="At a glance"><div class="wrap">
  {% if m.hours %}<div>{{ P.icon('clock', 'bold') }}<p><b>{{ P.open_now(m) }}</b><span>{{ m.hours.short|map(attribute='days')|join(', ') if not m.hours.always else 'Including weekends and holidays' }}</span></p></div>{% endif %}
  {% if m.rating %}<div>{{ P.icon('star', 'bold') }}<p><b>{{ '%.1f'|format(m.rating) }} on Google</b><span>{{ '{:,}'.format(m.reviews_n or 0) }} reviews</span></p></div>{% endif %}
- <div>{{ P.icon('map-pin', 'bold') }}<p><b>Based in {{ m.city }}</b><span>{{ m.areas[1:4]|join(', ') if m.areas|length > 1 else m.address }}</span></p></div>
+ <div>{{ P.icon('map-pin', 'bold') }}<p><b>Based in {{ m.city }}</b><span>{{ m.areas[1:4]|join(', ') if m.areas|length > 1 else (m.address or 'Ask if we cover your street') }}</span></p></div>
  {% if m.since %}<div>{{ P.icon('house-line', 'bold') }}<p><b>Since {{ m.since }}</b><span>Working in {{ m.city }}</span></p></div>
  {% else %}<div>{{ P.icon('chat-circle-text', 'bold') }}<p><b>Price before work</b><span>You agree it first</span></p></div>{% endif %}
  {% if m.license %}<div>{{ P.icon('identification-badge', 'bold') }}<p><b>License {{ m.license }}</b><span>Look it up any time</span></p></div>{% endif %}
@@ -34,9 +34,9 @@
 
 <section class="steps"><div class="wrap"><h2>What happens after you call</h2><ol>{% for t, x, i in m.text.process %}<li><span class="n">{{ loop.index }}</span><h3>{{ t }}</h3><p>{{ x }}</p></li>{% endfor %}</ol></div></section>
 
-<section id="reviews" class="revs"><div class="wrap"><div class="rhead"><h2>Said by people in {{ m.city }}</h2>{{ P.google_line(m) }}</div>
+{% if m.reviews or m.reviews_n %}<section id="reviews" class="revs"><div class="wrap"><div class="rhead"><h2>Said by people in {{ m.city }}</h2>{{ P.google_line(m) }}</div>
 {% if m.reviews %}<div class="slips">{% for r in m.reviews[:6] %}<figure><blockquote>{{ r.text }}</blockquote><figcaption>{{ r.author or 'Google reviewer' }}{% if r.rating %} {{ P.stars(r.rating) }}{% endif %}</figcaption></figure>{% endfor %}</div>
-{% elif m.maps_url %}<p class="lead">Every review is public. <a href="{{ m.maps_url }}" target="_blank" rel="noopener">Read all {{ '{:,}'.format(m.reviews_n or 0) }} on Google</a> before you call anyone.</p>{% endif %}</div></section>
+{% elif m.maps_url %}<p class="lead">Every review is public. <a href="{{ m.maps_url }}" target="_blank" rel="noopener">Read all {{ '{:,}'.format(m.reviews_n or 0) }} on Google</a> before you call anyone.</p>{% endif %}</div></section>{% else %}{{ B.first_review(m) }}{% endif %}
 
 <section class="about"><div class="wrap"><div><h2>About {{ m.short }}</h2><p>{{ m.text.about }}</p>{% if m.offers %}<ul class="ticks">{% for o in m.offers %}<li>{{ P.icon('check', 'bold') }}{{ o }}</li>{% endfor %}</ul>{% endif %}{{ P.call(m) }}</div>
 {% if m.hero %}<img src="{{ m.hero }}" alt="{{ m.name }}" loading="lazy">{% else %}{{ P.van(m) }}{% endif %}</div></section>

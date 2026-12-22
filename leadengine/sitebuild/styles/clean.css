@@ -1,7 +1,7 @@
 .d-clean{--hw:300;--r-btn:999px;--r-field:10px;--r-mark:50%;--r-town:15}
 .d-clean section{padding:104px 0}.d-clean h2{font-size:clamp(36px,4.6vw,60px);letter-spacing:-.035em}.d-clean .logo{font-weight:600;font-size:1.15rem}
 .d-clean .head{border-bottom:1px solid var(--line)}.d-clean .headcall{background:none;color:var(--brand-ink);padding-inline:6px}
-.d-clean .hero{padding:104px 0 0;text-align:center}.d-clean .hero h1{font-size:clamp(46px,7.4vw,104px);letter-spacing:-.05em;line-height:.98;max-width:14ch;margin-inline:auto}.d-clean .hero .sub{font-size:21px;margin:26px auto 40px;max-width:50ch}
+.d-clean .hero{padding:104px 0 0;text-align:center}.d-clean .hero h1{font-size:calc(clamp(46px,7.4vw,104px)*var(--hl,1));letter-spacing:-.05em;line-height:1;max-width:calc(14ch/var(--hl,1));margin-inline:auto}.d-clean .hero .sub{font-size:21px;margin:26px auto 40px;max-width:50ch}
 .line{display:grid;grid-template-columns:1.2fr 1fr 1fr auto;align-items:end;text-align:left;border:1px solid var(--line);border-radius:20px;padding:12px 12px 12px 8px;background:#fff;box-shadow:0 10px 40px color-mix(in srgb,var(--brand) 12%,transparent)}
 .line .field{padding:4px 16px;border-right:1px solid var(--line);gap:0}.line .field label{font-weight:500;font-size:14px;color:#5B6B76}.line .field input,.line .field select{border:0;padding:0;min-height:34px;background:none;font-weight:500}.line .btn{margin-left:12px;height:100%}.line .sent{grid-column:1/-1;margin:10px 4px 0}
 .orcall{margin:24px 0 60px}.orcall a{font-weight:600;color:var(--brand-ink)}.orcall span{margin-left:14px;color:#5B6B76}

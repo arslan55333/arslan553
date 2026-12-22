@@ -171,6 +171,28 @@ def nearby(cc: str, lat: float, lng: float, radius_km: float) -> list[tuple[Post
     return sorted(out, key=lambda t: t[1])
 
 
+_NOT_A_TOWN = re.compile(r"\b(dc|bc|stn|po|lane|square|parade|quay|university|trade centre|law courts|street|road|airport|hospital|government|provincial|reserved|"
+                         r"business reply|mail|dock|enclave|station|barracks|raaf|shopping|college)\b", re.I)
+
+
+def towns_near(cc: str, lat: float, lng: float, radius_km: float = 25, limit: int = 40) -> list[tuple[str, float, float]]:
+    """Towns and districts around a point outside the US, nearest first: one clean name per place, no PO boxes or
+    offices. Germany is left out: its list is full of company codes ("Techniker Krankenkasse")."""
+    out: dict[str, tuple[float, float]] = {}
+    if cc not in ("GB", "CA", "AU", "IE", "NZ"):
+        return []
+    for r, _ in nearby(cc, lat, lng, radius_km):
+        name = re.split(r"\s*[(/]", r.place)[0].strip().replace("Rusholm", "Rusholme").replace("Rusholmee", "Rusholme")
+        if cc == "CA":
+            name = re.sub(r"^Downtown |( (North|South|East|West|Central)(east|west)?)+$", "", name)
+        if _NOT_A_TOWN.search(name) or not re.fullmatch(r"[A-Z][\w'.\- ]{2,28}", name):
+            continue
+        out.setdefault(name, (r.lat, r.lng))
+        if len(out) >= limit:
+            break
+    return [(n, *p) for n, p in out.items()]
+
+
 def _distinct(rows):
     """Drop codes sharing one centre (PO-box / big-customer codes like AU 1001-1005): same ground, same search."""
     seen, out = set(), []

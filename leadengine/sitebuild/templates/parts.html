@@ -22,11 +22,12 @@
 {% macro google_line(m) %}{% if m.rating and m.reviews_n %}<a class="gline" {% if m.maps_url %}href="{{ m.maps_url }}" target="_blank" rel="noopener"{% endif %}>{{ stars(m.rating) }}<b>{{ '%.1f'|format(m.rating) }}</b><span>from {{ '{:,}'.format(m.reviews_n) }} Google reviews</span></a>{% endif %}{% endmacro %}
 
 {# towns at their real positions around the business #}
-{% macro towns(m) %}{% if m.map %}<svg class="towns" viewBox="0 0 {{ m.map.w }} {{ m.map.h }}" role="img" aria-label="Map of the towns served around {{ m.city }}">
-<g class="rings">{% for r in (70, 150, 230, 310) %}<circle cx="{{ m.map.cx }}" cy="{{ m.map.cy }}" r="{{ r }}"/>{% endfor %}</g>
-<g class="lines">{% for t in m.map.towns %}<line x1="{{ m.map.cx }}" y1="{{ m.map.cy }}" x2="{{ t.x }}" y2="{{ t.y }}"/>{% endfor %}</g>
-{% for t in m.map.towns if not t.home %}<g class="town" transform="translate({{ t.x }} {{ t.y }})"><rect x="{{ -t.w / 2 }}" y="-18" width="{{ t.w }}" height="36" rx="{{ d.extra.get('town_r', 5) }}"/><text text-anchor="middle" y="6">{{ t.name }}</text></g>{% endfor %}
-<g class="home" transform="translate({{ m.map.cx }} {{ m.map.cy }})"><circle r="13"/><circle class="dot" r="5"/><text text-anchor="middle" y="40">{{ m.city }}</text></g></svg>{% endif %}{% endmacro %}
+{% macro towns(m) %}{% if m.map %}{{ town_svg(m, m.map, 'lg') }}{% if m.map_s %}{{ town_svg(m, m.map_s, 'sm') }}{% endif %}{% endif %}{% endmacro %}
+{% macro town_svg(m, map, size) %}<svg class="towns {{ size }}" viewBox="0 0 {{ map.w }} {{ map.h }}" role="img" aria-label="Map of the towns around {{ m.city }}">
+<g class="rings">{% for r in (70, 150, 230, 310) %}<circle cx="{{ map.cx }}" cy="{{ map.cy }}" r="{{ r }}"/>{% endfor %}</g>
+<g class="lines">{% for t in map.towns %}<line x1="{{ map.cx }}" y1="{{ map.cy }}" x2="{{ t.x }}" y2="{{ t.y }}"/>{% endfor %}</g>
+{% for t in map.towns if not t.home %}<g class="town" transform="translate({{ t.x }} {{ t.y }})"><rect x="{{ -t.w / 2 }}" y="-18" width="{{ t.w }}" height="36" rx="{{ d.extra.get('town_r', 5) }}"/><text text-anchor="middle" y="6">{{ t.name }}</text></g>{% endfor %}
+<g class="home" transform="translate({{ map.cx }} {{ map.cy }})"><circle r="13"/><circle class="dot" r="5"/><text text-anchor="middle" y="40">{{ m.city }}</text></g></svg>{% endmacro %}
 
 {% macro gmap(m) %}{% if m.lat %}<iframe class="gmap" title="Map: {{ m.name }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q={{ m.lat }},{{ m.lng }}&z=12&output=embed"></iframe>{% endif %}{% endmacro %}
 
@@ -38,8 +39,8 @@
 <path class="glass" d="M452 68c9 1 17 5 23 12l72 80H452z"/>
 <path class="line" d="M436 46v216M248 46v150"/>
 <rect class="lamp" x="632" y="206" width="17" height="24" rx="4"/><rect class="tail" x="50" y="112" width="8" height="42" rx="2"/>
-<text class="vname" x="72" y="112" {% if m.short|length > 17 %}textLength="348" lengthAdjust="spacingAndGlyphs"{% endif %}>{{ m.short }}</text>
-<text class="vsub" x="74" y="148">{{ m.trade|capitalize }} in {{ m.city }}</text>
+{% set van = m.short|van_lines %}{% for t in van.lines %}<text class="vname" x="72" y="{{ van.y + loop.index0 * van.step }}" style="font-size:{{ van.size }}px"{% if van.tight %} textLength="348" lengthAdjust="spacingAndGlyphs"{% endif %}>{{ t }}</text>
+{% endfor %}<text class="vsub" x="74" y="{{ 148 if van.lines|length == 1 else 160 }}">{{ m.trade|capitalize }} in {{ m.city }}</text>
 <text class="vphone" x="212" y="243" {% if (m.phone or '')|length > 14 %}textLength="270" lengthAdjust="spacingAndGlyphs"{% endif %}>{{ m.phone or '' }}</text>
 {% for x in (158, 540) %}<circle class="tyre" cx="{{ x }}" cy="264" r="38"/><circle class="rim" cx="{{ x }}" cy="264" r="20"/><circle class="hub" cx="{{ x }}" cy="264" r="6"/>{% endfor %}</svg>{% endmacro %}
 
@@ -54,8 +55,9 @@
 <ul class="cmp">{% for c in m.study.top %}<li><span>{{ c.label }}</span><b>{{ c.count }} of {{ m.study.n }}</b><i>{{ 'on this page' if c.here else ('your site has it' if c.mine else 'tell us if you offer it') }}</i></li>{% endfor %}</ul>{% endif %}
 {% if m.improvements %}<h3>What this fixes</h3><ul>{% for x in m.improvements %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
 <h3>Please check</h3><ul>{% if m.services_guessed %}<li>The services are the usual ones for a {{ m.category }}. Tell us which you do and we'll change them.</li>{% endif %}
+{% if m.areas|length > 1 %}<li>The towns are the ones closest to you. Tell us which ones you serve.</li>{% endif %}
 <li>The words are a draft written for your trade. Anything that doesn't match how you work, we change.</li>
-{% if m.reviews %}<li>The reviews are real, copied from your Google listing.</li>{% endif %}</ul>
+{% if m.reviews %}<li>The reviews are real, copied from your Google listing.</li>{% elif not m.reviews_n and m.maps_url %}<li>Your Google listing has no reviews yet, so this page asks your customers for the first ones.</li>{% endif %}</ul>
 {% if shot %}<h3>Your homepage today</h3><img src="{{ shot }}" alt="Current homepage of {{ m.name }}" loading="lazy">{% endif %}
 </div></aside>{% endmacro %}
 

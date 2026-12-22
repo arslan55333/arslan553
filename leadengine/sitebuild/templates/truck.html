@@ -1,9 +1,9 @@
 {% extends 'base.html' %}{% import 'parts.html' as P with context %}{% import 'blocks.html' as B with context %}
 {% block page %}{{ B.head(m) }}
 <main>
-<section class="hero"><div class="wrap"><h1>{{ m.text.title }}</h1>
+<section class="hero{{ ' long' if m.text.title|length > 30 }}"><div class="wrap"><h1 style="--hl:{{ m.text.title|fit(26, 0.8, 0.6) }}">{{ m.text.title }}</h1>
 <div class="under"><div><p class="sub">{{ m.text.sub }}</p><div class="acts">{{ P.call(m, 'Call us') }}<a class="btn alt" href="#visit">Request a visit</a></div></div><div class="art">{{ P.van(m) }}</div></div></div></section>
-{% if m.phone %}<a class="bigphone" href="{{ m.tel }}"><span>{{ m.phone }}</span></a>{% endif %}
+{% if m.phone %}<a class="bigphone" href="{{ m.tel }}" style="--pl:{{ m.phone|fit(14, 1, 0.5) }}"><span>{{ m.phone }}</span></a>{% endif %}
 <div class="strip"><div class="wrap">{{ P.google_line(m) }}{% if m.hours %}<span>{{ P.icon('clock', 'fill') }}{{ P.open_now(m) }}</span>{% endif %}<span>{{ P.icon('map-pin', 'fill') }}{{ m.city }}{% if m.areas|length > 2 %}, {{ m.areas[1] }} and {{ m.areas[2] }}{% endif %}</span>{% if m.since %}<span>{{ P.icon('house-line', 'fill') }}Since {{ m.since }}</span>{% endif %}</div></div>
 
 <section id="services" class="index"><div class="wrap"><h2>What we {{ 'fix' if m.niche in ('plumber', 'hvac', 'electrician', 'roofing', 'garage door', 'auto repair') else 'do' }}</h2>
@@ -14,10 +14,10 @@
 <section class="road"><div class="wrap"><h2>From your call to done</h2><ol>{% for t, x, i in m.text.process %}<li><h3>{{ t }}</h3><p>{{ x }}</p></li>{% endfor %}</ol></div><div class="lane" aria-hidden="true"></div></section>
 
 {{ B.photos(m, 4) }}
-<section id="reviews" class="quotes"><div class="wrap"><div class="qh"><h2>Real words from {{ m.city }}</h2>{{ P.google_line(m) }}</div></div>
-{% if m.reviews %}<div class="track" tabindex="0" aria-label="Reviews, scroll sideways">{% for r in m.reviews[:6] %}<figure><blockquote>{{ r.text }}</blockquote><figcaption>{{ r.author or 'Google reviewer' }}</figcaption></figure>{% endfor %}</div>{% else %}<div class="wrap">{{ B.no_reviews(m) }}</div>{% endif %}</section>
+{% if m.reviews or m.reviews_n %}<section id="reviews" class="quotes"><div class="wrap"><div class="qh"><h2>Real words from {{ m.city }}</h2>{{ P.google_line(m) }}</div></div>
+{% if m.reviews %}<div class="track" tabindex="0" aria-label="Reviews, scroll sideways">{% for r in m.reviews[:6] %}<figure><blockquote>{{ r.text }}</blockquote><figcaption>{{ r.author or 'Google reviewer' }}</figcaption></figure>{% endfor %}</div>{% else %}<div class="wrap">{{ B.no_reviews(m) }}</div>{% endif %}</section>{% else %}{{ B.first_review(m) }}{% endif %}
 
-<section id="areas" class="signage"><div class="wrap"><h2 class="vh">Where we work</h2><p class="towns-big">{% for a in m.areas %}<span>{{ a }}</span> {% endfor %}</p><div class="cols"><p class="lead">We're based in {{ m.city }} and drive to every town above. Not on the list? Call, we'll tell you if it's too far.</p>{{ P.hours_list(m) }}</div></div></section>
+<section id="areas" class="signage"><div class="wrap"><h2 class="vh">Where we work</h2><p class="towns-big">{% for a in m.areas %}<span>{{ a }}</span> {% endfor %}</p><div class="cols"><p class="lead">We're based in {{ m.city }}, and these are the towns around us. Not on the list? Call, we'll tell you if it's too far.</p>{{ P.hours_list(m) }}</div></div></section>
 {{ B.about(m) }}
 {{ B.tips(m, 'Before you call') }}
 {{ B.faq(m, 'Straight answers') }}

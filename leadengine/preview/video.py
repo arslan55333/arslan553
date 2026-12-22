@@ -466,6 +466,9 @@ async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[
             made += 1
             say(f"  {name}: video ready ({res['seconds']} s{', voice' if res.get('voice') else ''}"
                 f"{', your intro' if res.get('intro') else ''})")
+            if res.get("style") == "v3":
+                say(f"    it points at: {', '.join(res['problems'])}" if res.get("problems") else
+                    "    nothing wrong was found on the listing or the website, so this may not be the right lead for it")
     finally:
         if own_maps is not None:
             await own_maps.aclose()

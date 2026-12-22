@@ -12,12 +12,28 @@ from leadengine.sitebuild.packs import GENERIC, PACKS, pack_for
 HVAC_SERVICES, PLUMBER_SERVICES = PACKS["hvac"]["services"], PACKS["plumber"]["services"]
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-EMERGENCY = {"GB": "999", "AU": "000", "DE": "112"}
-BRITISH = [("colors", "colours"), ("color", "colour"), ("Color", "Colour"), ("faucets", "taps"), ("faucet", "tap"), ("Faucet", "Tap"),
-           ("garbage disposals", "waste disposal units"), ("Garbage disposals", "Waste disposal units"), ("Drywall", "Plasterboard"),
-           ("drywall", "plasterboard"), ("yard", "garden"), ("Yard", "Garden"), ("sidewalk", "pavement"), ("Apartment", "Flat"),
-           ("apartment", "flat"), ("tires", "tyres"), ("Tires", "Tyres"), ("tire", "tyre"), ("curb", "kerb"),
-           ("neighbors", "neighbours"), ("Neighbors", "Neighbours"), ("neighborhood", "neighbourhood")]
+EMERGENCY = {"GB": "999", "IE": "112", "AU": "000", "NZ": "111", "DE": "112"}
+# American word -> British word, longer phrases first. The first list is for the UK and Australia, the second for the UK only.
+BRITISH = [("an outlet", "a socket"), ("lumber", "timber"), ("propane tanks", "gas bottles"), ("remodeling", "renovation"), ("remodels", "renovations"), ("remodel", "renovation"),
+           ("colors", "colours"), ("coloring", "colouring"), ("color", "colour"), ("faucets", "taps"), ("faucet", "tap"), ("garbage disposals", "waste disposal units"),
+           ("drywall", "plasterboard"), ("apartments", "flats"), ("apartment", "flat"), ("tires", "tyres"), ("tire", "tyre"), ("curb", "kerb"), ("neighbors", "neighbours"),
+           ("neighborhood", "neighbourhood"), ("neighbor", "neighbour"), ("trash", "rubbish"), ("clogged", "blocked"), ("clogs", "blockages"), ("clog", "blockage"),
+           ("sidewalk", "footpath"), ("outlets", "sockets"), ("outlet", "socket"), ("movers", "removalists"), ("from the store", "from the shop"), ("gray", "grey")]
+UK_ONLY = [("Leaks, drains and water heaters", "Leaks, drains and hot water"), ("breakers that trip", "fuses that trip"), ("switching breakers", "testing each switch"),
+           ("that breaker", "that switch"), ("two-prong outlets", "round-pin sockets"), ("sidewalk", "pavement"), ("movers", "removal teams"), ("main line clogs", "blocked main drains"), ("main line clog", "blocked main drain"),
+           ("Hidden and slab leaks", "Hidden leaks under floors"), ("tankless units", "instant hot water units"), ("tank repair and replacement", "cylinder repair and replacement"),
+           ("Most tank heaters last around 8 to 12 years. If yours is near that age or leaking from the tank, replacing it is usually the better money. We'll show you what we see.",
+            "It depends on its age, the part that failed and what the repair costs. We'll show you what we see and give you both prices."),
+           ("water heaters", "hot water cylinders"), ("water heater", "hot water cylinder"), ("sewer camera check", "drain camera survey"), ("sewer lines", "main drains"),
+           ("sewer line", "main drain"), ("whole-home", "whole-house"), ("main water valve", "stopcock"), ("shut-off valves", "stopcocks"), ("shut-off valve", "stopcock"),
+           ("main valve", "stopcock"), ("flapper", "flush valve"), ("stoves", "cookers"), ("stove", "cooker"), ("dryers", "tumble dryers"), ("dryer", "tumble dryer"),
+           ("furnaces", "boilers"), ("furnace", "boiler"), ("panel upgrades", "consumer unit upgrades"), ("electrical panel", "consumer unit"), ("breaker panel", "consumer unit"),
+           ("breakers", "trip switches"), ("breaker", "trip switch"), ("attic", "loft"), ("basement", "cellar"), ("yards", "gardens"), ("yard", "garden"),
+           ("dumpster rental", "skip hire"), ("dumpsters", "skips"), ("dumpster", "skip"), ("junk", "waste"), ("HOA", "managing agent")]
+# tips that only fit American houses, and what we say elsewhere
+TIPS_ABROAD = {
+    "Flush your water heater once a year": ("Drain the outside tap before winter", "Close its valve indoors and let the water run out. Outside taps are often the first thing to freeze and burst."),
+    "Test your GFCI outlets every month": ("Test the safety switch on your fuse board", "Press the button marked T. The power should go off. If it doesn't, it isn't protecting you and needs replacing.")}
 SECOND_TRADE = {"plumber": "hvac", "hvac": "plumber", "roofing": "", "electrician": ""}
 
 
@@ -73,9 +89,12 @@ def town_map(b: Any, areas: list[str], width: int = 720, height: int = 460) -> d
     """Nearby towns at their real positions (from ZIP centers), ready to draw as a small map."""
     if b.lat is None or b.lng is None:
         return None
-    zd = zip_directory()
     pts: dict[str, tuple[float, float]] = {}
-    for z, _ in zd.nearby(b.lat, b.lng, 30):
+    if (b.country or "US") != "US":
+        from leadengine.geo.countries import towns_near
+
+        pts = {n: (la, ln) for n, la, ln in towns_near(b.country, b.lat, b.lng, 30) if n in areas}
+    for z, _ in zip_directory().nearby(b.lat, b.lng, 30) if not pts else []:
         if z.city and z.city in areas and z.city not in pts:
             pts[z.city] = (z.lat, z.lng)
     towns = [(n, *pts[n]) for n in areas if n in pts][:9]
@@ -149,9 +168,12 @@ def localize(value: Any, country: str) -> Any:
     """UK/Australian spelling and the right emergency number."""
     if isinstance(value, str):
         out = value.replace("911", EMERGENCY.get(country, "911"))
-        if country in ("GB", "AU"):
-            for a, b in BRITISH:
-                out = re.sub(rf"\b{a}\b", b, out)
+        if country in ("GB", "IE", "AU", "NZ"):
+            out = re.sub(r"(^|[.!?] )AC\b", r"\1Air con", out)
+            out = re.sub(r"\bAC\b", "air con", out)
+            for a, b in [("air movers", "drying fans")] + (UK_ONLY if country in ("GB", "IE") else []) + BRITISH:
+                if a.lower() in out.lower():          # keeps a capital at the start of a sentence
+                    out = re.sub(rf"\b{re.escape(a)}(?!\w)", lambda m, b=b: b[0].upper() + b[1:] if m.group(0)[0].isupper() else b, out, flags=re.I)
         return out
     if isinstance(value, dict):
         return {k: localize(v, country) for k, v in value.items()}
@@ -187,19 +209,42 @@ def house_marks(services: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+_LEGAL = re.compile(r",?\s+(llc|l\.l\.c\.|inc|ltd|limited|corp|lp|llp|pllc|gmbh|pty)\.?$", re.I)
+
+
+WHOLE = {"heating", "cooling", "plumbing", "hvac", "air", "electric", "electrical", "remodeling", "roofing", "sons", "son"}
+
+
 def short_name(name: str, limit: int = 32) -> str:
-    """The name as you'd paint it on a van: no LLC, nothing after a dash or bar, never cut in the middle of a word."""
-    s = re.sub(r",?\s+(llc|l\.l\.c\.|inc|ltd|limited|corp|lp|llp|pllc|gmbh|pty)\.?$", "", name.strip(), flags=re.I)
-    if len(s) > limit:
-        s = re.split(r"\s+[-|\u2013\u2014:]\s+|\s*[|,(]\s*", s)[0]
-    if len(s) > limit:
-        words = s.split()
+    """The name as you'd paint it on a van (and say it): no LLC, nothing after a dash, bar or slash, never cut in the
+    middle of a word."""
+    s = _LEGAL.sub("", name.strip())
+    head = re.split(r"\s+[-|/\u2013\u2014:]\s*|\s*[|]\s*|\s*/\s+", s)[0].strip()
+    if len(head.split()) >= 2 or len(head) >= 6:
+        s = head
+    if len(s) > limit + 3:
+        s = re.split(r"\s*[,(;]\s*", s)[0] or s
+    if len(s) > limit + 3:                                    # a name that is only a little too long stays whole
+        words, cut, join = s.split(), "", ("&", "+", "and", "of", "the", "in", "for")
         while len(words) > 1 and len(" ".join(words)) > limit:
+            cut = words.pop().lower()
+        half = cut in join or words[-1].lower() in join
+        while len(words) > 1 and words[-1].lower() in join:
             words.pop()
-        while len(words) > 1 and words[-1].lower() in ("&", "and", "of", "the", "in", "for"):
+        if half and len(words) > 2 and words[-1].lower() in ("heating", "cooling", "day", "drain", "repair"):      # "Day | & Night"
             words.pop()
+        elif not half and len(words) > 2 and words[-2].lower() in join and words[-1].lower() not in WHOLE:         # "Services & Drain | Cleaning"
+            words = words[:-2]
         s = " ".join(words)
-    return s
+    return _LEGAL.sub("", s).rstrip(" -/|,&") or name.strip()
+
+
+def local_phone(phone: str | None, country: str | None) -> str | None:
+    """Google writes "+44 161 496 0142"; on a British page people expect "0161 496 0142". The call link keeps the +44."""
+    code = {"GB": "44", "AU": "61", "DE": "49", "NZ": "64", "IE": "353", "FR": "33"}.get(country or "")
+    if not phone or not code:
+        return re.sub(r"^\+?1[\s.-]+(?=\(?\d{3})", "", phone) if phone and (country or "US") in ("US", "CA") else phone
+    return re.sub(rf"^(\+|00){code}\s*(\(0\))?\s*", "0", phone.strip())
 
 
 def best_reviews(rows: list[dict[str, Any]] | None, limit: int = 6) -> list[dict[str, Any]]:
@@ -246,13 +291,14 @@ def page_model(b: Any, facts: Any, copy: Any | None = None, study: dict[str, Any
     both = {s[0] for s in HVAC_SERVICES} if facts.niche == "plumber" else {s[0] for s in PLUMBER_SERVICES} if facts.niche == "hvac" else set()
     city = facts.city or "your area"
     services, guessed = pick_services(facts, pack, b.categories or [])
+    marks = house_marks(services)                                    # by the American names, before they are translated
     names = {s["name"] for s in services}
     if names & both:
         category = "plumbing and HVAC company"
     symptoms = [{"q": q, "svc": s, "urgent": bool(URGENT.search(q))} for q, s in pack["symptoms"] if s in names]
     text = {
         "title": pack["hero"][seed % len(pack["hero"])], "sub": pack["sub"], "urgent": pack["urgent"], "faq": pack["faq"],
-        "tips": pack["tips"], "process": PROCESS, "about": None,
+        "tips": [x if country in ("US", "CA") else TIPS_ABROAD.get(x[0], x) for x in pack["tips"]], "process": PROCESS, "about": None,
     }
     if copy is not None and copy.source == "ai":
         text["title"], text["sub"], text["about"] = copy.headline, copy.subheadline, copy.about
@@ -271,7 +317,7 @@ def page_model(b: Any, facts: Any, copy: Any | None = None, study: dict[str, Any
             bits.append(f"On Google, {facts.review_count:,} customers have rated the work {facts.rating:.1f} out of 5.")
         near = [a for a in facts.service_area if a != city][:3]
         if near:
-            bits.append(f"Most jobs are in {city}, {', '.join(near[:-1]) + ' and ' + near[-1] if len(near) > 1 else near[0]}.")
+            bits.append(f"{', '.join(near[:-1]) + ' and ' + near[-1] if len(near) > 1 else near[0]} {'are' if len(near) > 1 else 'is'} close by.")
         text["about"] = " ".join(bits)
     text = localize(fill(text, words), country)
     services, symptoms = localize(services, country), localize(symptoms, country)
@@ -282,16 +328,16 @@ def page_model(b: Any, facts: Any, copy: Any | None = None, study: dict[str, Any
     counts = {c["key"]: c for c in (study or {}).get("counts") or []}
     n = (study or {}).get("n") or 0
     return {
-        "id": b.id, "seed": seed, "country": country, "lang": "en-GB" if country in ("GB", "AU") else "en",
+        "id": b.id, "seed": seed, "country": country, "lang": "en-GB" if country in ("GB", "IE", "AU", "NZ") else "en",
         "name": facts.name, "short": short_name(facts.name),
         "initials": initials, "category": category, "trade": pack["trade"], "generic": generic, "niche": facts.niche,
-        "city": city, "state": facts.state, "phone": facts.phone, "tel": facts.phone_href, "address": facts.address,
+        "city": city, "state": facts.state, "phone": local_phone(facts.phone, country), "tel": facts.phone_href, "address": facts.address,
         "rating": facts.rating, "reviews_n": facts.review_count, "reviews": best_reviews(facts.reviews), "owner": facts.owner, "first": first,
         "since": facts.founded_year, "license": facts.license, "offers": facts.offers, "website": facts.current_site,
-        "maps_url": b.google_maps_url, "areas": facts.service_area, "map": town_map(b, facts.service_area),
+        "maps_url": b.google_maps_url, "areas": facts.service_area, "map": town_map(b, facts.service_area), "map_s": town_map(b, facts.service_area, 420, 440),
         "lat": b.lat, "lng": b.lng, "hours": hours, "tz": z.timezone if z is not None else None,
         "services": services, "services_guessed": guessed, "symptoms": symptoms, "text": text,
-        "marks": house_marks(services), "photos": photos or [], "logo": facts.logo_file, "hero": facts.hero_file or (photos[0] if photos else None),
+        "marks": localize(marks, country), "photos": photos or [], "logo": facts.logo_file, "hero": facts.hero_file or (photos[0] if photos else None),
         "improvements": facts.improvements, "study": study, "study_counts": counts,
         "wants": {k for k, c in counts.items() if n and c["count"] / n >= 0.4},   # shown by 40%+ of the top sites nearby
     }

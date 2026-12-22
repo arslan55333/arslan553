@@ -46,7 +46,7 @@ def test_designs_look_different(tmp_path):
     m = model(make())
     pages = {k: designs.render(m, k, tmp_path, {"name": "x", "url": "", "email": ""}) for k in designs.DESIGNS}
     heads = {re.search(r"--head:'([^']+)'", p).group(1) for p in pages.values()}
-    heroes = {re.search(r'<section class="hero">(.*?)</section>', p, re.S).group(1)[:400] for p in pages.values()}
+    heroes = {re.search(r'<section class="hero[^"]*">(.*?)</section>', p, re.S).group(1)[:400] for p in pages.values()}
     assert len(pages) == 8 and len(heads) == 8 and len(heroes) == 8
 
 
@@ -85,6 +85,12 @@ def test_hours_and_names():
     assert h["always"] and h["short"] == [{"days": "Every day", "time": "Open 24 hours"}]
     assert short_name("The Katy Plumbing Company Heating & Air") == "The Katy Plumbing Company"
     assert short_name("24/7 Plumbing Co., LP") == "24/7 Plumbing Co." and short_name("Ace Drains - Houston's Favorite Plumber") == "Ace Drains"
+    assert short_name("NYC Plumbing Services /Mentor Mechanical") == "NYC Plumbing Services" and short_name("F.W. Webb Company - Manhattan") == "F.W. Webb Company"
+    assert short_name("Proline Home Renovations Inc. 24/7 Emergency Plumber and Drain Cleaning") == "Proline Home Renovations"
+    assert short_name("HAYS 24/7- (Plumber, appliances repair, electrician)") == "HAYS 24/7" and short_name("A/C Pros - Cooling") == "A/C Pros"
+    assert short_name("Ory's Plumbing Services & Drain Cleaning") == "Ory's Plumbing Services" and short_name("MTP NYC Emergency Plumber Day & Night Plumbing") == "MTP NYC Emergency Plumber"
+    assert short_name("The Emergency Manchester Plumbers") == "The Emergency Manchester Plumbers" and short_name("NYC Drain Cleaning + Jersey Shore Pros") == "NYC Drain Cleaning"
+    assert short_name("Plumbers NYC & Gas Line Repair Company") == "Plumbers NYC & Gas Line Repair" and short_name("Lopez Plumbing & Heating Mechanical Works LLC") == "Lopez Plumbing & Heating"
 
 
 def test_british_words_and_emergency_number():
@@ -173,3 +179,43 @@ def test_a_section_in_a_closed_menu_or_as_questions_counts_too():
     d = sections.detect(page)
     assert d["coupons"]["has"] and d["reviews"]["has"] and d["faq"]["has"] and d["same_day"]["has"]
     assert not d["financing"]["has"] and not d["guarantee"]["has"] and not sections.detect({**page, "headings": ["Need a plumber?"]})["faq"]["has"]
+
+
+def _model(**kw):
+    b = Business(**{"id": 40, "name": "RIVON Service Team", "categories": ["Plumber"], "phone": "(281) 555-0142", "city": "Katy", "state": "TX", "lat": 29.7366, "lng": -95.8129,
+                    "google_maps_url": "https://maps.google.com/?cid=1", **kw})
+    return page_model(b, f := gather_facts(b, kw.pop("activity", None) or {}, keyword="plumber"), template_copy(f), seed=5)
+
+
+def _page(key, m, tmp_path):
+    return designs.render(m, key, tmp_path, {"name": "Aun SEO", "url": "", "email": ""})
+
+
+@pytest.mark.parametrize("key", list(designs.DESIGNS))
+def test_a_business_without_reviews_gets_a_button_for_the_first_one(key, tmp_path):
+    """No empty "What the neighbors say", and never "Read all 0 on Google"."""
+    html = _page(key, _model(), tmp_path)
+    assert "Write the first review" in html and "Read all 0" not in html and ">None<" not in html and "has no reviews yet" in html
+    assert "Most jobs are in" not in html and "we drive to most" not in html                          # nobody checked where their jobs are
+    html = _page(key, _model(rating=4.8, review_count=52), tmp_path)
+    assert "Write the first review" not in html and "52" in html
+
+
+def test_long_names_and_headlines_get_smaller_letters():
+    assert designs.fit("A plumber in Katy") == 1.0 and designs.fit("Leaks, drains and water heaters in South San Francisco", 26, 0.8, 0.6) == 0.6
+    assert designs.van_lines("RIVON")["lines"] == ["RIVON"]
+    assert designs.van_lines("Lopez Plumbing & Heating Mechanical")["lines"] == ["Lopez Plumbing", "& Heating Mechanical"]
+
+
+def test_pages_abroad_speak_the_local_language(tmp_path):
+    uk = _model(country="GB", city="Manchester", state=None, lat=53.48, lng=-2.24, phone="+44 161 496 0142")
+    assert uk["phone"] == "0161 496 0142" and uk["tel"].replace(" ", "").endswith("441614960142")
+    assert uk["areas"][:2] == ["Manchester", "Rusholme"] and uk["map"] and uk["map_s"]
+    text = str(uk["text"]) + str(uk["services"]) + str(uk["symptoms"])
+    for word in ("water heater", "faucet", "sewer", "clog", "flapper", "911", "apartment"):
+        assert word not in text.lower(), word
+    spots = [(x["x"], x["y"]) for x in uk["marks"]]
+    assert spots == [(x["x"], x["y"]) for x in _model()["marks"]]                                     # the numbers stay on the right spot of the house
+    au = _model(country="AU", city="Wollongong", state="NSW", lat=-34.42, lng=150.89, phone="+61 2 5550 1420")
+    assert au["phone"] == "02 5550 1420" and "Figtree" in au["areas"]
+    assert _model(country="DE", city="Hamburg", state=None, lat=53.55, lng=9.99, phone="+49 40 1234567")["areas"] == ["Hamburg"]

@@ -174,7 +174,7 @@ async def listing(provider, b, out: Path) -> dict[str, Any] | None:
 
 NEW_PAGE_JS = r"""() => { const o = {}; const add = (k, s) => { const e = document.querySelector(s); if (!e) return; const r = e.getBoundingClientRect(); if (r.height > 4) o[k] = {x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height}; };
   add('hero', 'main > .hero, .hero'); add('h1', 'h1'); add('call', '.bigphone, .plate, .ph, .hero .btn, .headcall'); add('form', '#visit, form'); add('signs', '#signs'); add('services', '#services'); add('reviews', '#reviews');
-  add('areas', '#areas'); add('photos', '.photos'); add('faq', '#faq'); add('quote', '#reviews blockquote, .book li p'); add('week', '.week, .doorsign'); o.height = document.documentElement.scrollHeight; return o; }"""
+  add('areas', '#areas'); add('photos', '.photos'); add('faq', '#faq'); add('quote', '#reviews blockquote, .book li p'); add('week', '.week, .doorsign'); add('first', '.firstrev .btn'); o.height = document.documentElement.scrollHeight; return o; }"""
 
 
 async def draw_maps(page, secs: float = 9) -> None:

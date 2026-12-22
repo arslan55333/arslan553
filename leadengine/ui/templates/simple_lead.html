@@ -48,6 +48,7 @@
   {% if views %} · 👀 opened {{ views }} time(s){% endif %}
   {% set vid = enr.video or {} %}{% if vid.url or media_url(vid.page) %} · <a href="{{ vid.url or media_url(vid.page) }}" target="_blank">▶ video audit ({{ vid.seconds }} s)</a>{% endif %}
   {% if media_url(vid.gif) %}<a href="{{ vid.url or media_url(vid.page) }}" target="_blank" title="This moving picture goes in your email - a click opens the video"><img src="{{ media_url(vid.gif) }}" alt="video audit" style="margin-top:6px;border-radius:8px"></a>
+  {% if vid.style == 'v3' %}<div class="small">{% if vid.problems %}The video points at: {{ vid.problems|join(', ') }}.{% elif vid.problems is defined %}<span class="warn">The video found nothing wrong on their listing or website, so this may not be the right lead for it.</span>{% endif %}</div>{% endif %}
   {% if vid.url %}{% set snip = '<a href="' ~ vid.url ~ '"><img src="' ~ vid.url ~ 'thumb.gif" width="480" alt="A short video for ' ~ b.name ~ '"></a>' %}<details><summary>Email code for this video (GIF + link)</summary><textarea readonly rows="3" style="width:100%;font-size:12px" onclick="this.select()">{{ snip }}</textarea><div class="muted">Paste it into an HTML email (for example in MailWizz). Most email apps show the moving picture; a click opens the video page.</div></details>{% endif %}{% endif %}</div>
  </div>
 </div>

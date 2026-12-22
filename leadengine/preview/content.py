@@ -95,7 +95,17 @@ def normalize_hours(raw: Any) -> list[tuple[str, str]]:
 
 def service_area(b: Business, limit: int = 6) -> list[str]:
     names = [b.city] if b.city else []
+    if (b.country or "US") != "US":
+        if b.lat is None or b.lng is None:
+            return names
+        from leadengine.geo.countries import towns_near
+
+        low = (b.city or "").lower()
+        near = [n for n, _, _ in towns_near(b.country, b.lat, b.lng) if n.lower() not in low and (not low or low not in n.lower())]
+        return (names + near)[:limit]
     z = zip_directory().get(b.zip_code) if b.zip_code else None
+    if z is None and b.lat is not None and b.lng is not None:
+        z = zip_directory().nearest(b.lat, b.lng)
     if z:
         for other, _ in zip_directory().nearby(z.lat, z.lng, 25):
             if other.city not in names and other.state == z.state:

@@ -84,6 +84,16 @@ def test_missing_parts_are_named_only_when_most_of_the_others_have_them():
     assert "couldn't see" not in said(facts(study={"n": 4, "counts": [], "missing": []}, site={"desktop": "d.jpg", "desktop_h": 3000, "boxes": {}}))
 
 
+def test_a_good_website_is_called_good_and_the_lead_page_knows_what_is_named():
+    site = {"desktop": "d.jpg", "desktop_h": 3000, "boxes": {}}
+    f = facts(maps=maps(rank=2), site=site, new={"boxes": {}, "height": 4000}, study={"n": 4, "counts": [], "missing": []})
+    text = said(f)
+    assert "didn't find anything broken" in text and "take this as another idea" in text and "what I mean" not in text and f["problems"] == []
+    f = facts(maps=maps(rank=14), site=site, new={"boxes": {}, "height": 4000}, issues=[Issue("freshness", "The footer still says © 2017.", "footer")])
+    text = said(f)
+    assert "anything broken" not in text and "another idea" not in text and f["problems"] == ["number 14 in the search", "old year in the footer"]
+
+
 def test_website_problems_are_spoken_not_read_out():
     say = lambda k, s, b=None: video_v3.talk(k, s, facts(), b)                                       # noqa: E731
     assert "31 out of 100" in say("speed", "Google's own speed test gives it 31 out of 100 on phones and takes 9.4 seconds to show.") and "9.4 seconds" in say(

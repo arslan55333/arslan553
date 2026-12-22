@@ -20,6 +20,28 @@ ICONS: dict[str, dict[str, str]] = json.loads((HERE / "assets" / "icons.json").r
 _env = Environment(loader=FileSystemLoader(str(HERE / "templates")), autoescape=select_autoescape(["html"]),
                    trim_blocks=True, lstrip_blocks=True)
 _env.globals["ICONS"] = ICONS
+
+
+def fit(text: str, chars: int = 30, power: float = 0.5, least: float = 0.72) -> float:
+    """How big a headline may be: 1 up to ``chars`` letters, smaller for longer ones (the button stays on the first screen)."""
+    return round(max(least, min(1.0, (chars / max(1, len(text))) ** power)), 3)
+
+
+def van_lines(name: str) -> dict[str, Any]:
+    """The name on the side of the van: one line, or two lines of about the same length."""
+    if len(name) <= 22:
+        return {"lines": [name], "size": 38 if len(name) <= 17 else round(38 * 17 / len(name), 1), "y": 112, "step": 0, "tight": False}
+    words = name.split()
+    cut = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:])))) if len(words) > 1 else 1
+    lines = [x for x in (" ".join(words[:cut]), " ".join(words[cut:])) if x]
+    if lines[0].split()[-1] in ("&", "and", "+") and len(lines) == 2:          # the sign goes down with the next word
+        w = lines[0].split()
+        lines = [" ".join(w[:-1]), w[-1] + " " + lines[1]]
+    longest = max(map(len, lines))
+    return {"lines": lines, "size": 32 if longest <= 19 else max(24, round(32 * 19 / longest, 1)), "y": 96, "step": 34, "tight": longest > 27}
+
+
+_env.filters.update(fit=fit, van_lines=van_lines)
 FAMILY = {"barlow": "Barlow", "barlow-condensed": "Barlow Condensed", "big-shoulders-display": "Big Shoulders Display",
           "libre-franklin": "Libre Franklin", "bricolage-grotesque": "Bricolage Grotesque", "figtree": "Figtree",
           "ibm-plex-sans": "IBM Plex Sans", "ibm-plex-sans-condensed": "IBM Plex Sans Condensed", "zilla-slab": "Zilla Slab",

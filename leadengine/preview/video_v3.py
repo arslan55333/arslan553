@@ -99,12 +99,15 @@ SAY = {      # section -> how you'd say it when you've just seen it on a homepag
     "service_areas": "list the towns they cover", "trust_badges": "show their badges", "chat": "have a chat button", "video": "have a video",
     "family_owned": "tell you who's behind it", "years": "say how long they've been around"}
 NOTE = {"reviews": "reviews on the page", "coupons": "an offer or coupon", "financing": "financing", "online_booking": "book online", "emergency_247": "24/7 service",
-        "free_estimate": "free estimate", "guarantee": "guarantee", "licensed_insured": "licensed & insured", "same_day": "same-day visit", "faq": "FAQ",
+        "free_estimate": "free estimate", "guarantee": "guarantee", "licensed_insured": "licensed & insured", "same_day": "fast visit", "faq": "FAQ",
         "service_areas": "towns they cover", "trust_badges": "trust badges", "chat": "chat", "video": "video", "family_owned": "family owned", "years": "years in business"}
 MISSED = {   # section -> how you'd say that you couldn't find it on their homepage
     "reviews": "your reviews", "online_booking": "a way to book online", "financing": "whether people can pay monthly", "coupons": "any special offer",
     "emergency_247": "whether you come out at night", "free_estimate": "whether the estimate is free", "guarantee": "any guarantee", "service_areas": "which towns you cover",
     "licensed_insured": "that you're licensed and insured", "faq": "answers to the common questions"}
+SHORT = {    # website problem -> a few words for the lead page
+    "security": "site not secure", "mobile": "site not made for phones", "speed": "slow on a phone", "freshness": "old year in the footer", "tech": "old software",
+    "call": "phone number can't be tapped", "form": "no form on the site", "reviews": "their reviews aren't on the site", "design": "site looks dated"}
 ORDER = ["reviews", "online_booking", "financing", "coupons", "emergency_247", "free_estimate", "guarantee", "service_areas", "licensed_insured", "same_day", "faq", "trust_badges", "chat"]
 
 
@@ -146,6 +149,7 @@ def script(f: dict[str, Any]) -> list[Line]:
     if info and info.get("no_reviews"):                  # what the listing shows wins over an older number
         f["reviews"], f["rating"] = 0, None
     mine, rating = f.get("reviews") or 0, f.get("rating") or 0
+    bad = f["problems"] = []                                  # what the video points at, for the lead page
 
     if maps:
         fx, fy = maps["feed"]["x"], maps["feed"]["y"]
@@ -156,6 +160,7 @@ def script(f: dict[str, Any]) -> list[Line]:
             "maps", scroll=0, typed=maps["query"], cursor=(sb["x"] + 190, sb["y"] + 40), pause=0.35))
         lead = maps.get("lead")
         if lead and lead["rank"] > 3:
+            bad.append(f"number {lead['rank']} in the search")
             y = max(0.0, lead["box"]["y"] - 150)
             lines.append(Line(one(f"I had to scroll {'a while' if lead['rank'] > 9 else 'a little'}. You're here, at number {lead['rank']}.",
                                   f"So I'm scrolling, and here you are. Number {lead['rank']}."),
@@ -166,6 +171,7 @@ def script(f: dict[str, Any]) -> list[Line]:
                               "maps", scroll=max(0.0, lead["box"]["y"] - 60), zoom=1.3, at=(290, 260), cursor=(fx + 320, fy + 150),
                               marks=[circle(name_box(lead), 5, (14, 10), at=0.35, layer="list")]))
         elif maps["seen"] >= 10:
+            bad.append(f"not in the first {maps['seen']} results")
             lines.append(Line(one(f"I went through the first {maps['seen']} results, and {name} isn't one of them.",
                                   f"I kept scrolling, {maps['seen']} results in, and I still didn't find you."),
                               "maps", scroll=max(0.0, maps["height"] - 531), zoom=1.3, at=(290, 330), cursor=(fx + 340, fy + 260), flicks=6))
@@ -185,6 +191,8 @@ def script(f: dict[str, Any]) -> list[Line]:
                               at=(290, 230), cursor=(fx + t["site_box"]["x"] + 60, fy + 118), marks=[circle(t["site_box"], 3, (8, 6), at=0.2, layer="list")], pause=0.3))
     if info:
         good = rating >= 4.4 and mine >= 15
+        bad += ["no reviews"] if info.get("no_reviews") else []
+        bad += ["no website"] if not f["has_site"] else []
         if good and info.get("stars"):
             lines.append(Line(one(f"Now your listing. {mine:,} reviews and {rating:.1f} stars. That takes years of good work.",
                                   f"This is your listing. {rating:.1f} stars from {mine:,} people, and that part is great."),
@@ -193,6 +201,7 @@ def script(f: dict[str, Any]) -> list[Line]:
         elif not f["has_site"] or not info.get("has_site"):
             lines.append(Line("This is your listing." + (f" {mine:,} reviews at {rating:.1f} stars, that part is great." if good else " There are no stars under your name, so it looks like nobody has reviewed you yet." if info.get("no_reviews") else ""), "listing", zoom=1.25, at=(290, 300), click=True, cursor=(300, 330)))
         if info.get("street") and info.get("cover"):
+            bad.append("only a street picture on the listing")
             lines.append(Line("The picture at the top is just the street, from Google's own camera car. None of your work, no van, no faces.", "listing", zoom=1.3, at=(290, 190),
                               cursor=(330, 170), marks=[circle(info["cover"], 8, (-26, -22), at=0.2)]))
         if not f["has_site"] and info.get("actions"):
@@ -200,6 +209,7 @@ def script(f: dict[str, Any]) -> list[Line]:
                               cursor=(info["actions"]["x"] + 330, info["actions"]["y"] + 70), marks=[circle({**info["actions"], "x": 98, "w": 372}, 6, (0, -4), at=0.3)]))
         claim = (info.get("low") or info).get("claim")
         if claim and f.get("claimed") is False and claim["y"] < CH - 30:
+            bad.append("listing not claimed")
             lines.append(Line("It also still says Claim this business. That means Google doesn't know who looks after it.", "listing2" if info.get("low") else "listing", zoom=1.38,
                               at=(290, claim["y"]), cursor=(claim["x"] + 250, claim["y"] + 34), marks=[circle({**claim, "x": claim["x"] + 40, "w": 200}, 2, (6, 0), at=0.25)]))
     rivals = f.get("rivals") or []
@@ -222,10 +232,13 @@ def script(f: dict[str, Any]) -> list[Line]:
                     groups.append([k])
             groups = [Line(f"{_count(have[g[0]], n).capitalize()} {_list([SAY[k] for k in g])}.", last, notes=[f"{NOTE[k]}: {have[k]} of {n}" for k in g], pause=0.3) for g in groups]
             lines += groups
+    fine = False
     if site and site.get("desktop"):
         s_boxes = site.get("boxes") or {}
         lines.append(Line(one("Then I opened yours.", "And this is your website."), "site", scroll=0, click=True, cursor=(760, 300), pause=0.5))
-        for k, iss in enumerate([i for i in f["issues"] if i.target not in ("mobile", "speed")][:3]):
+        wrong = [i for i in f["issues"] if i.target not in ("mobile", "speed")][:3]
+        small = [i for i in f["issues"] if i.target in ("mobile", "speed")][:1] if site.get("mobile") else []
+        for k, iss in enumerate(wrong):
             b, said = s_boxes.get(iss.target), talk(iss.key, iss.sentence, f, iss.badge)
             if iss.target == "urlbar":
                 lines.append(Line(said, "site", scroll=0, cursor=(300, 46), marks=[circle({"x": 92, "y": 34, "w": 150, "h": 22}, 4, (6, 6), at=0.3, layer="screen")]))
@@ -240,15 +253,20 @@ def script(f: dict[str, Any]) -> list[Line]:
         gone = sorted(gone, key=ORDER.index)[:3]          # only what most of the others show and this homepage doesn't
         if gone:
             words = [MISSED[k] for k in gone]
-            lines.append(Line(f"I also couldn't see {words[0] if len(words) == 1 else ', '.join(words[:-1]) + ' or ' + words[-1]} on your homepage. Most of the others show that.", "site",
+            lines.append(Line(f"I {'also ' if wrong else ''}couldn't see {words[0] if len(words) == 1 else ', '.join(words[:-1]) + ' or ' + words[-1]} on your homepage. Most of the others show that.", "site",
                               scroll=max(0.0, min(site["desktop_h"] - CH, site["desktop_h"] * 0.6)), cursor=(820, 430), flicks=6, notes=[f"not on your page: {NOTE[k]}" for k in gone], pause=0.4))
-        for iss in [i for i in f["issues"] if i.target in ("mobile", "speed")][:1]:
-            if site.get("mobile"):
-                lines.append(Line(talk(iss.key, iss.sentence, f, iss.badge), "phone", cursor=(980, 420)))
+        for iss in small:
+            lines.append(Line(talk(iss.key, iss.sentence, f, iss.badge), "phone", cursor=(980, 420)))
+        fine = not (wrong or small or gone)
+        if fine:                                              # a person would say so, and it is what the check found
+            lines.append(Line(one("Honestly, it's in good shape. I didn't find anything broken.", "It's a good site. I looked around and didn't find anything broken."), "site",
+                              scroll=max(0.0, min(site["desktop_h"] - CH, site["desktop_h"] * 0.5)), cursor=(820, 430), flicks=6, pause=0.4))
+        bad += [SHORT.get(i.key, i.key) for i in wrong + small] + [f"no {NOTE[k]} on the homepage" for k in gone]
     if new:
         nb, nh = new["boxes"], new["height"]
         y = lambda key, off=70: max(0.0, min(nh - CH, (nb.get(key) or {"y": 0})["y"] - off))      # noqa: E731
-        lines.append(Line(one("So I made you a new homepage, so you can see what I mean. This is it.", f"So here's what I did. I made a new homepage for {name}."), "new", scroll=0, click=True, cursor=(840, 420), pause=0.5))
+        lines.append(Line("So take this as another idea for your homepage, to put next to the one you have." if fine else
+                          one("So I made you a new homepage, so you can see what I mean. This is it.", f"So here's what I did. I made a new homepage for {name}."), "new", scroll=0, click=True, cursor=(840, 420), pause=0.5))
         lines.append(Line(one("Your phone number is big and right at the top. One tap and it rings.", "The first thing people see is your number. They don't have to look for it."), "new", scroll=0,
                           cursor=(min(1180, (nb.get("call") or {"x": 600})["x"] + 150), min(600, (nb.get("call") or {"y": 300})["y"] + 40)),
                           marks=[circle(nb["call"], 12, (10, 8), at=0.35)] if nb.get("call") and nb["call"]["w"] < 760 and nb["call"]["y"] + nb["call"]["h"] < CH else []))
@@ -257,10 +275,13 @@ def script(f: dict[str, Any]) -> list[Line]:
             lines.append(Line(f"Then the problems people call about{', like ' + ' or '.join(eg[:2]) if len(eg) > 1 else ''}.", "new", scroll=y("signs", 40), cursor=(420, 360), flicks=3))
         if nb.get("quote") and mine:
             lines.append(Line(one("Your real Google reviews, word for word.", "These are your own reviews, straight from Google."), "new", scroll=y("reviews", 30), cursor=(700, 380), flicks=3))
+        elif nb.get("first") and not mine:
+            lines.append(Line("And this button is for your customers, so you get your first reviews.", "new", scroll=y("first", 330), cursor=(min(1180, nb["first"]["x"] + nb["first"]["w"] - 14), 356), flicks=4,
+                              marks=[circle(nb["first"], 13, (12, 9), at=0.35)]))
         elif nb.get("services"):
             lines.append(Line("Everything you do, each with a line in plain English.", "new", scroll=y("services", 30), cursor=(640, 380), flicks=3))
         if nb.get("areas"):
-            lines.append(Line(f"And the towns around {city}, so people there know you come to them.", "new", scroll=y("areas", 40), cursor=(520, 340), flicks=3))
+            lines.append(Line(f"And the towns around {city}. You'd just tell me which ones you cover.", "new", scroll=y("areas", 40), cursor=(520, 340), flicks=3))
         lines.append(Line("On a phone, the call button stays at the bottom the whole time.", "newphone", cursor=(822, 596), marks=[circle({"x": 499, "y": 634, "w": 282, "h": 46}, 11, (12, 8), at=0.45, layer="screen")] if new.get("bar") else []))
     lines.append(Line(one("That's it. It's free to look at, no strings. If you'd like to have it, just reply to my email.",
                           "That's all I wanted to show you. If you like it, reply to my email and I'll send you the link.") if new else
@@ -608,7 +629,7 @@ async def make_film(browser, provider, b, out: Path, f: dict[str, Any], *, websi
     except Exception as exc:                        # noqa: BLE001
         log.info("gif failed", extra={"data": {"error": str(exc)[:160]}})
     m = f.get("maps") or {}
-    return {"mp4": str(mp4), "webm": None, "poster": res.get("poster"), "gif": str(gif) if gif else None, "seconds": res["seconds"], "captions": [x.text for x in lines],
+    return {"mp4": str(mp4), "webm": None, "poster": res.get("poster"), "gif": str(gif) if gif else None, "seconds": res["seconds"], "captions": [x.text for x in lines], "problems": f.get("problems") or [],
             "scenes": list(dict.fromkeys(x.win for x in lines)), "voice": bool(clips), "intro": bool(intro_clip), "style": "v3", "face": bool(faces),
             "maps_rank": m.get("rank"), "maps_seen": m.get("seen"), "maps_query": m.get("query"), "issues": [i.sentence for i in f["issues"]], "drawn": res["drawn"]}
 
