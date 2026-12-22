@@ -177,6 +177,26 @@ NEW_PAGE_JS = r"""() => { const o = {}; const add = (k, s) => { const e = docume
   add('areas', '#areas'); add('photos', '.photos'); add('faq', '#faq'); add('quote', '#reviews blockquote, .book li p'); add('week', '.week, .doorsign'); o.height = document.documentElement.scrollHeight; return o; }"""
 
 
+async def draw_maps(page, secs: float = 9) -> None:
+    """A Google map inside a page is still empty when the whole page is photographed. So every map is given time to
+    draw, photographed on its own and put back as a picture."""
+    import base64
+
+    for el in await page.query_selector_all("iframe[src*='google.com/maps']"):
+        try:
+            await el.scroll_into_view_if_needed(timeout=4000)
+            frame = await el.content_frame()
+            if frame is None or not await el.is_visible():
+                continue
+            await frame.wait_for_function("() => document.querySelectorAll('canvas, img[src*=\"/vt\"]').length > 0", timeout=secs * 1000)
+            await page.wait_for_timeout(1800)                        # names and roads come a moment after the first tiles
+            data = base64.b64encode(await el.screenshot(type="jpeg", quality=86)).decode()
+            await el.evaluate("""(f, d) => { const i = new Image(); i.src = 'data:image/jpeg;base64,' + d; i.className = f.className;
+              const r = f.getBoundingClientRect(); i.style.cssText = `display:block;width:${r.width}px;height:${r.height}px;object-fit:cover`; f.replaceWith(i); }""", data)
+        except Exception as exc:                   # noqa: BLE001 - no internet: the page shows its own background there
+            log.info("map not drawn", extra={"data": {"error": str(exc)[:120]}})
+
+
 async def new_page(browser, url: str, out: Path) -> dict[str, Any] | None:
     """The new design: the whole page on a computer, and on a phone (first screens with the call bar)."""
     try:
@@ -185,7 +205,9 @@ async def new_page(browser, url: str, out: Path) -> dict[str, Any] | None:
         await page.goto(url, wait_until="load", timeout=30000)
         await page.add_style_tag(content=".concept,.callbar{display:none!important}")
         await page.evaluate("async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { scrollTo(0, y); await new Promise(r => setTimeout(r, 90)); } scrollTo(0, 0); }")   # wake up lazy pictures and the map
-        await page.wait_for_timeout(2200)
+        await draw_maps(page)
+        await page.evaluate("() => scrollTo(0, 0)")
+        await page.wait_for_timeout(500)
         boxes = await page.evaluate(NEW_PAGE_JS)
         h = int(min(9000, boxes["height"]))
         await page.screenshot(path=str(out / "newpage.jpg"), type="jpeg", quality=84, full_page=True, clip={"x": 0, "y": 0, "width": VIEW["width"], "height": h})

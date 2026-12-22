@@ -164,3 +164,12 @@ def test_builder_uses_the_study_and_the_listing(settings, tmp_path):
     page = open(out["path"], encoding="utf-8").read()
     assert out["design"] == "Door hanger" and out["rivals"] == 3 and "First Plumbing" in page and "3 of 3" in page
     assert "Your offer here" in page                                                                # an honest gap to fill, not an invented discount
+
+
+def test_a_section_in_a_closed_menu_or_as_questions_counts_too():
+    """The video says "I couldn't see ... on your homepage", so a miss has to be a real miss."""
+    page = {"text": "We fix pipes. Fast Turnaround, Working Within Your Schedule", "links": [{"t": "Coupons", "h": "/coupons"}, {"t": "Our Reviews", "h": "/r"}],
+            "headings": ["How much does a plumber cost?", "Do you work on Sundays?", "Can I pay by card?"]}
+    d = sections.detect(page)
+    assert d["coupons"]["has"] and d["reviews"]["has"] and d["faq"]["has"] and d["same_day"]["has"]
+    assert not d["financing"]["has"] and not d["guarantee"]["has"] and not sections.detect({**page, "headings": ["Need a plumber?"]})["faq"]["has"]

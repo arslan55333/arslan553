@@ -74,6 +74,16 @@ def test_rivals_are_counted_exactly():
     assert "financing: 3 of 5" in [n for x in lines for n in x.notes]
 
 
+def test_missing_parts_are_named_only_when_most_of_the_others_have_them():
+    row = lambda k, c: {"key": k, "count": c, "label": k, "mine": False}                             # noqa: E731
+    f = facts(study={"n": 4, "counts": [], "missing": [row("faq", 3), row("reviews", 4), row("emergency_247", 4), row("coupons", 2), row("schema", 4)]},
+              site={"desktop": "d.jpg", "desktop_h": 3000, "boxes": {}}, issues=[Issue("reviews", "None of your reviews are there.", "none", "120 reviews")])
+    text = " ".join(x.text for x in video_v3.script(f))
+    assert "I also couldn't see whether you come out at night or answers to the common questions on your homepage. Most of the others show that." in text
+    assert "special offer" not in text                                                               # 2 of 4 isn't "most", and the reviews were already said
+    assert "couldn't see" not in said(facts(study={"n": 4, "counts": [], "missing": []}, site={"desktop": "d.jpg", "desktop_h": 3000, "boxes": {}}))
+
+
 def test_website_problems_are_spoken_not_read_out():
     say = lambda k, s, b=None: video_v3.talk(k, s, facts(), b)                                       # noqa: E731
     assert "31 out of 100" in say("speed", "Google's own speed test gives it 31 out of 100 on phones and takes 9.4 seconds to show.") and "9.4 seconds" in say(
@@ -279,15 +289,15 @@ def test_wrong_stars_are_found_once_and_also_after_an_import(settings, session_f
     with session_factory() as s:
         assert s.query(Job).filter_by(kind="stars_check").one().params == {"ids": first}
 
-    async def check(ids):
-        async with service.HttpClient(settings.http, user_agent="t") as http:
-            svc = service.LeadService(settings, session_factory, http, None)
-            try:
-                return await svc.recheck_stars(ids)
-            finally:
-                await svc.aclose()
+    # the real job, with its progress lines in the same database (that once locked itself out)
+    from leadengine import jobs, workers_extra
 
-    assert asyncio.run(check(first)) == {"checked": 11, "corrected": 1}
+    runner = jobs.JobRunner(session_factory, workers_extra.make_extra_handlers(settings, session_factory))
+    assert asyncio.run(runner.run_once())
+    with session_factory() as s:
+        job = s.query(Job).filter_by(kind="stars_check").one()
+        assert job.status == "done" and job.result == {"checked": 11, "corrected": 1}, job.error
+        assert any("309 reviews was wrong, it has none" in x for x in job.progress)
     with session_factory() as s:
         assert len(service.copied_stars(s)) == 2          # the rest of the 14; the failed one waits a day
         assert s.query(Enrichment).filter_by(kind="stars_checked").count() == 12

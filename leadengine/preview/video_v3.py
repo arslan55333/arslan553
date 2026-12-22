@@ -101,6 +101,10 @@ SAY = {      # section -> how you'd say it when you've just seen it on a homepag
 NOTE = {"reviews": "reviews on the page", "coupons": "an offer or coupon", "financing": "financing", "online_booking": "book online", "emergency_247": "24/7 service",
         "free_estimate": "free estimate", "guarantee": "guarantee", "licensed_insured": "licensed & insured", "same_day": "same-day visit", "faq": "FAQ",
         "service_areas": "towns they cover", "trust_badges": "trust badges", "chat": "chat", "video": "video", "family_owned": "family owned", "years": "years in business"}
+MISSED = {   # section -> how you'd say that you couldn't find it on their homepage
+    "reviews": "your reviews", "online_booking": "a way to book online", "financing": "whether people can pay monthly", "coupons": "any special offer",
+    "emergency_247": "whether you come out at night", "free_estimate": "whether the estimate is free", "guarantee": "any guarantee", "service_areas": "which towns you cover",
+    "licensed_insured": "that you're licensed and insured", "faq": "answers to the common questions"}
 ORDER = ["reviews", "online_booking", "financing", "coupons", "emergency_247", "free_estimate", "guarantee", "service_areas", "licensed_insured", "same_day", "faq", "trust_badges", "chat"]
 
 
@@ -232,6 +236,12 @@ def script(f: dict[str, Any]) -> list[Line]:
                                   marks=[circle(b, k + 7, (20, 14), at=0.42)], flicks=2, badge=iss.badge or ""))
             else:
                 lines.append(Line(said, "site", scroll=min(260.0 * (k + 1), max(0, site["desktop_h"] - CH)), cursor=(840, 380), badge=iss.badge or "", flicks=2))
+        gone = [r["key"] for r in (study or {}).get("missing") or [] if r["key"] in MISSED and r["count"] * 2 > study["n"] and not any(r["key"] == i.key for i in f["issues"])]
+        gone = sorted(gone, key=ORDER.index)[:3]          # only what most of the others show and this homepage doesn't
+        if gone:
+            words = [MISSED[k] for k in gone]
+            lines.append(Line(f"I also couldn't see {words[0] if len(words) == 1 else ', '.join(words[:-1]) + ' or ' + words[-1]} on your homepage. Most of the others show that.", "site",
+                              scroll=max(0.0, min(site["desktop_h"] - CH, site["desktop_h"] * 0.6)), cursor=(820, 430), flicks=6, notes=[f"not on your page: {NOTE[k]}" for k in gone], pause=0.4))
         for iss in [i for i in f["issues"] if i.target in ("mobile", "speed")][:1]:
             if site.get("mobile"):
                 lines.append(Line(talk(iss.key, iss.sentence, f, iss.badge), "phone", cursor=(980, 420)))
@@ -244,14 +254,14 @@ def script(f: dict[str, Any]) -> list[Line]:
                           marks=[circle(nb["call"], 12, (10, 8), at=0.35)] if nb.get("call") and nb["call"]["w"] < 760 and nb["call"]["y"] + nb["call"]["h"] < CH else []))
         if nb.get("signs"):
             eg = [x for x in f.get("symptoms") or [] if " or " not in x and len(x.split()) <= 4]
-            lines.append(Line(f"Then the things people actually type into Google{', like ' + ' or '.join(eg[:2]) if len(eg) > 1 else ''}.", "new", scroll=y("signs", 40), cursor=(420, 360), flicks=3))
+            lines.append(Line(f"Then the problems people call about{', like ' + ' or '.join(eg[:2]) if len(eg) > 1 else ''}.", "new", scroll=y("signs", 40), cursor=(420, 360), flicks=3))
         if nb.get("quote") and mine:
             lines.append(Line(one("Your real Google reviews, word for word.", "These are your own reviews, straight from Google."), "new", scroll=y("reviews", 30), cursor=(700, 380), flicks=3))
         elif nb.get("services"):
             lines.append(Line("Everything you do, each with a line in plain English.", "new", scroll=y("services", 30), cursor=(640, 380), flicks=3))
         if nb.get("areas"):
-            lines.append(Line(f"And the towns around {city}, so Google knows where you work.", "new", scroll=y("areas", 40), cursor=(520, 340), flicks=3))
-        lines.append(Line("On a phone, the call button stays at the bottom the whole time.", "newphone", cursor=(430, 610), marks=[circle({"x": 132, "y": 632, "w": 282, "h": 46}, 11, (12, 8), at=0.45, layer="screen")] if new.get("bar") else []))
+            lines.append(Line(f"And the towns around {city}, so people there know you come to them.", "new", scroll=y("areas", 40), cursor=(520, 340), flicks=3))
+        lines.append(Line("On a phone, the call button stays at the bottom the whole time.", "newphone", cursor=(822, 596), marks=[circle({"x": 499, "y": 634, "w": 282, "h": 46}, 11, (12, 8), at=0.45, layer="screen")] if new.get("bar") else []))
     lines.append(Line(one("That's it. It's free to look at, no strings. If you'd like to have it, just reply to my email.",
                           "That's all I wanted to show you. If you like it, reply to my email and I'll send you the link.") if new else
                       "That's what I saw. If you'd like a hand with any of it, just reply to my email.", "bye", pause=1.6))
@@ -341,6 +351,7 @@ def loudness(track: Path, step: float = 0.05) -> list[int]:
 
 
 # ── the stage ───────────────────────────────────────────────────────
+PHONE_BAR = "<div class='tb'>Phone view <i>390</i> x <i>844</i> 75%</div>"          # like the phone mode of a browser
 CSS = """
 *{box-sizing:border-box;margin:0;padding:0}html,body{width:1280px;height:720px;overflow:hidden;background:#fff;font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 #chrome{position:absolute;inset:0 0 auto 0;height:64px;background:#dfe4ea;z-index:6}
@@ -352,8 +363,8 @@ CSS = """
 .pg svg,#feed svg,#scr{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}.mk{fill:none;stroke:#e5261f;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;opacity:.92}
 #feed{position:absolute;overflow:hidden;background:#fff}#feed>div{position:absolute;left:0;top:0}#type{position:absolute;background:#fff;font-size:15px;line-height:24px;color:#1f1f1f;white-space:pre}
 #dim{position:absolute;inset:64px 0 0 0;background:#0e1a26;opacity:0;z-index:3}
-.ph{position:absolute;left:120px;top:14px;width:306px;height:628px;border-radius:44px;background:#10181f;padding:12px;box-shadow:0 26px 60px rgba(10,22,34,.4)}.ph>div{position:relative;width:282px;height:604px;border-radius:33px;overflow:hidden;background:#fff}.ph img{position:absolute;left:0;top:0;width:282px}.ph .bar{top:auto;bottom:0}
-.pt{position:absolute;left:500px;top:180px;width:660px;color:#12202b}.pt b{display:block;font-size:46px;line-height:1.1;font-weight:700;letter-spacing:-.02em}.pt span{display:block;margin-top:16px;font-size:22px;color:#4c5a66}
+.dev{position:absolute;inset:0;background:#dfe3e8}.dev .tb{position:absolute;left:0;right:0;top:0;height:31px;background:#f4f6f8;border-bottom:1px solid #cdd4db;display:flex;align-items:center;justify-content:center;gap:22px;font-size:13px;color:#3a4651}.dev .tb i{font-style:normal;border:1px solid #cdd4db;border-radius:4px;background:#fff;padding:2px 12px}
+.ph{position:absolute;left:487px;top:39px;width:306px;height:604px;border-radius:44px;background:#10181f;padding:12px;box-shadow:0 18px 44px rgba(10,22,34,.3)}.ph>div{position:relative;width:282px;height:580px;border-radius:33px;overflow:hidden;background:#fff}.ph img{position:absolute;left:0;top:0;width:282px}.ph .bar{top:auto;bottom:0}
 #notes{position:absolute;right:46px;top:112px;width:400px;background:#fffdf2;border-radius:8px;box-shadow:0 18px 50px rgba(10,22,34,.35);z-index:7;visibility:hidden;overflow:hidden}#notes h4{font-size:13px;font-weight:600;background:#f3e9b8;padding:7px 14px;color:#4d4520}#notes ul{list-style:none;padding:12px 18px 18px;font-size:22px;line-height:1.75;color:#1d2730;min-height:120px}
 #badge{position:absolute;left:46px;bottom:96px;background:#111c26;color:#fff;font-size:21px;font-weight:600;padding:12px 18px;border-radius:9px;z-index:7;opacity:0;max-width:760px}
 #cur{position:absolute;width:27px;height:27px;z-index:9;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}#rip{position:absolute;width:44px;height:44px;border-radius:50%;border:3px solid #2563eb;z-index:8;opacity:0}
@@ -383,7 +394,7 @@ window.__seek = t => {
   $('cam').style.transform = `translate(${ox.toFixed(2)}px,${oy.toFixed(2)}px) scale(${z.toFixed(4)})`; sig.push(ox.toFixed(1), oy.toFixed(1), z.toFixed(3), sc.toFixed(1));
   const pg = document.querySelector('#w-' + base + '>.pg'); if (pg && win !== 'maps') pg.style.transform = `translateY(${(-sc).toFixed(1)}px)`;
   if (win === 'maps' && FEED) $('list').style.transform = `translateY(${(-sc).toFixed(1)}px)`;
-  if (win === 'newphone' || win === 'phone') { const im = $('i-' + win); im.style.top = -mix(0, Math.min(win === 'phone' ? 260 : 760, Math.max(0, im.offsetHeight - 604)), E((u - .5) / (dur - .7))) + 'px'; sig.push(im.style.top); }
+  if (win === 'newphone' || win === 'phone') { const im = $('i-' + win); im.style.top = -mix(0, Math.min(win === 'phone' ? 260 : 760, Math.max(0, im.offsetHeight - 580)), E((u - .5) / (dur - .7))) + 'px'; sig.push(im.style.top); }
   // typing the search
   const ty = $('type'); if (ty) { const full = L[0].typed, n = i === 0 ? Math.floor(Math.max(0, u - .5) / .055) : 999; ty.style.visibility = i === 0 && n < full.length ? 'visible' : 'hidden'; if (n < full.length) { ty.textContent = full.slice(0, n) + (Math.floor(u * 2) % 2 ? '|' : ''); sig.push(ty.textContent); } const v = $('veil'); v.style.opacity = i === 0 ? 1 - E((u - .75 - full.length * .055) / .25) : 0; sig.push(v.style.opacity); }
   // pen marks
@@ -399,7 +410,7 @@ window.__seek = t => {
   const bo = s.badge ? E((u - dur * .5) / .35) : 0; $('badge').textContent = s.badge; $('badge').style.opacity = bo; sig.push(bo.toFixed(2));
   if (win === 'bye') { const p = E(u / .5); document.querySelector('#w-bye .card').style.opacity = p; sig.push(p.toFixed(2)); }
   // captions, a few words at a time
-  const c = s.caps.findLast(x => t >= x[0]) || s.caps[0], cap = $('cap'); if (cap.textContent !== c[1]) cap.textContent = c[1]; cap.style.opacity = u < .02 && !same ? 0 : 1; cap.style.left = /phone/.test(win) ? '830px' : '50%'; sig.push(c[1]);
+  const c = s.caps.findLast(x => t >= x[0]) || s.caps[0], cap = $('cap'); if (cap.textContent !== c[1]) cap.textContent = c[1]; cap.style.opacity = u < .02 && !same ? 0 : 1; const beside = /phone/.test(win); cap.style.left = beside ? '1036px' : '50%'; cap.style.width = beside ? 'max-content' : ''; cap.style.maxWidth = beside ? '430px' : ''; cap.style.bottom = beside ? '64px' : ''; sig.push(c[1]);
   if (FACE.n) { const lv = LV[Math.floor(t / .05)] || 0, k = FACE.n > 1 ? (f => f < FACE.n ? f : 2 * FACE.n - 2 - f)(Math.floor(t * 10) % Math.max(1, 2 * FACE.n - 2)) : 0; const f = 'face' + String(k).padStart(3, '0') + '.jpg'; if ($('fi').getAttribute('src') !== f) $('fi').src = f; $('face').style.boxShadow = `0 0 0 ${(2 + lv * .9).toFixed(1)}px rgba(37,99,235,.55),0 10px 26px rgba(8,18,28,.4)`; sig.push(k, lv); }
   const S = sig.join('~'), changed = S !== last; last = S; return changed;
 };
@@ -465,11 +476,11 @@ def stage(f: dict[str, Any], lines: list[Line], talks: list[float], levels: list
     if site:
         secure = str(site.get("final_url") or site.get("url") or "").startswith("https://")
         add("site", f.get("domain") or short, f.get("domain") or "", f"<div class='pg'><img src='{site.get('desktop')}' width='1280'>{svg('site')}</div>", secure=secure)
-        add("phone", "", f.get("domain") or "", f"<div class='ph'><div><img id='i-phone' src='{site.get('mobile')}'></div></div><div class='pt'><b>Your site on a phone</b><span>Most people look for {e(_an(f['noun']))} on their phone.</span></div>", tab="site", secure=secure)
+        add("phone", "", f.get("domain") or "", f"<div class='dev'>{PHONE_BAR}<div class='ph'><div><img id='i-phone' src='{site.get('mobile')}'></div></div></div>", tab="site", secure=secure)
     if new:
         add("new", f"New homepage for {short}", "new homepage - design preview", f"<div class='pg'><img src='newpage.jpg' width='1280'>{svg('new')}</div>")
-        add("newphone", "", "new homepage - design preview", "<div class='ph'><div><img id='i-newphone' src='newphone.jpg'>" + ("<img class='bar' src='newbar.png'>" if new.get("bar") else "")
-            + f"</div></div><div class='pt'><b>{e(short)}, on a phone</b><span>Call button always in reach.</span></div>", tab="new")
+        add("newphone", "", "new homepage - design preview", f"<div class='dev'>{PHONE_BAR}<div class='ph'><div><img id='i-newphone' src='newphone.jpg'>" + ("<img class='bar' src='newbar.png'>" if new.get("bar") else "")
+            + "</div></div></div>", tab="new")
     back = "newpage.jpg" if new else "listing.jpg" if f.get("listing") else "maps.jpg" if maps else None
     who = " | ".join(x for x in (f.get("sender"), f.get("agency")) if x)
     wins["bye"] = {"url": "", "tab": "new"}

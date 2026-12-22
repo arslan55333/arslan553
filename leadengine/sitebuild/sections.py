@@ -90,8 +90,10 @@ RULES: dict[str, tuple[re.Pattern[str], ...]] = {
                      r"comfort club|priority (plan|club)|protection plans?)\b"),),
     "careers": (R(r"\bcareers?\b|\bwe'?re hiring\b|\bjoin our team\b|\bnow hiring\b"),),
     "commercial": (R(r"\bcommercial\b"),),
-    "same_day": (R(r"\bsame[- ]day\b|\bfast response\b|\bon[- ]time\b|\bquick response\b|\bwithin (an|1|one|the) hours?\b"),),
+    "same_day": (R(r"\bsame[- ]day\b|\b(fast|quick|rapid|prompt) (response|turnaround|service|arrival)\b|\bon[- ]time\b|\bwithin (an|1|one|the) hours?\b|"
+                   r"\b(in|under|within|than) \d{2} minutes\b|\bminutes or less\b"),),
 }
+IN_MENU = {"reviews", "faq", "financing", "coupons", "service_areas", "guarantee", "membership", "careers", "about", "gallery"}
 WIDGETS = {
     "reviews": R(r"birdeye|podium|elfsight|trustindex|nicejob|reviewsonmywebsite|grade\.us|embedsocial|"
                  r"reviewability|trustmary|sociablekit|widget\.reviews|google.*review"),
@@ -165,14 +167,18 @@ def detect(page: dict[str, Any] | None, trade: str = "plumber") -> dict[str, dic
     def put(key: str, ev: str | None) -> None:
         out[key] = {"has": bool(ev), "ev": (ev or "")[:120]}
 
+    menu = " | ".join(str(x.get("t", "")) for x in links)            # also what sits in a closed menu ("Coupons", "FAQ")
     for key, pats in RULES.items():
         ev = None
         for p in pats:
-            ev = _first(p, text) or (_first(p, alts) if key in ("trust_badges", "licensed_insured", "rating") else None)
+            ev = (_first(p, text) or (_first(p, alts) if key in ("trust_badges", "licensed_insured", "rating") else None)
+                  or (_first(p, menu) if key in IN_MENU else None))
             if ev:
                 break
         put(key, ev)
     heads = " | ".join(page.get("headings") or []) + " | " + " | ".join(str(x.get("t", "")) for x in links)
+    if not out["faq"]["has"] and sum(str(h).strip().endswith("?") for h in page.get("headings") or []) >= 3:
+        put("faq", next(h for h in page["headings"] if str(h).strip().endswith("?")))
     if not out["team"]["has"]:
         put("team", _first(R(r"(?:^|\| )\s*(our|the) (team|technicians|plumbers|staff|crew)\s*(?:\||$)"), heads))
     lic = re.search(r"\b(?:lic(?:ense)?\.?\s*(?:no\.?|#|number)?\s*:?\s*#?\s*[A-Z]{0,5}[- ]?\d{3,}|(?:RMP|MPL|TACL[AB]?|ROC|CSLB)\s*#?\s*[A-Z]?-?\d{3,})",

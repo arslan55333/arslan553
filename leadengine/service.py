@@ -1212,10 +1212,11 @@ class LeadService:
                     b.rating, b.review_count = None, 0
                 elif got.get("rating") and got.get("review_count"):
                     b.rating, b.review_count = got["rating"], got["review_count"]
-                if (b.rating, b.review_count) != before and abs((b.review_count or 0) - (before[1] or 0)) > 3:
-                    fixed.append(bid)
-                    say(f"  {name}: {before[1]} reviews was wrong, it has {b.review_count or 'none'}")
+                now = (b.rating, b.review_count)
                 s.commit()
+            if now != before and abs((now[1] or 0) - (before[1] or 0)) > 3:      # say it after the commit: the progress line
+                fixed.append(bid)                                                 # is written to the same database
+                say(f"  {name}: {before[1]} reviews was wrong, it has {now[1] or 'none'}")
         if fixed:
             self.rescore(fixed)
         say(f"Checked {checked} listings, corrected {len(fixed)}")
