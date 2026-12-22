@@ -2,7 +2,8 @@
 
 ## Current Status
 - Current phase: **all phases (0–10) + Rounds 2–5 built and self-tested**. Remaining: owner's live runs on a real PC/network (see "Next Steps").
-- Latest: Elite Phase 7 (21 Dec 2026, branch `claude/phase-7-global`, built on Phase 4): UK / Canada / Australia / Germany, personal page per lead, night check, owner sources, daily backup.
+- Latest: Elite Phase 8 (22 Dec 2026, branch `claude/phase-8-sites-video`, built on Phase 7): detailed landing pages in 8 designs, study of the top businesses' homepages, video v3 with voice, action bar on the lead page, wrong-stars fix.
+- Before: Elite Phase 7 (21 Dec 2026, branch `claude/phase-7-global`, built on Phase 4): UK / Canada / Australia / Germany, personal page per lead, night check, owner sources, daily backup.
 - Before: Elite Phase 4 (21 Dec 2026, branch `claude/phase-4-video-v2`, built on Phase 5): video audit v2 + website bot-check fix.
 - Before: Elite Phase 5 (21 Dec 2026, branch `claude/phase-5-citations`): Citation Engine v2 + Citation Bank — see PROJECT_STATUS.md.
 - Before: Elite Phase 3 (21 Dec 2026, branch `claude/phase-3-rank-matrix`): Rank Matrix + Underdog.
@@ -56,6 +57,18 @@
 - [x] Phase 10 — Hardening & polish (self-tested; CI on Linux + Windows)
 
 ## Phase Log (newest first)
+### Elite Phase 8 — Landing pages + human-like video (2026-12-22, branch `claude/phase-8-sites-video`)
+His test of Phase 7: preview too basic and always the same look; video 20 s with only a name and a phone; buttons too far down.
+| Part | Where | State |
+|---|---|---|
+| Real data: 50 plumber homepages (Katy/Houston, New York) opened and counted | `leadengine/sitebuild/sections.py`, `docs/research-plumber-homepages.md` | ✅ |
+| 8 designs, 16 trade packs, fonts/icons bundled, brand color from the logo | `leadengine/sitebuild/` (designs, model, packs, templates, styles) | ✅ |
+| Rivals' homepages compared per lead (free, kept 30 days) | `leadengine/sitebuild/study.py` | ✅ |
+| Hours, photos, reviews read from the listing before building | `service.preview_facts` | ✅ |
+| Video v3: real Maps search, listing, rivals, their site, new page; free natural voice; face window | `preview/video_v3.py`, `preview/screens.py`, `media/kokoro.py` | ✅ |
+| Lead page: action bar on top, design picker with pictures | `simple_lead.html`, `scripts/build_design_thumbs.py` | ✅ |
+| Bug: a listing without reviews got the stars of a business from "People also search for"; one-time repair job `stars_check` | `providers/playwright_maps.py`, `service.recheck_stars` | ✅ |
+
 ### Elite Phase 7 — Other countries + personal page per lead (2026-12-21, branch `claude/phase-7-global`)
 
 | What | Proof |

@@ -1170,10 +1170,14 @@ class LeadService:
                 if have.get("v", 1) >= 2:
                     with self._sf() as s:
                         biz = s.get(Business, bid)
+                        before = (biz.rating, biz.review_count)
                         apply_activity(biz, have)
+                        changed = (biz.rating, biz.review_count) != before
                         Repository(s).set_enrichment(bid, "maps_activity", have, source="playwright",
                                                      ttl_days=self.settings.ttl("activity"))
                         s.commit()
+                    if changed:                        # the score and its reasons quote the review count
+                        self.rescore([bid])
             if study is None and self.settings.section("preview").get("study_rivals", True):
                 say(f"  {name}: looking at the homepages of the top businesses nearby"
                     + (" and their own" if has_site else ""))
@@ -1184,6 +1188,34 @@ class LeadService:
                 except Exception as exc:
                     log.warning("rival study failed", extra={"data": {"name": name, "error": str(exc)[:150]}})
                     say("    could not open them this time - using the usual sections")
+
+    async def recheck_stars(self, ids: list[int] | None = None, say=lambda m: None) -> dict[str, int]:
+        """Read stars and review count again from each business's own listing (free) and put wrong ones right."""
+        with self._sf() as s:
+            todo = [(b.id, b.name, b.google_maps_url) for i in (ids or copied_stars(s)) if (b := s.get(Business, i)) and b.google_maps_url]
+        provider, fixed, checked = self._ready("playwright"), [], 0
+        for bid, name, url in todo:
+            try:
+                got = await provider.place_details(url, reviews=False)
+            except Exception as exc:
+                log.warning("stars check failed", extra={"data": {"name": name, "error": str(exc)[:120]}})
+                continue
+            checked += 1
+            with self._sf() as s:
+                b = s.get(Business, bid)
+                before = (b.rating, b.review_count)
+                if got.get("no_reviews"):
+                    b.rating, b.review_count = None, 0
+                elif got.get("rating") and got.get("review_count"):
+                    b.rating, b.review_count = got["rating"], got["review_count"]
+                if (b.rating, b.review_count) != before and abs((b.review_count or 0) - (before[1] or 0)) > 3:
+                    fixed.append(bid)
+                    say(f"  {name}: {before[1]} reviews was wrong, it has {b.review_count or 'none'}")
+                s.commit()
+        if fixed:
+            self.rescore(fixed)
+        say(f"Checked {checked} listings, corrected {len(fixed)}")
+        return {"checked": checked, "corrected": len(fixed)}
 
     async def _publish_pending(self, rows: list[dict], kind: str, say) -> None:
         """hosting = "single": everything built in this run goes up in ONE upload (one deploy, not one per lead)."""
@@ -2592,6 +2624,23 @@ def fill_location(biz: Business) -> bool:
     biz.city = biz.city or z.city
     biz.state = biz.state or z.state
     return True
+
+
+def copied_stars(session: Session, limit: int = 60) -> list[int]:
+    """Leads whose stars and review count equal another business's in the same search. Until 22 Dec 2026 a listing
+    without reviews could get the stars of a business from "People also search for"; these need a second look."""
+    from collections import defaultdict
+
+    from sqlalchemy import select
+
+    from leadengine.db.models import SearchResult
+
+    same: dict[tuple, set[int]] = defaultdict(set)
+    for sid, bid, rating, count in session.execute(
+            select(SearchResult.search_id, Business.id, Business.rating, Business.review_count)
+            .join(Business, Business.id == SearchResult.business_id).where(Business.review_count > 5, Business.google_maps_url.is_not(None))):
+        same[(sid, rating, count)].add(bid)
+    return sorted({i for ids in same.values() if len(ids) > 1 for i in ids})[:limit]
 
 
 def recent_designs(session: Session, bid: int, limit: int = 7) -> list[str]:

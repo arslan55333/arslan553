@@ -82,6 +82,14 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
             await browser.close()
             await pw.stop()
 
+    async def stars_check(ctx: JobContext) -> dict[str, Any]:
+        async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
+            service = LeadService(settings, sf, http, CreditTracker(sf, settings))
+            try:
+                return await service.recheck_stars(ctx.params.get("ids"), say=ctx.log)
+            finally:
+                await service.aclose()
+
     async def video(ctx: JobContext) -> dict[str, Any]:
         from leadengine.db.repo import Repository
         from leadengine.preview.video import build_videos, video_style
@@ -131,5 +139,5 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
         return {"rescored": len(rows)}
 
     return {"rescore": rescore, "replies": replies, "signals": signals, "mailwizz": mailwizz, "deliverability": deliverability,
-            "accuracy": accuracy, "owners": owners, "ai_visibility": ai_visibility, "video": video, "personal": personal, "owner_more": owner_more,
+            "accuracy": accuracy, "owners": owners, "ai_visibility": ai_visibility, "video": video, "stars_check": stars_check, "personal": personal, "owner_more": owner_more,
             "client_reports": client_reports, "learn": learn, "keywords": keywords}

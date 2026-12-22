@@ -159,6 +159,23 @@ def background_loops(settings, sf) -> list:
 
     loops = []
 
+    async def stars_once():                       # Phase 8: put right the stars an older version copied from a neighbour
+        from leadengine.service import copied_stars
+
+        done = settings.root / "data" / ".stars_checked"
+        try:
+            if not done.exists():
+                with sf() as s:
+                    todo = copied_stars(s)
+                if todo:
+                    queue_once("stars_check", {"ids": todo})
+                done.parent.mkdir(parents=True, exist_ok=True)
+                done.write_text("22 Dec 2026 fix")
+        except Exception as exc:  # noqa: BLE001 - a repair must never stop the tool
+            from leadengine.log import get_logger
+            get_logger("stars").warning("stars check not started", extra={"data": {"error": str(exc)[:200]}})
+    loops.append(stars_once)
+
     async def backup_loop():                      # Phase 7: one backup a day while the tool is open
         from leadengine.backup import backup_due, make_backup
         while True:

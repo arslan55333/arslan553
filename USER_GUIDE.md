@@ -640,14 +640,8 @@ Open any lead. Click **★ Full audit** at the top to run every check at once, o
 - **What it shows:** a dashboard card and a leads filter for businesses with few reviews and no website, or a website
   under a year old. New owners say yes to a first website most easily.
 
-### Pro landing page (preview)
-- **What you get:** **Build preview** now makes a full premium page by default.
-- **What's on it:**
-  - their real services, towns, year founded, license, offers and best Google reviews;
-  - a quote form above the fold and a sticky call bar on phones;
-  - a map and FAQ, plus SEO schema.
-- **What's improved?** (button in the top bar): shows the owner their current site score and mobile speed, and what
-  this page fixes. The three simple styles are still in the menu.
+### Website design (preview)
+See section 4: eight designs, built from the lead's own listing and from what the top businesses nearby show.
 
 > **Urdu:** Lead page par **★ Full audit** dabao. Reviews, citations, poori website, competitors, paisa, sab ek
 > saath check ho jata hai. Phir **Build preview** (pro page) aur **Build audit report** banao. Email draft khud in
@@ -679,44 +673,61 @@ Open any lead. Click **★ Full audit** at the top to run every check at once, o
 
 Porkbun (free API key + secret, ⚙ Settings) is optional: it only tells you if a dropped domain can be bought.
 
-## 4. Build a preview website for a lead
+## 4. 🎨 Website design for a lead (Phase 8)
 
-On the lead page click **Build preview** (or `python -m leadengine preview --label hot --limit 10`).
+Open a lead. The bar at the top (it stays there while you scroll) has everything you can make:
+**Website design**, **Video**, **Personal page**.
 
-You get a modern one-page site made for that business, with a desktop and phone screenshot.
+- **Make it** builds the page. The tool picks a design that suits the business and is different from the last leads.
+- **Choose design** shows all eight as pictures. Click one and the page is made in it:
+  Work order, Van livery, Neighbor, House plan, Shop sign, Calm, Day and night, Door hanger.
+- **Open** shows the finished page.
 
-- It is clearly marked as a *concept* and is hidden from Google.
-- Tick **Publish** (needs `NETLIFY_TOKEN`) to get a link you can put in the email.
+**What happens before it builds (all free, about 20-40 seconds):**
+1. It opens the lead's Google listing and reads opening hours, photos, stars and reviews.
+2. It opens the homepages of the top 5 businesses nearby in the same trade and notes what they show
+   (24/7, financing, reviews, coupons, online booking ...). You see the table on the lead page:
+   "What the top 5 businesses show on their homepage".
+3. If the lead has a website, it reads that too (logo, colors, license number, "since 2000", offers).
 
-> **Urdu:** Ye business ki asli website nahi. Upar banner likha hota hai ke ye aap ki agency ka
-> "preview concept" hai, taake koi dhoka na ho.
+**What is on the page (12 to 15 sections):** headline with the phone number, facts strip, "what's wrong?" picker,
+services, photos, how it works, reviews, about, towns on a map, opening hours, tips, questions, request form, footer.
+There are written texts for 16 trades. Other trades get a general version with the services from their listing.
+
+**Only true things:** license, "since", offers, stars and reviews appear only when the listing or their website shows
+them. The yellow button "Why this page looks like this" tells the owner what we compared and what to confirm.
+
+**AI text (optional):** off by default. With an AI key in Settings → Keys, "Choose design" shows a tick box
+"Let AI rewrite the text for this business".
+
+> **Urdu:** Har lead ka page alag design mein banta hai. Page par license, saal, offers aur reviews sirf tab aate hain
+> jab wo sach mein un ki listing ya website par hon.
 
 ---
 
-## 4b. 🎬 Video audit v2 (Phase 4)
+## 4b. 🎬 Video that looks like a person recorded it (Phase 8)
 
-A short personal video for one lead, like a Loom screen recording (1280×720, about 35–75 seconds):
+Press **Video → Make it**. It takes about 2-4 minutes and gives a 60-110 second video with a voice:
 
-1. **Title:** “Hi Mike - I made this quick video for Bob's Plumbing.” (Your own 5–10 s intro clip plays first if you
-   uploaded one in Settings → Video settings.)
-2. **Google Maps:** if the lead has a Rank Matrix, the clearest search where a *smaller* competitor (fewer reviews)
-   shows above them - “They have 13 reviews. You have 145.”
-3. **Their website** in a browser frame: a cursor moves, a red hand-drawn circle goes round each problem, one sentence
-   each. Only the 4–5 biggest problems, and only problems that are really on the page: the video checks the live page
-   first (it never says “no tap-to-call” when the page has one).
-4. **Phone / speed** (when the site is not made for phones or Google's speed test is low).
-5. **Your free new design** on a phone (build the preview first).
-6. **Soft ending:** “No pressure at all - if it's useful, just reply to my email.”
+1. The real Google Maps search a customer would do ("plumber in Katy, TX"), typed letter by letter.
+2. The list scrolls to the lead ("You're here, at number 15"), or says honestly that it isn't in the results.
+3. The first business in the list, with real review numbers next to the lead's.
+4. The lead's own listing: stars, no website button, "Claim this business", a street photo instead of their work.
+5. The websites at the top, and how many of the five show reviews, financing, online booking and so on.
+6. Their own website with the real problems circled by hand (when they have one).
+7. The new design on a computer and on a phone. Then "just reply to my email".
 
-You also get **thumb.gif** - a 3-second moving picture with a play button. On the lead page open
-**Email code for this video** and paste it into an HTML email (for example in MailWizz): people see the moving picture
-and a click opens the video page. Views of the page are counted like the preview.
+If the lead has no page yet, the tool makes the page first. The video says nothing that wasn't looked up.
 
-Settings → Video settings → **Style**: *New* (this video) or *Old* (the 60-second phone recording).
-**Smoothness**: 20 frames a second, or 15 on a slow laptop. Everything is free (it runs on your computer).
+**Settings → Video settings:**
+- **Voice:** listen to the samples and pick one. It is free and runs on your computer (one download, 120-350 MB).
+- **Your face in the corner:** a picture, or a 5-9 second clip of you looking at the screen.
+- **Your own intro:** a 5-10 second clip that plays first.
 
-> **Urdu:** Video sirf wohi baat kehti hai jo sach mein page par hai. Agar website achi hai to video ka zor Google Maps
-> par hota hai (chota competitor aap se upar).
+You also get **thumb.gif**, a moving picture with a play button. Open **Email code for this video** on the lead page
+and paste it into an HTML email (for example in MailWizz).
+
+> **Urdu:** Pehli dafa awaz download hogi, is liye pehli video mein thora waqt zyada lagega.
 
 ---
 

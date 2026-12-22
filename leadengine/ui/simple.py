@@ -217,7 +217,7 @@ JOB_WORDS = {"preview": "Making the website design", "outreach": "Writing the em
              "enrich": "Checking the lead (emails, website, Google Ads)", "send": "Sending emails",
              "discover": "Finding businesses", "replies": "Checking for replies", "mailwizz": "Talking to MailWizz",
              "audit": "Building the audit report", "video": "Making the video", "personal": "Building the personal page", "owner_more": "Looking for the owner's name",
-             "rank_matrix": "Searching Google Maps for the Rank Matrix"}
+             "rank_matrix": "Searching Google Maps for the Rank Matrix", "stars_check": "Checking star ratings again"}
 
 
 def register(app, ctx: dict[str, Any]) -> None:

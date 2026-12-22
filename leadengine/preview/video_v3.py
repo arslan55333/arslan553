@@ -86,6 +86,12 @@ def underline(b: dict[str, float], seed: int, at: float = 0.4, layer: str = "pag
     return {"d": "M" + " L".join(f"{x:.1f},{v:.1f}" for x, v in pts), "len": round(b["w"] + 14, 1), "at": at, "layer": layer}
 
 
+def name_box(card: dict[str, Any]) -> dict[str, float]:
+    """The name and the stars of one result in the list (the whole card is too big to circle nicely)."""
+    b, st = card["box"], card.get("stars_box")
+    return {"x": 22, "y": b["y"] + 12, "w": 214, "h": (st["y"] + st["h"] - b["y"] - 12) if st else 46}
+
+
 SAY = {      # section -> how you'd say it when you've just seen it on a homepage
     "reviews": "show their reviews", "coupons": "have an offer on the front page", "financing": "offer financing", "online_booking": "let people book online",
     "emergency_247": "say they come out day and night", "free_estimate": "offer a free estimate", "guarantee": "promise a guarantee",
@@ -150,11 +156,11 @@ def script(f: dict[str, Any]) -> list[Line]:
             lines.append(Line(one(f"I had to scroll {'a while' if lead['rank'] > 9 else 'a little'}. You're here, at number {lead['rank']}.",
                                   f"So I'm scrolling, and here you are. Number {lead['rank']}."),
                               "maps", scroll=y, zoom=1.38, at=(290, 330), cursor=(fx + 330, fy + 230), flicks=min(6, 2 + lead["rank"] // 4),
-                              marks=[circle({**lead["box"], "x": 12, "w": 384}, 5, (2, -4), at=0.66, layer="list")]))
+                              marks=[circle(name_box(lead), 5, (14, 10), at=0.66, layer="list")]))
         elif lead:
             lines.append(Line(f"You're number {lead['rank']} in this search. That's a good spot, so this is about what happens after the click.",
                               "maps", scroll=max(0.0, lead["box"]["y"] - 60), zoom=1.3, at=(290, 260), cursor=(fx + 320, fy + 150),
-                              marks=[circle({**lead["box"], "x": 12, "w": 384}, 5, (2, -4), at=0.35, layer="list")]))
+                              marks=[circle(name_box(lead), 5, (14, 10), at=0.35, layer="list")]))
         elif maps["seen"] >= 10:
             lines.append(Line(one(f"I went through the first {maps['seen']} results, and {name} isn't one of them.",
                                   f"I kept scrolling, {maps['seen']} results in, and I still didn't find you."),

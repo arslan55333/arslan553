@@ -246,7 +246,7 @@ def register(app, ctx: dict[str, Any]) -> None:
         cfg = settings.section("video")
         return render(request, "video_settings.html", cfg=cfg, intro=intro_path(settings), face=face_path(settings),
                       style=video_style(cfg), voices=kokoro.VOICES, talk_ok=kokoro.installed(),
-                      talk_ready=kokoro.ready(settings.root, "small" if cfg.get("talk_model") == "small" else "full"),
+                      talk_ready=kokoro.ready(settings.root, kokoro.pick_size(settings.root, cfg.get("talk_model"))),
                       engine=tts.engine(), ffmpeg=bool(ffmpeg_exe()), ok=ok, error=error)
 
     @app.post("/settings/video")

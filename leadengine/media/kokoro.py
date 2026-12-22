@@ -37,6 +37,17 @@ def model_paths(root: Path, size: str = "full") -> tuple[Path, Path]:
     return folder / FILES[size][0], folder / VOICES_FILE[0]
 
 
+def pick_size(root: Path, wanted: str | None) -> str:
+    """full | small | auto (= full, but small when the disk is nearly full and the big one isn't there yet)."""
+    import shutil
+
+    if wanted in FILES:
+        return str(wanted)
+    if ready(root, "full"):
+        return "full"
+    return "full" if shutil.disk_usage(root).free > 3_000_000_000 else "small"
+
+
 def ready(root: Path, size: str = "full") -> bool:
     a, b = model_paths(root, size)
     return a.exists() and b.exists() and a.stat().st_size == FILES[size][1] and b.stat().st_size == VOICES_FILE[1]
@@ -79,6 +90,24 @@ def spoken(text: str) -> str:
     return re.sub(r"\s+", " ", t).strip()
 
 
+def _short_data_path():
+    """The pronunciation data in a short folder without special letters: the library behind it stops at about 150
+    characters, and a ZIP unpacked in Downloads can be longer than that."""
+    import shutil
+    import tempfile
+
+    import espeakng_loader
+    from kokoro_onnx import EspeakConfig
+
+    src = Path(espeakng_loader.get_data_path())
+    if len(str(src)) < 140 and str(src).isascii():
+        return None
+    dest = Path(tempfile.gettempdir()) / "le-espeak" / "espeak-ng-data"
+    if not dest.exists():
+        shutil.copytree(src, dest)
+    return EspeakConfig(lib_path=espeakng_loader.get_library_path(), data_path=str(dest))
+
+
 def speak(root: Path, text: str, out: Path, *, voice: str = "am_michael", speed: float = 1.0, size: str = "full") -> Path:
     """One sentence (or a few) -> a 24 kHz WAV."""
     import numpy as np
@@ -88,7 +117,7 @@ def speak(root: Path, text: str, out: Path, *, voice: str = "am_michael", speed:
         if key not in _engine:
             from kokoro_onnx import Kokoro
 
-            _engine[key] = Kokoro(*map(str, model_paths(root, size)))
+            _engine[key] = Kokoro(*map(str, model_paths(root, size)), espeak_config=_short_data_path())
         audio, rate = _engine[key].create(spoken(text), voice=voice if voice in VOICES else "am_michael", speed=speed,
                                           lang="en-gb" if voice[:1] == "b" else "en-us")
     # cut the silence at both ends (the video adds its own pauses)

@@ -36,12 +36,13 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 | `claude/phase-3-rank-matrix` | phase-2 | Elite Phase 3 — done, waiting for his test |
 | `claude/phase-5-citations` | phase-3 | Elite Phase 5 — done (Engine v2 + Bank), waiting for his test |
 | `claude/phase-4-video-v2` | phase-5 | Elite Phase 4 — video v2 done (his own voice / intro clip plug in later). **The one he is testing now (21 Dec)** |
-| `claude/phase-7-global` | phase-4 | Phase 7 done (countries, personal page, night check, owner sources, backup). **Newest branch** |
+| `claude/phase-7-global` | phase-4 | Phase 7 done (countries, personal page, night check, owner sources, backup). He tested it on 22 Dec |
+| `claude/phase-8-sites-video` | phase-7 | Phase 8 done (8 landing page designs, rivals' homepage study, video v3 with voice, lead page action bar, wrong-stars fix). **Newest branch, the one to test** |
 
 **Fresh sandbox setup:**
 ```
 git clone https://github.com/arslan55333/arslan553 && cd arslan553
-git checkout claude/phase-7-global            # the newest branch in the table above
+git checkout claude/phase-8-sites-video       # the newest branch in the table above
 python3 -m venv ../venv && ../venv/bin/pip install -e ".[dev]" ruff
 ../venv/bin/python -m playwright install chromium
 ../venv/bin/python -m pytest -q               # 374+ tests, about 4 minutes
@@ -127,7 +128,7 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 
 | # | What | Why |
 |---|---|---|
-| 1 | Test the newest branch on your laptop: `claude/phase-4-video-v2` (it includes Phases 5, 3, 2, 1, 0 and `claude/leadengine-10x`) | Real Google, real network |
+| 1 | Test the newest branch on your laptop: `claude/phase-8-sites-video` (it includes everything before it) | Real Google, real network |
 | 1c | Citation Builder (the tool fills listing forms, your team verifies): yes or no | Phase 5 second half; only with your OK |
 | 1b | On **Find leads** type a ZIP, then press **Show neighborhoods** — send a screenshot | OpenStreetMap could not be reached from Claude's sandbox; it should work on your laptop |
 | 2 | PageSpeed key → Settings → Keys | Faster, complete website checks (25,000 free checks a day) |
@@ -289,6 +290,15 @@ Style (New / Old), lead page GIF + “Email code”. Demo for A&E NYC Plumbing: 
 - DataForSEO for rank grids at scale and competitor business info (extra categories, review keywords, claim status). The free browser stays the default.
 
 ---
+
+### Phase 8 — Landing pages and a human-like video (✅ built 22 Dec 2026, branch `claude/phase-8-sites-video`)
+Owner's words (22 Dec, 03:53): the preview is "bht basic", one template, options come after a lot of scrolling; the video
+is 20 seconds and explains nothing; it must feel like "kisi human ne beth k mera business prha" and then recorded it.
+What was wrong: the video only used checks that already existed (no Rank Matrix, no website = name + phone picture, 19 s).
+What was built: see PROGRESS.md (Phase 8 table) and USER_GUIDE sections 4 and 4b.
+Rules that must stay: pages and videos say only what the listing, the website or the search really shows; AI text stays
+off unless he turns it on; everything is free. Old saved style "v2" now means the new video ("v2-old" = the silent one).
+Ideas left: his own cloned voice (needs his recording), German texts for the pages and the video, more trade packs.
 
 ## 7. Parked ideas (for later)
 

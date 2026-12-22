@@ -522,7 +522,7 @@ def preview(
     ids: list[int] = typer.Argument(None, help="Business ids (see `leads`)"),
     label: list[str] = typer.Option(None, "--label", "-L", help="Or: all leads with this label, e.g. hot"),
     limit: int = typer.Option(10, "--limit"),
-    style: Optional[str] = typer.Option(None, "--style", help="clean | bold | warm (default: rotate)"),
+    style: Optional[str] = typer.Option(None, "--style", help="dispatch | truck | neighbor | blueprint | enamel | clean | night | flyer (default: a different one each time)"),
     deploy: Optional[bool] = typer.Option(None, "--deploy/--no-deploy", help="Publish to Netlify/Cloudflare"),
     ai: Optional[bool] = typer.Option(None, "--ai/--no-ai", help=r"AI-written copy (uses the \[llm] settings in config.toml)"),
     screenshots: bool = typer.Option(True, "--screenshots/--no-screenshots"),

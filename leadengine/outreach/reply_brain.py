@@ -43,7 +43,7 @@ def _preview_url(session: Session, business_id: int, kind: str = "preview") -> s
 def answer_text(category: str, biz: Business, name: str | None, preview_url: str | None, cfg: dict[str, Any],
                 video_url: str | None = None) -> str:
     hi = f"Hi {name}," if name else "Hi,"
-    video = f"\n\nI also recorded a short video for you about your website: {video_url}" if video_url else ""
+    video = f"\n\nI also recorded a short video for you: {video_url}" if video_url else ""
     book = (cfg.get("booking_link") or "").strip()
     call = (f"If it's easier, grab any time that suits you here: {book}" if book
             else "What's a good time for a quick 10-minute call this week?")

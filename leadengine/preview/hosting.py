@@ -118,7 +118,7 @@ class PublicSite:
         dest = self.root / slug / sub if sub else self.root / slug
         if dest.exists():
             for item in dest.iterdir():                       # keep sub-folders of other kinds (audit/ inside a preview)
-                if item.is_dir() and not sub and item.name in ("audit", "video"):
+                if item.is_dir() and not sub and item.name in ("audit", "video", "for-you", "fuer-sie"):
                     continue
                 shutil.rmtree(item) if item.is_dir() else item.unlink()
         dest.mkdir(parents=True, exist_ok=True)

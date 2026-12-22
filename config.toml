@@ -370,7 +370,7 @@ style = "v3"              # v3 = looks and sounds like a person recorded it: the
 talk = true               # v3: a natural free voice explains it (Kokoro, runs on this computer; ~350 MB once)
 talk_voice = "am_michael" # am_michael | am_fenrir | am_puck (men) | af_heart | af_bella (women) | bm_george | bf_emma (UK)
 talk_speed = 1.0          # 0.9 slower ... 1.1 faster
-talk_model = "full"       # full (best) | small (90 MB download, a little rougher)
+talk_model = "auto"       # auto | full (best, 350 MB) | small (120 MB, a little rougher; used when the disk is nearly full)
 face = ""                 # your picture or a short clip of you, shown in a round window (Settings -> Video)
 fps = 20                  # frames per second (20 is smooth; 15 is faster to make on slow laptops)
 seconds_per_caption = 4   # phone style: how long each caption stays on screen
