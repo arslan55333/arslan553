@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-22 04:55 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-22 06:39 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -64,7 +64,8 @@ Push after every finished step and add a line to the Live log, so the next sessi
 | `claude/phase-3-rank-matrix` | Elite Phase 3 (Rank Matrix + Underdog). Built on top of `claude/phase-2-lead-types`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 5 |
 | `claude/phase-5-citations` | Elite Phase 5 (Citation Engine v2 + Citation Bank). Built on top of `claude/phase-3-rank-matrix`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 4 |
 | `claude/phase-4-video-v2` | Elite Phase 4 (video audit v2 + website bot-check fix). Built on top of `claude/phase-5-citations`, so it has everything above | ✅ Done 21 Dec 2026 — the owner is testing this one now |
-| `claude/phase-7-global` | Elite Phase 7 (UK / CA / AU / DE, personal page, night check, owner sources, daily backup). Built on top of `claude/phase-4-video-v2` | ✅ Done 21 Dec 2026 — waiting for his test (after phase-4) |
+| `claude/phase-7-global` | Elite Phase 7 (UK / CA / AU / DE, personal page, night check, owner sources, daily backup). Built on top of `claude/phase-4-video-v2` | ✅ Done 21 Dec 2026 — he tested it on 22 Dec (his notes became Phase 8) |
+| `claude/phase-8-sites-video` | Elite Phase 8 (8 landing page designs, study of the top businesses' homepages, video with voice, action bar on the lead page, wrong-stars repair). Built on top of `claude/phase-7-global` | ✅ Done 22 Dec 2026 — 517 tests pass, tried as a fresh ZIP; **waiting for his test** |
 
 **Rule:** new work always goes on a test branch. It joins the live tool only after you test it and say OK.
 
@@ -137,6 +138,8 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 | 5 | Port 25 test result from the Contabo server | SMTP email verification |
 | 6 | One run's "Time per step" (Jobs page → open the run → copy the last lines) | Fix the slowest step with real numbers |
 | 7 | 1–2 minute voice recording (phone is fine) + OK to clone your own voice; optional 5–10 s hello clip — **he said he will send it on 22 Dec 2026; remind him if it hasn't come** | Video voice + intro (Phase 4; the video works without them) |
+| 7b | A picture of him, or a 5-9 second clip looking at the screen (Settings → Video settings) | The round face window in the corner of the video |
+| 7c | Which voice he likes best (he can listen to 7 samples in Settings → Video settings); Claude can't hear them | The video's voice |
 | 8 | Laptop RAM, GPU (NVIDIA or not) and free disk space (it was 1.9 GB) | Voice speed, parallel work |
 | 9 | 5 good and 5 bad leads from your test | Tune the score to your taste |
 | 10 | DataForSEO: yes or no (paid) | Phase 6 only |
@@ -383,5 +386,5 @@ Ideas left: his own cloned voice (needs his recording), German texts for the pag
 | 2026-12-21 20:04 | Phase 7: full test run, push, report | Phase 7 finished: 455 tests pass; live UK test (plumber, Manchester M1, 1 tile): 60 businesses, country GB, UK postcodes + +44 phones parsed, 107 s. Branch claude/phase-7-global pushed |
 | 2026-12-22 03:39 | Fix the messy screen he saw on his laptop (22 Dec photo) | Done and pushed. He was told step 1 only: press Ctrl+F5 on that page (checked: a hard refresh fixes it on his current copy). New ZIP has the permanent fix. |
 | 2026-12-22 03:58 | Phase 8 (22 Dec 03:53 PKT) - his test: preview page too basic, one look only; video 20 s with only name + phone view; buttons only after scrolling the whole preview. Wants: detailed pages built from what top competitor sites show, many designs, AI optional, human-like video. Branch claude/phase-8-sites-video (from phase-7). | Pages: 8 designs done (leadengine/sitebuild/), study of rivals' homepages works on real leads. Next: lead page toolbar + design picker, then the human-like video (leadengine/preview/video_v3.py). |
-| 2026-12-22 04:55 | **Now:** Phase 8: video v3 (leadengine/preview/video_v3.py + screens.py + media/kokoro.py) | Works on real leads: 95-105 s with voice, about 2 min to make. Found and fixed a data bug: listings without reviews had a neighbour's stars (playwright_maps PLACE_JS). Next: full test run, fix old tests, docs, demo videos to the owner. |
-| next | Waiting on the owner: test claude/phase-4-video-v2 (now) then claude/phase-7-global; voice recording; booking link; optional free keys COMPANIES_HOUSE_API_KEY / ABN_LOOKUP_GUID; Citation Builder yes/no; DataForSEO yes/no. Possible next: money score outside the US (census data per country), German video captions + voice (Chatterbox multilingual) | Not started |
+| 2026-12-22 04:55 | Phase 8: video v3 (leadengine/preview/video_v3.py + screens.py + media/kokoro.py) | Phase 8 finished. Video button tried like the owner does it (from the ZIP, old leads imported): page + video in under 3 minutes. Fixed on the way: missing import behind the Video button, repair job locking itself, empty review sections, van names, UK/AU words + phones, old picture shown after a remake. |
+| next | Waiting on the owner: test claude/phase-8-sites-video; voice recording (promised for 22 Dec) and a picture for the face window; booking link; optional free keys COMPANIES_HOUSE_API_KEY / ABN_LOOKUP_GUID; Citation Builder yes/no; DataForSEO yes/no. Possible next: his own cloned voice, German page and video texts, more trade packs, money score outside the US. | Not started |

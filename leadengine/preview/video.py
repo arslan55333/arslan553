@@ -400,8 +400,8 @@ async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[
                 repo = Repository(s)
                 web = (e.payload if (e := repo.latest_enrichment(bid, "website", fresh_only=False)) else None) or {}
                 prev = (e.payload if (e := repo.latest_enrichment(bid, "preview", fresh_only=False)) else None) or {}
-                preview_url = prev.get("url") or (Path(prev["path"]).resolve().as_uri() if prev.get("path")
-                                                  and Path(prev["path"]).exists() else None)
+                local = Path(prev["path"]).resolve().as_uri() if prev.get("path") and Path(prev["path"]).exists() else None
+                preview_url = (local or prev.get("url")) if use_v3 else (prev.get("url") or local)      # the copy on this computer is always the newest
                 if not b.website and not preview_url and not use_v3:
                     skipped += 1
                     say(f"  {b.name}: no website and no preview yet - build the preview first")
@@ -453,7 +453,7 @@ async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[
                 (folder / "index.html").write_text(video_v3.player_page(name, prev.get("url")), encoding="utf-8")
             elif v2 is None:                           # v2 writes its own player page
                 (folder / "index.html").write_text(player_page(name, bool(res.get("mp4"))), encoding="utf-8")
-            payload = {**res, "slug": slug, "page": str(folder / "index.html"), "url": None}
+            payload = {**res, "slug": slug, "page": str(folder / "index.html"), "url": None, "shows": prev.get("style")}
             if host is not None:
                 for f in ("audit.webm", "audit.mp4", "poster.jpg", "thumb.gif", "index.html"):
                     if (folder / f).exists():

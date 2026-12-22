@@ -16,7 +16,7 @@
   <div class="row"><form method="post" action="/my-leads/{{ b.id }}/preview"><button class="btn small">{{ 'Make again' if prev else 'Make it' }}</button></form>
   <button type="button" class="btn ghost small" onclick="var d=document.getElementById('designs');d.hidden=!d.hidden">Choose design</button>
   {% if prev.url or media_url(prev.path) %}<a class="btn ghost small" href="{{ prev.url or media_url(prev.path) }}" target="_blank" rel="noopener">Open ↗</a>{% endif %}</div></div>
- {% set vid = enr.video or {} %}<div class="act"><b>🎬 Video</b><span class="st">{% if vid %}{{ (vid.seconds or 0)|round|int }} seconds{% if vid.voice %} · with voice{% endif %}{% else %}Not made yet{% endif %}</span>
+ {% set vid = enr.video or {} %}<div class="act"><b>🎬 Video</b><span class="st">{% if vid %}{{ (vid.seconds or 0)|round|int }} seconds{% if vid.voice %} · with voice{% endif %}{% if vid.shows and prev.style and vid.shows != prev.style %} · <b class="warn">shows the old design</b>{% endif %}{% else %}Not made yet{% endif %}</span>
   <div class="row"><form method="post" action="/my-leads/{{ b.id }}/video"><button class="btn small">{{ 'Make again' if vid else 'Make it' }}</button></form>
   {% if vid.url or media_url(vid.page) %}<a class="btn ghost small" href="{{ vid.url or media_url(vid.page) }}" target="_blank">Watch ▶</a>{% endif %}</div></div>
  {% set per = enr.personal or {} %}<div class="act"><b>🧾 Personal page</b><span class="st">{% if per %}Ready{% else %}Video + design + rank on one link{% endif %}</span>
