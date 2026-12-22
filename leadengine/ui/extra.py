@@ -159,22 +159,26 @@ def background_loops(settings, sf) -> list:
 
     loops = []
 
-    async def stars_once():                       # Phase 8: put right the stars an older version copied from a neighbour
+    async def stars_loop():
+        """Phase 8: put right the stars an older version copied from a neighbour. A few leads at a time and only while
+        nothing else uses the browser, so it never keeps the user waiting. Leads imported later are found too."""
         from leadengine.service import copied_stars
 
-        done = settings.root / "data" / ".stars_checked"
-        try:
-            if not done.exists():
+        while True:
+            wait = 900
+            try:
                 with sf() as s:
-                    todo = copied_stars(s)
+                    busy = [k for k in s.scalars(select(Job.kind).where(Job.status.in_(("queued", "running")))) if jobs.lane_of(k) == "browser"]
+                    todo = [] if busy else copied_stars(s)
                 if todo:
                     queue_once("stars_check", {"ids": todo})
-                done.parent.mkdir(parents=True, exist_ok=True)
-                done.write_text("22 Dec 2026 fix")
-        except Exception as exc:  # noqa: BLE001 - a repair must never stop the tool
-            from leadengine.log import get_logger
-            get_logger("stars").warning("stars check not started", extra={"data": {"error": str(exc)[:200]}})
-    loops.append(stars_once)
+                if todo or busy:
+                    wait = 60
+            except Exception as exc:  # noqa: BLE001 - a repair must never stop the tool
+                from leadengine.log import get_logger
+                get_logger("stars").warning("stars check not started", extra={"data": {"error": str(exc)[:200]}})
+            await asyncio.sleep(wait)
+    loops.append(stars_loop)
 
     async def backup_loop():                      # Phase 7: one backup a day while the tool is open
         from leadengine.backup import backup_due, make_backup

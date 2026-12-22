@@ -1199,11 +1199,15 @@ class LeadService:
                 got = await provider.place_details(url, reviews=False)
             except Exception as exc:
                 log.warning("stars check failed", extra={"data": {"name": name, "error": str(exc)[:120]}})
+                with self._sf() as s:                   # try this one again tomorrow
+                    Repository(s).set_enrichment(bid, "stars_checked", {"ok": False}, source="playwright", ttl_days=1)
+                    s.commit()
                 continue
             checked += 1
             with self._sf() as s:
                 b = s.get(Business, bid)
                 before = (b.rating, b.review_count)
+                Repository(s).set_enrichment(bid, "stars_checked", {"ok": True, "was": list(before)}, source="playwright")
                 if got.get("no_reviews"):
                     b.rating, b.review_count = None, 0
                 elif got.get("rating") and got.get("review_count"):
@@ -2626,21 +2630,24 @@ def fill_location(biz: Business) -> bool:
     return True
 
 
-def copied_stars(session: Session, limit: int = 60) -> list[int]:
+def copied_stars(session: Session, limit: int = 12) -> list[int]:
     """Leads whose stars and review count equal another business's in the same search. Until 22 Dec 2026 a listing
-    without reviews could get the stars of a business from "People also search for"; these need a second look."""
+    without reviews could get the stars of a business from "People also search for"; these need a second look.
+    A lead that was looked at once (enrichment "stars_checked") doesn't come back."""
     from collections import defaultdict
 
-    from sqlalchemy import select
+    from sqlalchemy import or_, select
 
-    from leadengine.db.models import SearchResult
+    from leadengine.db.models import Enrichment, SearchResult, utcnow
 
+    done = set(session.scalars(select(Enrichment.business_id).where(
+        Enrichment.kind == "stars_checked", or_(Enrichment.expires_at.is_(None), Enrichment.expires_at > utcnow()))))
     same: dict[tuple, set[int]] = defaultdict(set)
     for sid, bid, rating, count in session.execute(
             select(SearchResult.search_id, Business.id, Business.rating, Business.review_count)
             .join(Business, Business.id == SearchResult.business_id).where(Business.review_count > 5, Business.google_maps_url.is_not(None))):
         same[(sid, rating, count)].add(bid)
-    return sorted({i for ids in same.values() if len(ids) > 1 for i in ids})[:limit]
+    return sorted({i for ids in same.values() if len(ids) > 1 for i in ids} - done)[:limit]
 
 
 def recent_designs(session: Session, bid: int, limit: int = 7) -> list[str]:

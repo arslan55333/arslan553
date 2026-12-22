@@ -83,6 +83,8 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
             await pw.stop()
 
     async def stars_check(ctx: JobContext) -> dict[str, Any]:
+        from leadengine.service import LeadService
+
         async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
             service = LeadService(settings, sf, http, CreditTracker(sf, settings))
             try:
@@ -104,6 +106,8 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
             with sf() as s:
                 todo = [i for i in ids if not has_page(Repository(s), i)]
             if todo:
+                from leadengine.service import LeadService
+
                 ctx.log("Making the website design first")
                 async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
                     service = LeadService(settings, sf, http, CreditTracker(sf, settings))

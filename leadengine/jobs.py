@@ -117,7 +117,8 @@ def recover_stale(sf: sessionmaker[Session], stale_after: timedelta = timedelta(
 
 # Jobs that never talk to Google run in their own lane, so a 3-hour scan never blocks sending, reply checks
 # or MailWizz syncs (and a slow, throttled send never blocks scanning). Google-facing work stays one at a
-# time in the "browser" lane - parallel Google traffic only brings captchas.
+# time in the "browser" lane - parallel Google traffic only brings captchas. "preview" and "video" open one listing
+# and one search per lead (Phase 8); that little traffic is worth it, so a design or video never waits for a long scan.
 NETWORK_KINDS = frozenset({"send", "outreach", "preview", "audit", "replies", "mailwizz", "signals", "owners",
                            "ai_visibility", "video", "learn", "keywords",
                            "deliverability", "rescore"})

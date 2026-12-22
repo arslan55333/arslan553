@@ -2,7 +2,8 @@
 .env
 leadhunter_settings.json
 
-# Runtime data
+# Runtime data (leads, keys, pages, videos: never part of the repo)
+/data/
 data/*.db
 data/*.db-*
 logs/

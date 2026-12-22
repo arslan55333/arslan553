@@ -186,3 +186,111 @@ def test_same_place_ignores_the_rest_of_the_link():
 def test_a_circle_needs_a_place():
     m = video_v3.circle({"x": 10, "y": 10, "w": 100, "h": 20}, 3)
     assert m["len"] > 200 and m["d"].startswith("M") and Issue("x", "y", "z").badge is None
+
+
+def test_video_job_makes_the_page_first_and_stars_job_runs(settings, session_factory, monkeypatch, tmp_path):
+    """The two jobs as the button starts them (a missing import here stopped the real button once)."""
+    from leadengine import service, workers_extra
+    from leadengine.preview import video
+    from leadengine.providers import playwright_maps
+
+    with session_factory() as s:
+        b = Business(place_id="j1", name="RIVON", categories=["Plumber"], city="Katy", rating=4.9, review_count=309, google_maps_url="https://maps.google.com/?x=0x1:0x2")
+        s.add(b)
+        s.commit()
+        bid = b.id
+    done = []
+
+    async def previews(self, ids, **kw):
+        done.append(("page", ids))
+        return []
+
+    async def videos(settings, sf, ids, **kw):
+        done.append(("video", ids))
+        return {"made": len(ids)}
+
+    async def details(self, url, **kw):
+        return {"no_reviews": True, "rating": None, "review_count": 0}
+
+    monkeypatch.setattr(service.LeadService, "build_previews", previews)
+    monkeypatch.setattr(video, "build_videos", videos)
+    monkeypatch.setattr(playwright_maps.PlaywrightMapsProvider, "place_details", details)
+
+    class Ctx:
+        params, said = {"ids": [bid]}, []
+
+        def log(self, m):
+            self.said.append(m)
+
+    jobs = workers_extra.make_extra_handlers(settings, session_factory)
+    assert asyncio.run(jobs["video"](Ctx())) == {"made": 1} and done == [("page", [bid]), ("video", [bid])]
+    assert asyncio.run(jobs["stars_check"](Ctx())) == {"checked": 1, "corrected": 1}
+    with session_factory() as s:
+        assert s.get(Business, bid).review_count == 0 and any("309 reviews was wrong" in m for m in Ctx.said)
+
+
+def test_wrong_stars_are_found_once_and_also_after_an_import(settings, session_factory, monkeypatch):
+    """The repair works in small batches, waits while the browser is busy, and a checked lead doesn't come back."""
+    from leadengine import service
+    from leadengine.db.models import Enrichment, Job, Search, SearchResult
+    from leadengine.providers import playwright_maps
+    from leadengine.ui import extra
+
+    def add(n, first=0):
+        with session_factory() as s:
+            search = Search(provider="playwright", keyword="plumber", keyword_norm="plumber", location="Katy TX", max_results=20)
+            s.add(search)
+            s.flush()
+            for i in range(first, first + n):
+                b = Business(place_id=f"p{i}", name=f"Plumber {i}", categories=["Plumber"], rating=4.9, review_count=309,
+                             google_maps_url=f"https://maps.google.com/?x=0x1:0x{i}")
+                s.add(b)
+                s.flush()
+                s.add(SearchResult(search_id=search.id, business_id=b.id, rank=i + 1))
+            s.commit()
+
+    async def details(self, url, **kw):
+        if url.endswith("0x3"):
+            raise RuntimeError("no internet")
+        return {"no_reviews": True} if url.endswith("0x1") else {"rating": 4.9, "review_count": 309}
+
+    monkeypatch.setattr(playwright_maps.PlaywrightMapsProvider, "place_details", details)
+    add(14)
+    with session_factory() as s:
+        first = service.copied_stars(s)
+        assert len(first) == 12
+
+    async def once(loop):
+        try:
+            await asyncio.wait_for(loop(), 0.3)
+        except asyncio.TimeoutError:
+            pass
+
+    stars = next(f for f in extra.background_loops(settings, session_factory) if f.__name__ == "stars_loop")
+    with session_factory() as s:                        # a scan is running: the repair waits
+        s.add(Job(kind="find", status="running", params={}))
+        s.commit()
+    asyncio.run(once(stars))
+    with session_factory() as s:
+        assert s.query(Job).filter_by(kind="stars_check").count() == 0
+        s.query(Job).update({"status": "done"})
+        s.commit()
+    asyncio.run(once(stars))
+    with session_factory() as s:
+        assert s.query(Job).filter_by(kind="stars_check").one().params == {"ids": first}
+
+    async def check(ids):
+        async with service.HttpClient(settings.http, user_agent="t") as http:
+            svc = service.LeadService(settings, session_factory, http, None)
+            try:
+                return await svc.recheck_stars(ids)
+            finally:
+                await svc.aclose()
+
+    assert asyncio.run(check(first)) == {"checked": 11, "corrected": 1}
+    with session_factory() as s:
+        assert len(service.copied_stars(s)) == 2          # the rest of the 14; the failed one waits a day
+        assert s.query(Enrichment).filter_by(kind="stars_checked").count() == 12
+    add(3, first=20)                                       # leads that came in later (import from an old folder)
+    with session_factory() as s:
+        assert len(service.copied_stars(s)) == 5
