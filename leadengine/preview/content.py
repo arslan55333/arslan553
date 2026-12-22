@@ -107,10 +107,13 @@ def service_area(b: Business, limit: int = 6) -> list[str]:
     if z is None and b.lat is not None and b.lng is not None:
         z = zip_directory().nearest(b.lat, b.lng)
     if z:
-        for other, _ in zip_directory().nearby(z.lat, z.lng, 25):
-            if other.city not in names and other.state == z.state:
-                names.append(other.city)
-            if len(names) >= limit:
+        for km in (25, 45):                                  # look further out only when there are few towns close by
+            for other, _ in zip_directory().nearby(z.lat, z.lng, km):
+                if other.city not in names and other.state == z.state:
+                    names.append(other.city)
+                if len(names) >= limit:
+                    return names
+            if len(names) >= 5:
                 break
     return names
 

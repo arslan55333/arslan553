@@ -93,8 +93,8 @@ def town_map(b: Any, areas: list[str], width: int = 720, height: int = 460) -> d
     if (b.country or "US") != "US":
         from leadengine.geo.countries import towns_near
 
-        pts = {n: (la, ln) for n, la, ln in towns_near(b.country, b.lat, b.lng, 30) if n in areas}
-    for z, _ in zip_directory().nearby(b.lat, b.lng, 30) if not pts else []:
+        pts = {n: (la, ln) for n, la, ln in towns_near(b.country, b.lat, b.lng, 45) if n in areas}
+    for z, _ in zip_directory().nearby(b.lat, b.lng, 45) if not pts else []:
         if z.city and z.city in areas and z.city not in pts:
             pts[z.city] = (z.lat, z.lng)
     towns = [(n, *pts[n]) for n in areas if n in pts][:9]
@@ -320,7 +320,7 @@ def page_model(b: Any, facts: Any, copy: Any | None = None, study: dict[str, Any
             bits.append(f"{', '.join(near[:-1]) + ' and ' + near[-1] if len(near) > 1 else near[0]} {'are' if len(near) > 1 else 'is'} close by.")
         text["about"] = " ".join(bits)
     text = localize(fill(text, words), country)
-    services, symptoms = localize(services, country), localize(symptoms, country)
+    services, symptoms = localize(fill(services, words), country), localize(fill(symptoms, words), country)
     hours = hours_model(facts.hours)
     first = (facts.owner or "").split()[0] if facts.owner else None
     initials = "".join(w[0] for w in re.findall(r"[A-Za-z0-9]+", facts.name) if w.lower() not in ("the", "and", "of", "llc", "inc"))[:2].upper()

@@ -14,7 +14,7 @@
     const week = JSON.parse(el.dataset.week), tz = el.dataset.tz || undefined;
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone: tz, weekday: 'long', hour: 'numeric', minute: 'numeric', hourCycle: 'h23'}).formatToParts(new Date()).map(x => [x.type, x.value]));
     const names = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'], di = names.indexOf(p.weekday), now = +p.hour * 60 + +p.minute;
-    const say = x => { x %= 1440; const h = Math.floor(x / 60), q = x % 60; return (h % 12 || 12) + (q ? ':' + String(q).padStart(2, '0') : '') + (h < 12 ? ' AM' : ' PM'); };
+    const say = x => { x %= 1440; const h = Math.floor(x / 60), q = x % 60; return (h % 12 || 12) + (q ? ':' + String(q).padStart(2, '0') : '') + (h < 12 ? '\u00a0AM' : '\u00a0PM'); };
     if (week.every(d => d.length === 1 && d[0][0] === 0 && d[0][1] === 1440)) { el.textContent = 'Open now, day and night'; el.classList.add('is-open'); continue; }
     const yest = week[(di + 6) % 7].find(r => r[1] > 1440 && now < r[1] - 1440), cur = week[di].find(r => now >= r[0] && now < r[1]) || yest;
     if (cur) { el.textContent = 'Open now until ' + say(cur[1]); el.classList.add('is-open'); continue; }

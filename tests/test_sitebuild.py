@@ -219,3 +219,12 @@ def test_pages_abroad_speak_the_local_language(tmp_path):
     au = _model(country="AU", city="Wollongong", state="NSW", lat=-34.42, lng=150.89, phone="+61 2 5550 1420")
     assert au["phone"] == "02 5550 1420" and "Figtree" in au["areas"]
     assert _model(country="DE", city="Hamburg", state=None, lat=53.55, lng=9.99, phone="+49 40 1234567")["areas"] == ["Hamburg"]
+
+
+@pytest.mark.parametrize("cat", ["Moving company", "HVAC contractor", "Electrician", "Roofing contractor", "Landscaper", "House cleaning service", "Painter", "Junk removal service",
+                                 "Tree service", "Pest control service", "Garage door supplier", "Auto repair shop", "Remodeler", "Water damage restoration service", "Pet groomer"])
+def test_no_gap_is_left_open_in_any_trade(cat, tmp_path):
+    for country in ("US", "GB"):
+        html = _page("dispatch", _model(categories=[cat], country=country), tmp_path)
+        text = re.sub(r"<(style|script)\b.*?</\1>|<[^>]+>", " ", html, flags=re.S)
+        assert not re.search(r"\{\w+\}|\bNone\b|undefined", text), re.search(r".{30}(\{\w+\}|\bNone\b|undefined).{10}", text)
