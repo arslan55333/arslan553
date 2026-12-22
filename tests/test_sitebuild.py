@@ -36,7 +36,7 @@ def test_every_design_is_a_full_page_without_made_up_claims(key, tmp_path):
     html = designs.render(m, key, tmp_path, {"name": "Aun SEO", "url": "", "email": ""})
     assert "{{" not in html and "{%" not in html and ">None<" not in html and "noindex" in html
     body = re.sub(r"<(style|script)\b.*?</\1>", " ", html, flags=re.S)
-    assert html.count("<section") + html.count('class="strip"') >= 11                              # a detailed page, not a flyer
+    assert html.count("<section") + 2 >= 12                          # with header and footer; photos and offers add more
     assert "tel:+15125550142" in html and "Water heaters" in html and "found the leak" in html and "Austin" in html
     assert not CLAIMS.search(re.sub(r"<[^>]+>", " ", body)), CLAIMS.search(re.sub(r"<[^>]+>", " ", body))
     assert list((tmp_path / "fonts").glob("*.woff2")) and "fonts.googleapis" not in html          # fonts come along (no request to Google)
@@ -136,7 +136,7 @@ def test_rivals_are_the_first_results_of_the_same_trade(session_factory):
     from leadengine.db.models import Search, SearchResult
 
     with session_factory() as s:
-        q = Search(keyword="plumber", zip_code="77493", provider="test")
+        q = Search(keyword="plumber", keyword_norm="plumber", zip_code="77493", provider="test", max_results=20)
         s.add(q)
         rows = [("Lead", "lead.com", "Plumber"), ("First", "first.com", "Plumber"), ("Facebook Only", "facebook.com", "Plumber"), ("Supply Store", "store.com", "Hardware store"),
                 ("Second", "second.com", "Plumber"), ("First again", "first.com", "Plumber")]

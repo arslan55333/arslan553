@@ -279,7 +279,7 @@ PAINTING: dict[str, Any] = {
     ],
     "symptoms": [("Marks and scuffs on the walls", "Interior painting"), ("Paint is peeling outside", "Exterior painting"), ("Kitchen looks dated", "Cabinets"),
                  ("Crack above the door", "Drywall repair"), ("Can't choose a color", "Color help"), ("New tenant moves in soon", "Commercial painting")],
-    "urgent": ("Selling the house soon?", "Fresh neutral paint is one of the cheapest ways to make rooms look bigger in photos. Call us for a quick plan."),
+    "urgent": ("Selling the house soon?", "Fresh neutral paint makes rooms look bigger and lighter in photos, for little money. Call us for a quick plan."),
     "faq": [("How long will it take?", "A bedroom is usually a day or two, a whole interior a week or so. We give you dates before we start."),
             ("Do I have to move the furniture?", "Move the small things. We move and cover the big ones."),
             ("Do you use low-odor paint?", "Yes, on request. Many modern interior paints have very little smell and dry quickly."),
