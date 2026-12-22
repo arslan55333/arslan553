@@ -150,6 +150,7 @@ def script(f: dict[str, Any]) -> list[Line]:
         f["reviews"], f["rating"] = 0, None
     mine, rating = f.get("reviews") or 0, f.get("rating") or 0
     bad = f["problems"] = []                                  # what the video points at, for the lead page
+    top: list[dict[str, Any]] = []
 
     if maps:
         fx, fy = maps["feed"]["x"], maps["feed"]["y"]
@@ -187,19 +188,30 @@ def script(f: dict[str, Any]) -> list[Line]:
                               marks=[underline(t["stars_box"], 9, at=0.35, layer="list")]))
         if not f["has_site"] and maps["sites"] >= 6 and top and top[0].get("site_box"):
             t = next((x for x in top if x.get("site_box")), top[0])
-            lines.append(Line(f"See this Website button? {maps['sites']} of the first {maps['of']} have one.", "maps", scroll=max(0.0, t["box"]["y"] - 60), zoom=1.38,
+            lines.append(Line(f"See this Website button? {'All' if maps['sites'] == maps['of'] else maps['sites']} of the first {maps['of']} have one.", "maps", scroll=max(0.0, t["box"]["y"] - 60), zoom=1.38,
                               at=(290, 230), cursor=(fx + t["site_box"]["x"] + 60, fy + 118), marks=[circle(t["site_box"], 3, (8, 6), at=0.2, layer="list")], pause=0.3))
     if info:
-        good = rating >= 4.4 and mine >= 15
-        bad += ["no reviews"] if info.get("no_reviews") else []
+        good, stars = rating >= 4.4 and mine >= 15, info.get("stars")
+        none = bool(info.get("no_reviews") or (not stars and not mine))
+        bad += ["no reviews"] if none else []
         bad += ["no website"] if not f["has_site"] else []
-        if good and info.get("stars"):
+        if good and stars:
             lines.append(Line(one(f"Now your listing. {mine:,} reviews and {rating:.1f} stars. That takes years of good work.",
                                   f"This is your listing. {rating:.1f} stars from {mine:,} people, and that part is great."),
-                              "listing", zoom=1.3, at=(290, 290), click=True, cursor=(info["stars"]["x"] + 150, info["stars"]["y"] + 26),
-                              marks=[underline(info["stars"], 4, at=0.45)]))
-        elif not f["has_site"] or not info.get("has_site"):
-            lines.append(Line("This is your listing." + (f" {mine:,} reviews at {rating:.1f} stars, that part is great." if good else " There are no stars under your name, so it looks like nobody has reviewed you yet." if info.get("no_reviews") else ""), "listing", zoom=1.25, at=(290, 300), click=True, cursor=(300, 330)))
+                              "listing", zoom=1.3, at=(290, 290), click=True, cursor=(stars["x"] + 150, stars["y"] + 26),
+                              marks=[underline(stars, 4, at=0.45)]))
+        else:
+            others, more = [t["rating"] for t in top if t.get("rating")], ""
+            if none:
+                more = " There are no stars under your name, so it looks like nobody has reviewed you yet."
+            elif stars and rating and 0 < mine < 15:
+                more = f" {rating:.1f} stars, but only {mine} {'review' if mine == 1 else 'reviews'} so far."
+                bad.append(f"only {mine} {'review' if mine == 1 else 'reviews'}")
+            elif stars and rating and mine:
+                more = f" {rating:.1f} stars from {mine:,} people." + (f" The first three up there all have {min(others):.1f} or more." if len(others) >= 3 and min(others) >= rating + 0.3 else "")
+                bad.append(f"{rating:.1f} stars")
+            lines.append(Line("This is your listing." + more, "listing", zoom=1.25, at=(290, 300), click=True, cursor=(300, 330),
+                              marks=[underline(stars, 4, at=0.5)] if stars and more else []))
         if info.get("street") and info.get("cover"):
             bad.append("only a street picture on the listing")
             lines.append(Line("The picture at the top is just the street, from Google's own camera car. None of your work, no van, no faces.", "listing", zoom=1.3, at=(290, 190),

@@ -147,7 +147,8 @@ def postal_rows() -> dict[str, PostalRow]:
         return rows
     with gzip.open(DATA_FILE, "rt", newline="", encoding="utf-8") as fh:
         for r in csv.DictReader(fh):
-            row = PostalRow(r["cc"], r["code"], r["place"], r["admin1"], r["admin1_code"], r["admin2"],
+            place = re.sub(r"\bRusholm\b", "Rusholme", r["place"])              # a typing mistake in the source list
+            row = PostalRow(r["cc"], r["code"], place, r["admin1"], r["admin1_code"], r["admin2"],
                             float(r["lat"]), float(r["lng"]))
             rows[row.key] = row
     return rows
@@ -182,7 +183,7 @@ def towns_near(cc: str, lat: float, lng: float, radius_km: float = 25, limit: in
     if cc not in ("GB", "CA", "AU", "IE", "NZ"):
         return []
     for r, _ in nearby(cc, lat, lng, radius_km):
-        name = re.split(r"\s*[(/]", r.place)[0].strip().replace("Rusholm", "Rusholme").replace("Rusholmee", "Rusholme")
+        name = re.split(r"\s*[(/]", r.place)[0].strip()
         if cc == "CA":
             name = re.sub(r"^Downtown |( (North|South|East|West|Central)(east|west)?)+$", "", name)
         if _NOT_A_TOWN.search(name) or not re.fullmatch(r"[A-Z][\w'.\- ]{2,28}", name):

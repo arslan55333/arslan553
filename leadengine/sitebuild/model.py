@@ -219,6 +219,8 @@ def short_name(name: str, limit: int = 32) -> str:
     """The name as you'd paint it on a van (and say it): no LLC, nothing after a dash, bar or slash, never cut in the
     middle of a word."""
     s = _LEGAL.sub("", name.strip())
+    if s.isupper() and len(s) > 12 and " " in s:                 # "24 HOUR PLUMBER MANCHESTER" is shouting
+        s = " ".join(w if len(w) <= 3 or w in ("HVAC", "NYC") else w.capitalize() for w in s.split())
     head = re.split(r"\s+[-|/\u2013\u2014:]\s*|\s*[|]\s*|\s*/\s+", s)[0].strip()
     if len(head.split()) >= 2 or len(head) >= 6:
         s = head
@@ -240,11 +242,25 @@ def short_name(name: str, limit: int = 32) -> str:
 
 
 def local_phone(phone: str | None, country: str | None) -> str | None:
-    """Google writes "+44 161 496 0142"; on a British page people expect "0161 496 0142". The call link keeps the +44."""
-    code = {"GB": "44", "AU": "61", "DE": "49", "NZ": "64", "IE": "353", "FR": "33"}.get(country or "")
-    if not phone or not code:
-        return re.sub(r"^\+?1[\s.-]+(?=\(?\d{3})", "", phone) if phone and (country or "US") in ("US", "CA") else phone
-    return re.sub(rf"^(\+|00){code}\s*(\(0\))?\s*", "0", phone.strip())
+    """A number the way people there write it: "+441615241503" -> "0161 524 1503". The call link keeps the +44."""
+    country, raw = country or "US", (phone or "").strip()
+    code = {"US": "1", "CA": "1", "GB": "44", "AU": "61", "DE": "49", "NZ": "64", "IE": "353"}.get(country)
+    if not raw or not code:
+        return phone
+    if country in ("US", "CA"):
+        d = re.sub(r"\D", "", raw)
+        d = d[1:] if len(d) == 11 and d[0] == "1" else d
+        return f"({d[:3]}) {d[3:6]}-{d[6:]}" if len(d) == 10 else raw
+    out = re.sub(rf"^(\+|00)\s*{code}[\s-]*(\(0\))?[\s-]*", "0", raw)
+    if not re.fullmatch(r"0\d{8,10}", out):                      # it already has its spaces
+        return out
+    if country == "GB" and len(out) == 11:
+        cut = (3, 7) if out[:2] == "02" else (4, 7) if re.match(r"0(11|1\d1|3|8|9)", out) else (5, 11)
+    elif country == "AU" and len(out) == 10:
+        cut = (4, 7) if out[:2] == "04" else (2, 6)
+    else:
+        return out
+    return " ".join(x for x in (out[:cut[0]], out[cut[0]:cut[1]], out[cut[1]:]) if x)
 
 
 def best_reviews(rows: list[dict[str, Any]] | None, limit: int = 6) -> list[dict[str, Any]]:

@@ -51,13 +51,14 @@ def rivals(session: Session, b: Business, limit: int = 5) -> tuple[str, list[Bus
         keyword = keyword or search.keyword
         ids += list(session.scalars(select(SearchResult.business_id).where(SearchResult.search_id == search.id)
                                     .order_by(SearchResult.rank).limit(60)))
+    trades = {lead_niche, niche_for(keyword)["niche"]} if keyword else {lead_niche}      # "Central Heating Service" found by "plumber"
     out, domains = [], {(b.domain or "").lower()}
     for i in dict.fromkeys(ids):
         x = session.get(Business, i) if i != b.id else None
         d = (x.domain or "").lower() if x else ""
         if not x or not x.website or not d or d in domains or is_shared_domain(d):
             continue
-        if lead_niche != "local service" and niche_for(None, *(x.categories or [])[:1])["niche"] != lead_niche:
+        if lead_niche != "local service" and niche_for(None, *(x.categories or [])[:1])["niche"] not in trades:
             continue
         domains.add(d)
         out.append(x)

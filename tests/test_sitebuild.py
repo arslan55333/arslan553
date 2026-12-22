@@ -90,6 +90,7 @@ def test_hours_and_names():
     assert short_name("HAYS 24/7- (Plumber, appliances repair, electrician)") == "HAYS 24/7" and short_name("A/C Pros - Cooling") == "A/C Pros"
     assert short_name("Ory's Plumbing Services & Drain Cleaning") == "Ory's Plumbing Services" and short_name("MTP NYC Emergency Plumber Day & Night Plumbing") == "MTP NYC Emergency Plumber"
     assert short_name("The Emergency Manchester Plumbers") == "The Emergency Manchester Plumbers" and short_name("NYC Drain Cleaning + Jersey Shore Pros") == "NYC Drain Cleaning"
+    assert short_name("24 HOUR PLUMBER MANCHESTER") == "24 Hour Plumber Manchester" and short_name("KOHLER") == "KOHLER"
     assert short_name("Plumbers NYC & Gas Line Repair Company") == "Plumbers NYC & Gas Line Repair" and short_name("Lopez Plumbing & Heating Mechanical Works LLC") == "Lopez Plumbing & Heating"
 
 
@@ -209,7 +210,8 @@ def test_long_names_and_headlines_get_smaller_letters():
 
 def test_pages_abroad_speak_the_local_language(tmp_path):
     uk = _model(country="GB", city="Manchester", state=None, lat=53.48, lng=-2.24, phone="+44 161 496 0142")
-    assert uk["phone"] == "0161 496 0142" and uk["tel"].replace(" ", "").endswith("441614960142")
+    assert uk["phone"] == "0161 496 0142" and uk["tel"] == "tel:+441614960142"
+    assert _model(country="GB", city="Rusholm", state="ENG", lat=53.45, lng=-2.22, phone="+447727475026")["phone"] == "07727 475026"
     assert uk["areas"][:2] == ["Manchester", "Rusholme"] and uk["map"] and uk["map_s"]
     text = str(uk["text"]) + str(uk["services"]) + str(uk["symptoms"])
     for word in ("water heater", "faucet", "sewer", "clog", "flapper", "911", "apartment"):

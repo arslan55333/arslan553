@@ -93,8 +93,26 @@ def normalize_hours(raw: Any) -> list[tuple[str, str]]:
     return [(d, out[d].replace(" ", " ").replace(" ", " ")) for d in DAYS if d in out]
 
 
+def tel_link(phone: str | None, country: str | None) -> str | None:
+    """The link behind a call button, always with the country code: tel:+441615241503."""
+    digits = normalize_phone(phone)
+    if not digits:
+        return None
+    code = {"US": "1", "CA": "1", "GB": "44", "AU": "61", "DE": "49", "NZ": "64", "IE": "353"}.get(country or "US", "")
+    if code == "1":
+        return f"tel:+1{digits}" if len(digits) == 10 else f"tel:{digits}"
+    raw = str(phone).strip()
+    if raw.startswith(("+", "00")):
+        return "tel:+" + digits.removeprefix("00")
+    return f"tel:+{code}{digits[1:]}" if code and digits.startswith("0") else f"tel:{digits}"
+
+
+def town_name(b: Business) -> str:
+    return re.sub(r"\bRusholm\b", "Rusholme", b.city or "")          # leads saved before the list was corrected
+
+
 def service_area(b: Business, limit: int = 6) -> list[str]:
-    names = [b.city] if b.city else []
+    names = [town_name(b)] if b.city else []
     if (b.country or "US") != "US":
         if b.lat is None or b.lng is None:
             return names
@@ -161,7 +179,6 @@ def gather_facts(b: Business, activity: dict[str, Any] | None, *, site_info: dic
     from leadengine.insights import niche_for
     from leadengine.normalize import is_shared_domain
 
-    phone_n = normalize_phone(b.phone)
     category = (b.categories or ["Local service"])[0]
     info = site_info or {}
     niche = niche_for(keyword, *(b.categories or []))["niche"]
@@ -172,8 +189,8 @@ def gather_facts(b: Business, activity: dict[str, Any] | None, *, site_info: dic
     no_site = not b.website or is_shared_domain(b.domain or "")
     year = info.get("founded_year")
     return Facts(
-        name=b.name, category=category, city=b.city or "", state=b.state or "", phone=b.phone,
-        phone_href=f"tel:+1{phone_n}" if phone_n and len(phone_n) == 10 else (f"tel:{phone_n}" if phone_n else None),
+        name=b.name, category=category, city=town_name(b), state=b.state or "", phone=b.phone,
+        phone_href=tel_link(b.phone, b.country),
         rating=b.rating, review_count=b.review_count, service_area=areas,
         hours=normalize_hours(b.hours), reviews=_reviews(activity, reviews_audit),
         owner=b.owner_name, services_hint=[c for c in (b.categories or [])[:6]],

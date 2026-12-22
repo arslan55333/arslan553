@@ -84,6 +84,15 @@ def test_missing_parts_are_named_only_when_most_of_the_others_have_them():
     assert "couldn't see" not in said(facts(study={"n": 4, "counts": [], "missing": []}, site={"desktop": "d.jpg", "desktop_h": 3000, "boxes": {}}))
 
 
+def test_the_listing_is_described_with_its_own_numbers():
+    info = {"stars": {"x": 100, "y": 300, "w": 130, "h": 20}, "tabs": ["Overview", "Reviews"], "no_reviews": False, "has_site": True}
+    text = lambda **kw: said(facts(maps=maps(rank=9), listing={**info, **kw.pop("listing", {})}, **kw))      # noqa: E731
+    assert "5.0 stars, but only 3 reviews so far" in text(rating=5.0, reviews=3) and "only 1 review so far" in text(rating=5.0, reviews=1)
+    assert "3.9 stars from 42 people. The first three up there all have 4.8 or more." in text(rating=3.9, reviews=42)
+    assert "no stars under your name" in text(rating=None, reviews=0, listing={"stars": None, "tabs": []})      # a small listing without tabs
+    assert "All of the first 10 have one" in said(facts(maps={**maps(seen=47), "sites": 10}, has_site=False))
+
+
 def test_a_good_website_is_called_good_and_the_lead_page_knows_what_is_named():
     site = {"desktop": "d.jpg", "desktop_h": 3000, "boxes": {}}
     f = facts(maps=maps(rank=2), site=site, new={"boxes": {}, "height": 4000}, study={"n": 4, "counts": [], "missing": []})
