@@ -274,20 +274,34 @@ def _no_map(jpg: bytes) -> float:
 
 async def draw_maps(page, secs: float = 9) -> None:
     """A Google map inside a page is still empty when the whole page is photographed. So every map is given time to
-    draw, photographed on its own and put back as a picture."""
+    draw, photographed on its own and put back as a picture. When Google sends only a part of its squares it is asked
+    again; if they never all come, the page keeps its own drawn town map."""
     import base64
 
     for el in await page.query_selector_all("iframe[src*='google.com/maps']"):
         try:
             await el.scroll_into_view_if_needed(timeout=4000)
-            frame = await el.content_frame()
-            if frame is None or not await el.is_visible():
-                continue
-            await frame.wait_for_function("() => document.querySelectorAll('canvas, img[src*=\"/vt\"]').length > 0", timeout=secs * 1000)
-            await page.wait_for_timeout(2600)                        # names and roads come a moment after the first tiles
-            shot = await el.screenshot(type="jpeg", quality=86)
-            if await asyncio.to_thread(_no_map, shot) > 0.2:         # grey "no imagery" tiles: the drawn town map behind it is better
+            shot = b""
+            for turn in range(3):
+                frame = await el.content_frame()
+                if frame is None or not await el.is_visible():
+                    break
+                await frame.wait_for_function("() => document.querySelectorAll('canvas, img[src*=\"/vt\"]').length > 0", timeout=secs * 1000)
+                await page.wait_for_timeout(2600)                    # names and roads come a moment after the first tiles
+                shot = await el.screenshot(type="jpeg", quality=86)
+                if await asyncio.to_thread(_no_map, shot) > 0.02:    # some squares still missing: a little longer
+                    await page.wait_for_timeout(2500)
+                    shot = await el.screenshot(type="jpeg", quality=86)
+                if await asyncio.to_thread(_no_map, shot) <= 0.02:
+                    break
+                shot = b""
+                if turn < 2:
+                    await el.evaluate("f => { f.src = f.src; }")
+                    await page.wait_for_timeout(1500 + 2500 * turn)
+            else:
                 await el.evaluate("f => f.remove()")
+                continue
+            if not shot:
                 continue
             data = base64.b64encode(shot).decode()
             await el.evaluate("""(f, d) => { const i = new Image(); i.src = 'data:image/jpeg;base64,' + d; i.className = f.className;
