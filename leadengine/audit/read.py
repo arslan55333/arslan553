@@ -111,6 +111,19 @@ def _downloads(net: dict[str, dict[str, Any]]) -> dict[str, Any]:
             "dead": [r["url"] for r in rows if (r.get("status") or 0) in (404, 410)][:20]}
 
 
+def source_lines(text: str, most: int = 44) -> list[str]:
+    """The first lines of the page source, long ones broken where a new tag starts."""
+    out: list[str] = []
+    for raw in text.splitlines():
+        raw = raw.rstrip().replace("\t", "  ")
+        for part in ([raw] if len(raw) <= 160 else re.sub(r">\s*<", ">\n<", raw).split("\n")):
+            if part.strip():
+                out.append(part[:150])
+            if len(out) >= most:
+                return out
+    return out
+
+
 async def look(browser, url: str, shot: Path | None, *, phone: bool = False, timeout_ms: int = 30000, press: bool = False) -> dict[str, Any] | None:
     """Open one page like a visitor, read it and keep a picture of the whole page."""
     kw: dict[str, Any] = ({"viewport": PHONE, "device_scale_factor": 2, "is_mobile": True, "has_touch": True, "user_agent": PHONE_UA} if phone
@@ -141,6 +154,11 @@ async def look(browser, url: str, shot: Path | None, *, phone: bool = False, tim
             await page.screenshot(path=str(shot), type="jpeg", quality=80, full_page=True, clip={"x": 0, "y": 0, "width": top["width"], "height": h})
             facts.update(shot=shot.name, shot_h=h)
         if press:
+            try:
+                raw = await r.text()
+                facts["source"] = {"lines": source_lines(raw), "schema": len(re.findall("LocalBusiness", raw, re.I)), "noindex": len(re.findall("noindex", raw, re.I))}
+            except Exception:                                  # noqa: BLE001 - the page redirected itself
+                facts["source"] = None
             facts["sections"] = await page.evaluate(PAGE_JS)
             facts["dead_buttons"] = await dead_buttons(ctx, page, facts)
         return facts

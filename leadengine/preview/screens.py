@@ -49,6 +49,11 @@ LISTING_JS = r"""() => {
 }"""
 
 
+CHIPS_JS = r"""() => [...document.querySelectorAll('div[role="main"] button[role="radio"], div[role="main"] button[aria-label*="mentioned in"]')].map(e => {
+  const m = (e.getAttribute('aria-label') || '').match(/^(.*?), mentioned in ([\d,]+) review/i), r = e.getBoundingClientRect();
+  return m && r.width > 10 ? {t: m[1], n: +m[2].replace(/,/g, ''), box: {x: r.left, y: r.top, w: r.width, h: r.height}} : null; }).filter(Boolean).slice(0, 14)"""
+
+
 async def _calm(page, secs: float = 9) -> None:
     """Wait until Google's icons, stars and map pins are drawn, and get rid of hover bubbles."""
     try:
@@ -61,6 +66,27 @@ async def _calm(page, secs: float = 9) -> None:
       if (!document.getElementById('le-hide')) { const s = document.createElement('style'); s.id = 'le-hide'; s.textContent = 'button[aria-label="Back to top"],button[aria-label*="ack to top" i]{display:none!important}'; document.head.append(s); }
       for (const e of document.querySelectorAll('div,span')) if (!e.childElementCount && /^(Collapse|Expand) side panel$/.test((e.textContent || '').trim())) { let x = e; for (let i = 0; i < 4 && x.parentElement && x.parentElement.getBoundingClientRect().width < 190; i++) x = x.parentElement; x.style.visibility = 'hidden'; } }""")
     await page.wait_for_timeout(1600)
+
+
+def _blank_share(png: bytes) -> float:
+    """How much of a picture is one single color (an empty map is nearly all one beige)."""
+    import io
+
+    with Image.open(io.BytesIO(png)) as im:
+        q = im.convert("RGB").resize((96, 80)).quantize(24)
+        return max(n for n, _ in q.getcolors()) / (96 * 80)
+
+
+async def _tiles(page, secs: float = 9) -> bool:
+    """Wait until the map next to the list is really drawn (tiles come one by one)."""
+    clip, last = {"x": 560, "y": 60, "width": 660, "height": 560}, b""
+    for _ in range(int(secs / 0.8)):
+        shot = await page.screenshot(clip=clip)
+        if shot == last and await asyncio.to_thread(_blank_share, shot) < 0.55:
+            return True
+        last = shot
+        await page.wait_for_timeout(800)
+    return False
 
 
 async def _context(provider):
@@ -89,6 +115,7 @@ async def maps_list(provider, b, keyword: str, out: Path, *, most: int = 45) -> 
         await provider._accept_consent(page)
         await page.wait_for_selector('div[role="feed"] a[href*="/maps/place/"]', timeout=20000)
         await _calm(page)
+        await _tiles(page)
         await page.screenshot(path=str(out / "maps.jpg"), type="jpeg", quality=86)
         found, data = None, None
         for _ in range(16):
@@ -152,6 +179,7 @@ async def listing(provider, b, out: Path) -> dict[str, Any] | None:
         await provider._accept_consent(page)
         await page.wait_for_function("() => [...document.querySelectorAll('h1')].some(h => (h.innerText || '').trim().length > 1)", timeout=12000)
         await _calm(page)
+        await _tiles(page)
         info = await page.evaluate(LISTING_JS)
         info["no_reviews"] = bool(info["tabs"]) and not info["stars"] and not any(t.lower().startswith("review") for t in info["tabs"])
         await page.screenshot(path=str(out / "listing.jpg"), type="jpeg", quality=86)
@@ -165,6 +193,14 @@ async def listing(provider, b, out: Path) -> dict[str, Any] | None:
                 info["low"] = await page.evaluate(LISTING_JS)
                 info["dy"] = dy
                 await page.screenshot(path=str(out / "listing2.jpg"), type="jpeg", quality=86)
+        if any(t.lower().startswith("review") for t in info["tabs"]):       # what people mention, with Google's own count
+            try:
+                await page.get_by_role("tab", name=re.compile(r"^Reviews", re.I)).first.click(timeout=5000)
+                await page.wait_for_timeout(1800)
+                info["chips"] = await page.evaluate(CHIPS_JS)
+                await page.screenshot(path=str(out / "reviews.jpg"), type="jpeg", quality=86)
+            except Exception as exc:               # noqa: BLE001 - some listings have no such tab
+                log.debug("reviews tab not opened", extra={"data": {"error": str(exc)[:100]}})
         return info
     except Exception as exc:                       # noqa: BLE001
         log.warning("listing screen failed", extra={"data": {"name": b.name, "error": str(exc)[:200]}})
@@ -175,7 +211,16 @@ async def listing(provider, b, out: Path) -> dict[str, Any] | None:
 
 NEW_PAGE_JS = r"""() => { const o = {}; const add = (k, s) => { const e = document.querySelector(s); if (!e) return; const r = e.getBoundingClientRect(); if (r.height > 4) o[k] = {x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height}; };
   add('hero', 'main > .hero, .hero'); add('h1', 'h1'); add('call', '.bigphone, .plate, .ph, .hero .btn, .headcall'); add('form', '#visit, form'); add('signs', '#signs'); add('services', '#services'); add('reviews', '#reviews');
-  add('areas', '#areas'); add('photos', '.photos'); add('faq', '#faq'); add('quote', '#reviews blockquote, .book li p'); add('week', '.week, .doorsign'); add('first', '.firstrev .btn'); o.height = document.documentElement.scrollHeight; return o; }"""
+  add('book', '#book'); add('time', '.times label:nth-child(2), .times label'); add('next', '#book .next'); add('prices', '#prices'); add('check', '[data-check]'); add('areas', '#areas'); add('photos', '.photos'); add('faq', '#faq'); add('quote', '#reviews blockquote, .book li p'); add('week', '.week, .doorsign'); add('first', '.firstrev .btn, .few .btn.first'); o.height = document.documentElement.scrollHeight; return o; }"""
+
+
+def _no_map(jpg: bytes) -> float:
+    """Share of the grey that Google shows where it has no map tile."""
+    import io
+
+    with Image.open(io.BytesIO(jpg)) as im:
+        px = list(im.convert("RGB").resize((80, 60)).getdata())
+    return sum(1 for r, g, b in px if abs(r - 229) < 5 and abs(g - 227) < 5 and abs(b - 223) < 5) / len(px)
 
 
 async def draw_maps(page, secs: float = 9) -> None:
@@ -190,12 +235,46 @@ async def draw_maps(page, secs: float = 9) -> None:
             if frame is None or not await el.is_visible():
                 continue
             await frame.wait_for_function("() => document.querySelectorAll('canvas, img[src*=\"/vt\"]').length > 0", timeout=secs * 1000)
-            await page.wait_for_timeout(1800)                        # names and roads come a moment after the first tiles
-            data = base64.b64encode(await el.screenshot(type="jpeg", quality=86)).decode()
+            await page.wait_for_timeout(2600)                        # names and roads come a moment after the first tiles
+            shot = await el.screenshot(type="jpeg", quality=86)
+            if await asyncio.to_thread(_no_map, shot) > 0.2:         # grey "no imagery" tiles: the drawn town map behind it is better
+                await el.evaluate("f => f.remove()")
+                continue
+            data = base64.b64encode(shot).decode()
             await el.evaluate("""(f, d) => { const i = new Image(); i.src = 'data:image/jpeg;base64,' + d; i.className = f.className;
               const r = f.getBoundingClientRect(); i.style.cssText = `display:block;width:${r.width}px;height:${r.height}px;object-fit:cover`; f.replaceWith(i); }""", data)
         except Exception as exc:                   # noqa: BLE001 - no internet: the page shows its own background there
             log.info("map not drawn", extra={"data": {"error": str(exc)[:120]}})
+
+
+async def try_out(page, whole) -> dict[str, bool]:
+    """Use the new page like a customer and photograph it: pick a time, ask "do you come to me?"."""
+    done: dict[str, bool] = {}
+    try:
+        times = page.locator("#book .times label")
+        if await times.count():
+            await times.nth(min(1, await times.count() - 1)).click(timeout=2500)
+            await page.locator("#book .next").click(timeout=2500)
+            await page.evaluate("() => { document.activeElement && document.activeElement.blur(); scrollTo(0, 0); }")
+            await page.wait_for_timeout(250)
+            await whole("newpage2.jpg")
+            done["picked"] = True
+            await page.locator("#book .back").click(timeout=2500)
+    except Exception as exc:                       # noqa: BLE001 - a design without the booking form
+        log.debug("booking not tried", extra={"data": {"error": str(exc)[:100]}})
+    try:
+        code = await page.evaluate("""() => { const f = document.querySelector('[data-check]'); if (!f) return null; const c = JSON.parse(f.dataset.codes), r = +f.dataset.reach;
+          const k = Object.keys(c).filter(x => c[x][0] !== f.dataset.city && c[x][1] >= 3 && c[x][1] <= r * .6); return k[Math.floor(k.length / 3)] || Object.keys(c)[0] || null; }""")
+        if code:
+            await page.locator("[data-check] input").fill(code, timeout=2500)
+            await page.locator("[data-check] button").click(timeout=2500)
+            await page.evaluate("() => { document.activeElement && document.activeElement.blur(); scrollTo(0, 0); }")
+            await page.wait_for_timeout(250)
+            await whole("newzip.jpg")
+            done["zip"] = True
+    except Exception as exc:                       # noqa: BLE001
+        log.debug("zip check not tried", extra={"data": {"error": str(exc)[:100]}})
+    return done
 
 
 async def new_page(browser, url: str, out: Path) -> dict[str, Any] | None:
@@ -204,14 +283,22 @@ async def new_page(browser, url: str, out: Path) -> dict[str, Any] | None:
         ctx = await browser.new_context(viewport=VIEW, locale="en-US")
         page = await ctx.new_page()
         await page.goto(url, wait_until="load", timeout=30000)
-        await page.add_style_tag(content=".concept,.callbar{display:none!important}")
-        await page.evaluate("async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { scrollTo(0, y); await new Promise(r => setTimeout(r, 90)); } scrollTo(0, 0); }")   # wake up lazy pictures and the map
+        await page.add_style_tag(content=".concept,.callbar{display:none!important}.head{position:static!important}")
+        await page.evaluate("async () => { for (const i of document.images) i.loading = 'eager'; for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { scrollTo(0, y); await new Promise(r => setTimeout(r, 90)); } scrollTo(0, 0); await Promise.race([Promise.all([...document.images].map(i => i.decode().catch(() => 0))), new Promise(r => setTimeout(r, 6000))]); }")   # wake up lazy pictures and the map
         await draw_maps(page)
         await page.evaluate("() => scrollTo(0, 0)")
         await page.wait_for_timeout(500)
         boxes = await page.evaluate(NEW_PAGE_JS)
         h = int(min(9000, boxes["height"]))
-        await page.screenshot(path=str(out / "newpage.jpg"), type="jpeg", quality=84, full_page=True, clip={"x": 0, "y": 0, "width": VIEW["width"], "height": h})
+        whole = lambda name: page.screenshot(path=str(out / name), type="jpeg", quality=84, full_page=True, clip={"x": 0, "y": 0, "width": VIEW["width"], "height": h})      # noqa: E731
+        await whole("newpage.jpg")
+        extra = await try_out(page, whole)
+        svc = await page.evaluate("() => { const a = document.querySelector('.svc a[href], .menu a[href*=\"services/\"]'); return a ? a.href : null; }")
+        if svc:
+            await page.goto(svc, wait_until="load", timeout=30000)
+            await page.add_style_tag(content=".concept,.callbar{display:none!important}")
+            await page.wait_for_timeout(700)
+            await page.screenshot(path=str(out / "newsvc.jpg"), type="jpeg", quality=84, full_page=True, clip={"x": 0, "y": 0, "width": VIEW["width"], "height": int(min(1500, await page.evaluate("() => document.documentElement.scrollHeight")))})
         await ctx.close()
         ctx = await browser.new_context(viewport={"width": 390, "height": 800}, device_scale_factor=2, is_mobile=True, has_touch=True, locale="en-US")
         page = await ctx.new_page()
@@ -225,7 +312,7 @@ async def new_page(browser, url: str, out: Path) -> dict[str, Any] | None:
         if await bar.count():
             await bar.first.screenshot(path=str(out / "newbar.png"))
         await ctx.close()
-        return {"boxes": boxes, "height": h, "phone_height": ph, "bar": (out / "newbar.png").exists()}
+        return {**extra, "svc": bool(svc), "boxes": boxes, "height": h, "phone_height": ph, "bar": (out / "newbar.png").exists()}
     except Exception as exc:                       # noqa: BLE001
         log.warning("new page screen failed", extra={"data": {"url": url, "error": str(exc)[:200]}})
         return None

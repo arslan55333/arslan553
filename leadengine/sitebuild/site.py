@@ -81,11 +81,11 @@ def gaps(m: dict[str, Any], study: dict[str, Any] | None, audit: dict[str, Any] 
     """What this page has and (nearly) none of the businesses above shows on its homepage, with the count."""
     counts = {c["key"]: c["count"] for c in (study or {}).get("counts") or []}
     n = (study or {}).get("n") or 0
-    if n < 3:
+    if n < 3 or (study or {}).get("v") != 2:                    # an older study did not look for these things
         return []
     out = []
     for key, text in (("prices", "What jobs usually cost, in numbers"), ("time_slots", "Pick a day and a time in the first screen"), ("zip_check", "“Do you come to me?” with a ZIP code"), ("text_us", "A button to text you"), ("first_help", "What to do right now, until someone is there"),
-                      ("process", "What happens after they call, step by step"), ("spoken_topics", "What people keep saying in the reviews, counted")):
+                      ("process", "What happens after they call, step by step")):
         if key == "prices" and not prices.guide(m["niche"], m["country"]):
             continue
         if key == "text_us" and m["country"] not in ("US", "CA"):

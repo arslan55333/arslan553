@@ -73,9 +73,20 @@ async def full_audit(settings, sf, bid: int, *, browser, http, maps=None, say: C
 
     t0, out = time.monotonic(), folder(settings, bid)
     out.mkdir(parents=True, exist_ok=True)
+    if maps is not None:                            # start from what Google shows today, not from the day we found the lead
+        from leadengine.sitebuild.listing import VERSION, refresh_listing
+
+        with sf() as s:
+            e = Repository(s).latest_enrichment(bid, "maps_activity")
+            fresh = e is not None and (e.payload or {}).get("v", 1) >= VERSION
+        if not fresh:
+            say("    reading their Google listing")
+            await refresh_listing(settings, sf, maps, bid)
     with sf() as s:
         b = s.get(Business, bid)
         f = facts(s, b, settings)
+        act = (e.payload if (e := Repository(s).latest_enrichment(bid, "maps_activity", fresh_only=False)) else None) or {}
+        f["mentions"], f["photos_seen"] = act.get("mentions") or [], len(act.get("photos") or [])
         web = (e.payload if (e := Repository(s).latest_enrichment(bid, "website", fresh_only=False)) else None) or {}
         s.expunge(b)
     data: dict[str, Any] = {"web": web, "maps": None, "listing": None}
@@ -124,6 +135,14 @@ async def full_audit(settings, sf, bid: int, *, browser, http, maps=None, say: C
                     break
     data["site"] = site
     checks = rules.run(f, data)
+    if len(data["rivals"]) >= 3:                    # the page we make later uses the same count
+        from leadengine.sitebuild.study import compare
+
+        first = (m.get("query") or f["keyword"])
+        data["study"] = {**compare([r["name"] for r in data["rivals"]], first, [r["flags"] for r in data["rivals"]], data.get("own_flags")), "own": (f.get("study") or {}).get("own") or {}}
+        with sf() as s:
+            Repository(s).set_enrichment(bid, "rival_sections", data["study"], source="browser", ttl_days=30)
+            s.commit()
     res = pack(f, data, checks)
     res["seconds"] = round(time.monotonic() - t0)
     await asyncio.to_thread(proofs, out, res)
@@ -142,11 +161,11 @@ def pack(f: dict[str, Any], data: dict[str, Any], checks: list[rules.Check]) -> 
     keep = lambda p: {k: p.get(k) for k in PAGE_KEEP if p.get(k) not in (None, "")}           # noqa: E731
     out: dict[str, Any] = {"at": rules.now_iso(), "facts": {k: v for k, v in f.items() if k not in ("study", "own_flags", "rival_sites")}, "maps": data.get("maps"), "listing": data.get("listing"), "near": data.get("near"),
                            "rivals": [{k: v for k, v in r.items() if k in ("name", "short", "url", "domain", "img", "flags", "title", "h1", "count", "schema", "towns", "services", "slow", "rank")} for r in data.get("rivals") or []],
-                           "checks": [c.as_dict() for c in checks], "totals": rules.totals(checks), "score": rules.score(checks), "own_flags": data.get("own_flags"),
+                           "study": data.get("study"), "checks": [c.as_dict() for c in checks], "totals": rules.totals(checks), "score": rules.score(checks), "own_flags": data.get("own_flags"),
                            "site": {"ok": bool(site.get("ok")), "why": site.get("why")}}
     if site.get("ok"):
         h, p = site["home"], site.get("phone")
-        out["site"].update({"url": site["url"], "home": {**keep(h), "logo": None}, "pages": [keep(x) for x in site["pages"]], "count": site["count"], "slow": site.get("slow"), "broken": site["broken"], "doors": site["doors"], "crawled": site["crawl"].get("checked", 0), "photos": site.get("photos") or [],
+        out["site"].update({"url": site["url"], "home": {**keep(h), "source": h.get("source"), "icon": h.get("icon")}, "pages": [keep(x) for x in site["pages"]], "count": site["count"], "slow": site.get("slow"), "broken": site["broken"], "doors": site["doors"], "crawled": site["crawl"].get("checked", 0), "photos": site.get("photos") or [],
                             "phone": keep(p) if p else None, "known": site["known"][:120], "titles": [{"url": r["url"], "title": r.get("title"), "words": r.get("words"), "kind": r.get("kind")} for r in site["crawl"].get("pages") or [] if r.get("status") == 200][:40]})
     return out
 

@@ -38,7 +38,7 @@ PAGE_JS = r"""() => {
   return {url: location.href, title: document.title, text, topText, links, buttons, forms, ld,
           iframes: [...document.querySelectorAll('iframe')].map(f => f.src || f.dataset.src || '').slice(0, 40),
           scripts: [...document.querySelectorAll('script[src]')].map(s => s.src).slice(0, 120),
-          videos: document.querySelectorAll('video').length, imgs,
+          videos: document.querySelectorAll('video').length, imgs, dates: document.querySelectorAll('input[type=date], input[type=time], input[type="datetime-local"], [class*="datepicker" i], [class*="time-slot" i], [class*="timeslot" i]').length,
           headings: [...document.querySelectorAll('h1,h2,h3')].map(h => T(h.textContent).slice(0, 120)).slice(0, 80),
           height: document.documentElement.scrollHeight};
 }"""
@@ -93,6 +93,17 @@ RULES: dict[str, tuple[re.Pattern[str], ...]] = {
     "same_day": (R(r"\bsame[- ]day\b|\b(fast|quick|rapid|prompt) (response|turnaround|service|arrival)\b|\bon[- ]time\b|\bwithin (an|1|one|the) hours?\b|"
                    r"\b(in|under|within|than) \d{2} minutes\b|\bminutes or less\b"),),
 }
+# things that help a customer decide and that few homepages have (counted on 50 real ones, see docs/research-plumber-homepages.md)
+RARE: dict[str, re.Pattern[str]] = {
+    "time_slots": R(r"\b(pick|choose|select) (a |your )?(day|date|time)\b|\bnext available\b|\bavailable (today|times|slots)\b"),
+    "text_us": R(r"sms:|\btext us\b|\btext (now|or call)\b|\bcall or text\b|wa\.me|whatsapp"),
+    "zip_check": R(r"\b(enter|check|type) (in )?(your )?(zip|postal|post) ?(code)?\b"),
+    "first_help": R(r"\bshut[- ]?off (the|your)\b|\bturn off (the|your) (main )?(water|gas|power|breaker)|\bwhat to do (while|until|before|in case)\b"),
+    "estimate_tool": R(r"\b(cost|price|quote|estimate) calculator\b|\binstant (quote|estimate|price)\b"),
+    "before_after": R(r"\bbefore (and|&) after\b"),
+}
+PRICE = R(r"\$\s?\d{2,5}(?![\d,]*\s*(off|dollars off|discount|savings?|rebate|credit|value))")
+NO_PRICE = R(r"\boff\b|\bsav(e|ing)|discount|coupon|rebate|financ|per month|/mo|gift|insur|bond|million|warranty")
 IN_MENU = {"reviews", "faq", "financing", "coupons", "service_areas", "guarantee", "membership", "careers", "about", "gallery"}
 WIDGETS = {
     "reviews": R(r"birdeye|podium|elfsight|trustindex|nicejob|reviewsonmywebsite|grade\.us|embedsocial|"
@@ -124,6 +135,7 @@ LABELS = {
     "faq": "FAQ", "blog": "Blog / tips", "gallery": "Gallery / our work", "video": "Video", "contact_form": "Contact / quote form",
     "online_booking": "Online booking", "chat": "Chat / text widget", "membership": "Maintenance plan / membership",
     "careers": "Careers / hiring", "commercial": "Commercial service", "same_day": "Same-day / fast response",
+    "prices": "Real prices", "time_slots": "Pick a day and time", "text_us": "Text us", "zip_check": "ZIP code check", "first_help": "What to do right now", "estimate_tool": "Price calculator", "before_after": "Before and after",
     "map_embed": "Google map", "social": "Social media links", "schema": "Business schema (for Google)",
 }
 
@@ -195,6 +207,12 @@ def detect(page: dict[str, Any] | None, trade: str = "plumber") -> dict[str, dic
     words = SERVICE_WORDS.get(trade) or GENERIC_WORDS
     low = text.lower()
     found = [w for w in words if w in low]
+    everything = text + " " + link_text
+    for key, p in RARE.items():
+        put(key, _first(p, everything))
+    if not out["time_slots"]["has"] and page.get("dates"):
+        put("time_slots", "date field")
+    put("prices", next((_first(re.compile(re.escape(m.group(0))), text[max(0, m.start() - 40):m.end() + 40]) for m in PRICE.finditer(text) if not NO_PRICE.search(text[max(0, m.start() - 40):m.end() + 40])), None))
     out["services"] = {"has": len(found) >= 5, "ev": ", ".join(found[:8]), "count": len(found)}
     put("blog", next((x["h"] for x in links if re.search(r"/blog|/news|/tips|/articles", str(x.get("h", "")), re.I)
                       or re.fullmatch(r"(our )?(blog|news|tips|articles)", str(x.get("t", "")).strip(), re.I)), None))

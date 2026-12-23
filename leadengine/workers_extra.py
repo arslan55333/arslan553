@@ -103,19 +103,33 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
                 p = (e.payload or {}) if e else {}
                 return bool(p.get("url") or (p.get("path") and Path(p["path"]).exists()))
 
+            from leadengine.service import LeadService
+
             with sf() as s:
                 todo = [i for i in ids if not has_page(Repository(s), i)]
-            if todo:
-                from leadengine.service import LeadService
-
-                ctx.log("Making the website design first")
-                async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
-                    service = LeadService(settings, sf, http, CreditTracker(sf, settings))
-                    try:
+            async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
+                service = LeadService(settings, sf, http, CreditTracker(sf, settings))
+                try:
+                    ctx.log("Step 1 of 3: the full check of the website, Google and the businesses above")
+                    await service.full_audits(ids, refresh=bool(ctx.params.get("refresh")), on_progress=ctx.log)
+                    if todo:
+                        ctx.log("Step 2 of 3: making the new website")
                         await service.build_previews(todo, deploy=True, on_progress=ctx.log)
-                    finally:
-                        await service.aclose()
+                finally:
+                    await service.aclose()
+            ctx.log("Step 3 of 3: the video")
         return await build_videos(settings, sf, ids, say=ctx.log)
+
+    async def full_audit(ctx: JobContext) -> dict[str, Any]:
+        from leadengine.service import LeadService
+
+        async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
+            service = LeadService(settings, sf, http, CreditTracker(sf, settings))
+            try:
+                rows = await service.full_audits(list(ctx.params.get("ids") or []), refresh=ctx.params.get("refresh", True), on_progress=ctx.log)
+            finally:
+                await service.aclose()
+        return {"checked": sum(1 for r in rows if not r.get("error")), "failed": sum(1 for r in rows if r.get("error"))}
 
     async def client_reports(ctx: JobContext) -> dict[str, Any]:
         from leadengine.report.monthly import build_client_reports
@@ -143,5 +157,5 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
         return {"rescored": len(rows)}
 
     return {"rescore": rescore, "replies": replies, "signals": signals, "mailwizz": mailwizz, "deliverability": deliverability,
-            "accuracy": accuracy, "owners": owners, "ai_visibility": ai_visibility, "video": video, "stars_check": stars_check, "personal": personal, "owner_more": owner_more,
+            "accuracy": accuracy, "owners": owners, "ai_visibility": ai_visibility, "video": video, "full_audit": full_audit, "stars_check": stars_check, "personal": personal, "owner_more": owner_more,
             "client_reports": client_reports, "learn": learn, "keywords": keywords}

@@ -12,6 +12,7 @@ import re
 import time
 
 import asyncio
+import os
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable
 
@@ -1133,6 +1134,50 @@ class LeadService:
         await self._publish_pending(rows, "preview", say)
         return rows
 
+    async def full_audits(self, business_ids: list[int], *, refresh: bool = False, max_days: float = 7, on_progress: Callable[[str], None] | None = None) -> list[dict]:
+        """The full check per lead (website, SEO basics, Google listing, the businesses above it): free, 1-2 minutes each.
+        A check from the last ``max_days`` is used again unless ``refresh``."""
+        from playwright.async_api import async_playwright
+
+        from leadengine.audit import lead as audit_lead
+
+        say, rows = on_progress or (lambda _m: None), []
+        todo = [i for i in business_ids if refresh or audit_lead.load(self.settings, i, max_days) is None]
+        for i in [i for i in business_ids if i not in todo]:
+            rows.append({"id": i, "cached": True, **audit_lead.brief(audit_lead.load(self.settings, i))})
+        if not todo:
+            return rows
+        try:
+            maps = self._ready("playwright")
+        except Exception as exc:                       # noqa: BLE001 - then without the Google part
+            say(f"Google Maps part skipped ({str(exc)[:80]})")
+            maps = None
+        pw = await async_playwright().start()
+        args: dict[str, Any] = {"headless": True}
+        if os.environ.get("LEADENGINE_BROWSER_PROXY"):
+            args["proxy"] = {"server": os.environ["LEADENGINE_BROWSER_PROXY"]}
+        browser = await pw.chromium.launch(**args)
+        try:
+            for bid in todo:
+                with self._sf() as s:
+                    b = s.get(Business, bid)
+                    name = b.name if b else None
+                if name is None:
+                    continue
+                say(f"  {name}: the full check (1 to 2 minutes)")
+                try:
+                    a = await asyncio.wait_for(audit_lead.full_audit(self.settings, self._sf, bid, browser=browser, http=self.http, maps=maps, say=say), timeout=600)
+                    self.rescore([bid])
+                    rows.append({"id": bid, "name": name, **audit_lead.brief(a)})
+                except Exception as exc:               # noqa: BLE001 - one lead never stops the others
+                    log.exception("full check failed", extra={"data": {"name": name}})
+                    say(f"  {name}: the check stopped ({type(exc).__name__}: {str(exc)[:100]})")
+                    rows.append({"id": bid, "name": name, "error": str(exc)[:200]})
+        finally:
+            await browser.close()
+            await pw.stop()
+        return rows
+
     async def preview_facts(self, business_ids: list[int], say) -> None:
         """What a good page needs and a quick search doesn't bring: opening hours, photos and reviews from the
         Google listing, and what the top businesses nearby show on their homepages. Free; skipped when fresh."""
@@ -1154,6 +1199,8 @@ class LeadService:
                 have = dict(old.payload or {}) if old else {}
                 url, name = biz.google_maps_url, biz.name
                 study = Repository(s).latest_enrichment(bid, "rival_sections")
+                if study is not None and (study.payload or {}).get("v") != 2:      # made before it looked for prices, time slots ...
+                    study = None
                 has_site = bool(biz.website) and not is_shared_domain(biz.domain or "")
             if provider is not None and url and have.get("v", 1) < 3:
                 say(f"  {name}: reading hours, photos and reviews from the Google listing")

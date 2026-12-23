@@ -122,7 +122,7 @@ def page_data(session: Session, settings: Settings, biz: Business) -> dict[str, 
     d: dict[str, Any] = {"lang": lang, "name": biz.name, "greeting": greet, "t": t, "slug": slug_of(session, biz)}
     v = enr["video"]
     if v.get("mp4") and Path(v["mp4"]).exists():
-        d["video"] = {"mp4": v["mp4"], "poster": v.get("poster")}
+        d["video"] = {"mp4": v["mp4"], "poster": v.get("poster"), "chapters": v.get("chapters")}
     mx = session.scalars(select(RankMatrix).where(RankMatrix.business_id == biz.id, RankMatrix.label.is_(None))
                          .order_by(RankMatrix.id.desc()).limit(1)).first()
     if mx is not None:
@@ -153,13 +153,15 @@ def page_data(session: Session, settings: Settings, biz: Business) -> dict[str, 
     if lang == "de":
         out = []
         for i in issues:
+            if not isinstance(i, dict):
+                continue
             num = re.search(r"(\d{2,4})", i.get("sentence", ""))
             text = DE_ISSUES.get(i.get("key"), "")
             if text:
                 out.append(text.format(num=num.group(1) if num else ""))
         d["issues"] = out[:5]
     else:
-        d["issues"] = [i["sentence"] for i in issues][:5] or [r[0].upper() + r[1:] for r in
+        d["issues"] = [i["sentence"] if isinstance(i, dict) else str(i) for i in issues][:5] or [r[0].upper() + r[1:] for r in
                                                               (enr["website"].get("reasons") or [])[:4]]
     if enr["website"].get("score") is not None and not d["issues"]:
         d["issues"] = [t["no_problems"]]
@@ -178,7 +180,7 @@ def page_data(session: Session, settings: Settings, biz: Business) -> dict[str, 
     d["cats"] = cats
     p = enr["preview"]
     if p.get("screenshot") and Path(p["screenshot"]).exists():
-        d["design"] = {"img": p["screenshot"], "url": p.get("url")}
+        d["design"] = {"img": p["screenshot"], "phone": p.get("mobile_screenshot"), "url": p.get("url"), "pages": len(p.get("pages") or [])}
     out = settings.section("outreach")
     d["book"] = (out.get("booking_link") or "").strip()
     d["reply"] = (out.get("reply_to") or out.get("sender_email") or "").strip()
@@ -307,13 +309,23 @@ async def build_pages(settings: Settings, sf: sessionmaker[Session], ids: list[i
             shutil.copyfile(d["design"]["img"], folder / "design.jpg")
             files["design"] = "design.jpg"
         track = host.track_url if host is not None else ""
-        (folder / "index.html").write_text(render_page(d, track_url=track, files=files), encoding="utf-8")
+        from leadengine.audit import lead as audit_lead, report
+
+        a = audit_lead.load(settings, bid) if d["lang"] == "en" else None
+        if a:                                                    # the full check: everything on one page
+            if d.get("design") and report.small(d["design"]["img"], folder / "design.jpg", 1200, 760):
+                if report.small(d["design"].get("phone"), folder / "design-phone.jpg", 390, 800):
+                    files["design_phone"] = "design-phone.jpg"
+            report.write(a, audit_lead.folder(settings, bid), folder, files=files, name=a["facts"].get("spoken") or d["name"], sender=d["sender"], agency=d["agency"], chapters=(d.get("video") or {}).get("chapters"), design_url=(d.get("design") or {}).get("url"), book=d["book"], reply=d["reply"], phone=d["phone"],
+                         pages=(d.get("design") or {}).get("pages") or 0, extra=[*((d.get("maps") or {}).get("lines") or []), *d.get("cats", [])], track=TRACK % (json.dumps(track), json.dumps(d["slug"])) if track else "")
+        else:
+            (folder / "index.html").write_text(render_page(d, track_url=track, files=files), encoding="utf-8")
         url = host.url_for(d["slug"], sub) if host is not None else None
         if host is not None:
             for f in folder.iterdir():
                 host.stage_file(f, d["slug"], f"{sub}/{f.name}")
         payload = {"slug": d["slug"], "lang": d["lang"], "path": str(folder / "index.html"), "url": url,
-                   "sections": [k for k in ("video", "maps", "issues", "cats", "design") if d.get(k)]}
+                   "sections": (["check"] if a else []) + [k for k in ("video", "maps", "issues", "cats", "design") if d.get(k)]}
         if d["lang"] == "de" and browser is not None and url:
             letter = settings.root / "data" / "letters" / f"{d['slug']}.pdf"
             letter.parent.mkdir(parents=True, exist_ok=True)

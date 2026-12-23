@@ -120,7 +120,7 @@ def recover_stale(sf: sessionmaker[Session], stale_after: timedelta = timedelta(
 # time in the "browser" lane - parallel Google traffic only brings captchas. "preview" and "video" open one listing
 # and one search per lead (Phase 8); that little traffic is worth it, so a design or video never waits for a long scan.
 NETWORK_KINDS = frozenset({"send", "outreach", "preview", "audit", "replies", "mailwizz", "signals", "owners",
-                           "ai_visibility", "video", "learn", "keywords",
+                           "ai_visibility", "video", "full_audit", "learn", "keywords",
                            "deliverability", "rescore"})
 
 

@@ -22,13 +22,14 @@ from leadengine.sitebuild.sections import LABELS, PAGE_JS, detect, usable
 
 log = get_logger("study")
 KIND = "site_sections"
+VERSION = 2                    # 2 = also looks for prices, time slots, text, ZIP check and first help
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 # sections worth telling an owner about (a phone number on the page is not news)
 NEWS = ("emergency_247", "same_day", "online_booking", "financing", "coupons", "free_estimate", "upfront_pricing", "reviews",
         "trust_badges", "licensed_insured", "guarantee", "years", "family_owned", "service_areas", "faq", "blog", "gallery",
-        "video", "chat", "membership", "team")
+        "video", "chat", "membership", "team", "prices", "time_slots", "text_us")
 # sections the new page always has
-ALWAYS = {"reviews", "service_areas", "faq", "contact_form", "cta_top", "phone_top", "click_to_call", "services", "about", "process", "schema"}
+ALWAYS = {"prices", "time_slots", "text_us", "zip_check", "first_help", "reviews", "service_areas", "faq", "contact_form", "cta_top", "phone_top", "click_to_call", "services", "about", "process", "schema"}
 
 
 def rivals(session: Session, b: Business, limit: int = 5) -> tuple[str, list[Business]]:
@@ -116,7 +117,7 @@ def compare(names: list[str], keyword: str, results: list[dict[str, Any]], mine:
              "here": k in ALWAYS} for k in sorted(counts, key=lambda k: (-counts[k], k)) if k in LABELS]
     news = [r for r in rows if r["key"] in NEWS and r["count"] >= 2]
     missing = [r for r in news if mine is not None and not r["mine"] and r["count"] / n >= 0.5] if n else []
-    return {"n": n, "names": names, "keyword": keyword, "counts": rows, "top": news[:10], "missing": missing[:6],
+    return {"v": VERSION, "n": n, "names": names, "keyword": keyword, "counts": rows, "top": news[:10], "missing": missing[:6],
             "site_checked": mine is not None}
 
 
@@ -134,7 +135,7 @@ async def study_lead(sf, bid: int, browser=None, *, limit: int = 5) -> dict[str,
         jobs = [(x.id, x.name, x.website) for x in found]
         own = (b.id, b.name, b.website) if b.website and not is_shared_domain(b.domain or "") else None
         known = {i: e.payload for i, _, _ in [*jobs, *([own] if own else [])]
-                 if (e := repo.latest_enrichment(i, KIND, fresh_only=True)) is not None}
+                 if (e := repo.latest_enrichment(i, KIND, fresh_only=True)) is not None and (e.payload or {}).get("v") == VERSION}
     pw = None
     if browser is None:
         from playwright.async_api import async_playwright
@@ -147,7 +148,7 @@ async def study_lead(sf, bid: int, browser=None, *, limit: int = 5) -> dict[str,
         async with sem:
             page = await read_homepage(browser, url)
         flags = detect(page, trade) if page else {}
-        payload = {"ok": bool(page), "flags": {k: v["ev"] for k, v in flags.items() if v["has"]},
+        payload = {"v": VERSION, "ok": bool(page), "flags": {k: v["ev"] for k, v in flags.items() if v["has"]},
                    "own": own_facts(page, flags) if page else {}, "title": (page or {}).get("title")}
         known[i] = payload
         with sf() as s2:

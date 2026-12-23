@@ -428,10 +428,19 @@ async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[
                 if v3 is not None:
                     from leadengine.preview import video_v3
 
-                    say(f"  {name}: making the video (about 2-4 minutes)")
+                    from leadengine.audit import lead as audit_lead
+
+                    a = audit_lead.load(settings, bid, float(cfg.get("audit_days", 7)))
+                    if a is None:
+                        from leadengine.http import HttpClient
+
+                        say(f"  {name}: the full check first (1 to 2 minutes)")
+                        async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
+                            a = await asyncio.wait_for(audit_lead.full_audit(settings, sf, bid, browser=browser, http=http, maps=maps, say=say), timeout=600)
+                    say(f"  {name}: making the video (about 4-6 minutes)")
                     res = await asyncio.wait_for(video_v3.make_film(
-                        browser, maps, b, out_root / slug, v3, website=web, preview_url=preview_url, voice=voice, fps=int(cfg.get("fps", 20)),
-                        face=face_path(settings), intro_clip=intro, say=say), timeout=1500)
+                        browser, a, audit_lead.folder(settings, bid), out_root / slug, v3, preview=prev, preview_url=preview_url, voice=voice, length=str(cfg.get("length", "full")), fps=int(cfg.get("fps", 20)),
+                        face=face_path(settings), intro_clip=intro, say=say), timeout=1800)
                 else:
                     if v2 is not None:
                         from leadengine.preview import video_v2
@@ -450,12 +459,20 @@ async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[
                 continue
             folder = out_root / slug
             if v3 is not None:
-                (folder / "index.html").write_text(video_v3.player_page(name, prev.get("url")), encoding="utf-8")
+                from leadengine.audit import lead as audit_lead, report
+
+                files = {"video": "audit.mp4", **({"poster": "poster.jpg"} if (folder / "poster.jpg").exists() else {})}
+                for key, src, w, h in (("design", prev.get("screenshot"), 1200, 760), ("design_phone", prev.get("mobile_screenshot"), 390, 800)):
+                    if src and report.small(src, folder / f"{key}.jpg", w, h):
+                        files[key] = f"{key}.jpg"
+                out_cfg = settings.section("outreach")
+                page_files = report.write(a, audit_lead.folder(settings, bid), folder, files=files, name=v3["spoken"], sender=v3["sender"], agency=v3["agency"], chapters=res.get("chapters"), design_url=prev.get("url"),
+                                          book=(out_cfg.get("booking_link") or "").strip(), reply=(out_cfg.get("reply_to") or out_cfg.get("sender_email") or "").strip(), phone=(out_cfg.get("phone") or "").strip(), pages=len(prev.get("pages") or []))
             elif v2 is None:                           # v2 writes its own player page
                 (folder / "index.html").write_text(player_page(name, bool(res.get("mp4"))), encoding="utf-8")
             payload = {**res, "slug": slug, "page": str(folder / "index.html"), "url": None, "shows": prev.get("style")}
             if host is not None:
-                for f in ("audit.webm", "audit.mp4", "poster.jpg", "thumb.gif", "index.html"):
+                for f in dict.fromkeys(["audit.webm", "audit.mp4", "poster.jpg", "thumb.gif", *(page_files if v3 is not None else []), "index.html"]):
                     if (folder / f).exists():
                         host.stage_file(folder / f, slug, f"video/{f}")
                 payload.update({"url": host.url_for(slug, "video"), "pending_publish": True})

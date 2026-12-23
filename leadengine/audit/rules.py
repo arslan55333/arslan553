@@ -68,6 +68,19 @@ def _short(t: str, n: int = 60) -> str:
     return t if len(t) <= n else t[: n - 1].rsplit(" ", 1)[0] + "…"
 
 
+def _n(v: int) -> str:
+    """A page count; we stop counting at 400."""
+    return "over 400" if v >= 400 else str(v)
+
+
+def _broken(br: list[dict[str, Any]]) -> str:
+    """"Your about, contact and services pages just show an error." """
+    names = [re.sub(r"[-_]+", " ", urlsplit(x["url"]).path.strip("/").split("/")[-1].split(".")[0]).lower() for x in br[:3]]
+    if all(re.fullmatch(r"[a-z ]{3,24}", n) for n in names):
+        return f"Your {_join(names)} {'page' if len(names) == 1 else 'pages'} just show{'s' if len(names) == 1 else ''} an error. A customer who sees that goes back to Google."
+    return f"{'One of your pages' if len(br) == 1 else f'{len(br)} of your pages'} just show{'s' if len(br) == 1 else ''} an error."
+
+
 def _mb(kb: float) -> str:
     return f"{kb / 1024:.1f} MB" if kb >= 950 else f"{round(kb)} KB"
 
@@ -98,7 +111,6 @@ def run(f: dict[str, Any], data: dict[str, Any], today: date | None = None) -> l
 # ── Google listing ──────────────────────────────────────────────────
 def google_part(f, data, today, put) -> None:
     maps, info, near = data.get("maps") or {}, data.get("listing") or {}, data.get("near") or []
-    noun, city = f["noun"], f["city"]
     if maps.get("seen"):
         r = maps.get("rank")
         put("rank", "google", "good" if r and r <= 3 else "weak" if r and r <= 10 else "bad", "Place in the Google Maps search",
@@ -132,7 +144,7 @@ def google_part(f, data, today, put) -> None:
         pct = round(f["replies"] * 100)
         put("replies", "google", "good" if pct >= 50 else "weak", "Answers to reviews", f"You answered {pct}% of the reviews we could see.", why="A short answer shows new customers that someone is there.", fix="Write one or two friendly lines under each review, also the old ones.",
             weight=4, note="reviews without an answer", say="Most of your reviews have no answer from you. One line under each is enough." if pct < 25 else "", where="listing")
-    if f.get("photos") is not None:
+    if (f.get("photos") or 0) >= max(3, f.get("photos_seen") or 0):              # a smaller number is Google's short view, not the truth
         n = f["photos"]
         put("photos", "google", "good" if n >= 20 else "weak" if n >= 8 else "bad", "Photos on the listing", f"{n} photos.", why="Real photos of the van, the team and the work build trust before the call.", fix="Add 20 or more real photos, then a few new ones every month.", weight=5, note=f"only {n} photos", where="listing")
     if info:
@@ -198,6 +210,14 @@ def search_part(f, data, site, today, put) -> None:
         put("service_pages", "search", state, "A page for each service", f"{n_service} service {'page' if n_service == 1 else 'pages'}." + (f" No page of its own for {_join([trades.spoken(x) for x in says[:5]])}." if says else "") + (f" {who['short']} has {best}." if who and best > n_service + 2 else ""),
             why="A page of its own for each service is the number one thing for Google's normal results, and strong on Maps too.", fix=f"Make one page for each: {_join([trades.spoken(x) for x in (says or list(trades.SERVICES[niche]))[:6]])}.", weight=9, note="services share one page" if n_service <= 1 else "service pages missing",
             say=(f"You do {_join(names)}, but none of them has a page of its own. Google ranks pages, not lists." if len(names) >= 2 and n_service <= 2 else f"There's no page of its own for {_join(names, 'or')}. Google ranks pages, not lists." if len(names) >= 2 else ""), where="sheet", extra={"missing": says, "have": list(have)})
+    # what customers write about, and the site has no page for
+    pats = trades.SERVICES.get(niche, {})
+    said = [(x, next((n for n, p in pats.items() if re.search(p, x["t"], re.I)), None)) for x in sorted(f.get("mentions") or [], key=lambda x: -x["n"]) if x["n"] >= 3]
+    if said and any(n for _, n in said):
+        x, name = next(((x, n) for x, n in said if n and n not in have), (None, None))
+        put("mentions", "search", "bad" if x else "good", "What your customers talk about", f"{x['n']} of your Google reviews mention “{x['t']}”. There is no page about it on your site." if x else "The things people praise have a page.",
+            why="That's the job people already trust you with, so it's the easiest one to be found for.", fix=f"Make a page about {trades.spoken(name)} and put two of those reviews on it." if x else "", weight=9, note=f"“{x['t']}”: {x['n']} reviews, no page" if x else "",
+            say=f"This is interesting. {x['n']} people mention {x['t']} in your Google reviews. And there's no page about it on your website." if x else "", where="reviews", extra={"topic": x["t"]} if x else {})
     mine_t, best_t = site["count"]["town"], max((r["count"]["town"] for r in rivals[:3]), default=0)
     put("town_pages", "search", "good" if mine_t >= 3 else "weak" if mine_t or best_t < 2 else "bad", "Pages for the towns around you", f"{mine_t} town {'page' if mine_t == 1 else 'pages'}." + (f" One of the businesses above you has {best_t}." if best_t >= 3 and best_t > mine_t else ""),
         why="People search with their town's name. No page for the town, no place in that search.", fix=f"Start with {_join(f['towns'][1:4]) or 'the three towns you work in most'}: one honest page each, with jobs you did there.", weight=8, note="no town pages" if not mine_t else f"only {mine_t} town pages",
@@ -205,9 +225,9 @@ def search_part(f, data, site, today, put) -> None:
     if rivals:
         avg = statistics.mean(r["count"]["pages"] for r in rivals[:3])
         n = site["count"]["pages"]
-        put("pages", "search", "good" if n >= .6 * avg else "weak" if n >= .3 * avg else "bad", "Size of the website", f"I found {n} {'page' if n == 1 else 'pages'} on yours, and {_join([str(r['count']['pages']) for r in rivals[:3]])} on the {'three' if len(rivals) >= 3 else len(rivals)} above you.",
+        put("pages", "search", "good" if n >= .6 * avg else "weak" if n >= .3 * avg else "bad", "Size of the website", f"I found {n} {'page' if n == 1 else 'pages'} on yours, and {_join([_n(r['count']['pages']) for r in rivals[:3]])} on the {'three' if len(rivals) >= 3 else len(rivals)} above you.",
             why="Every good page is one more search you can be found for.", fix="Services first, then towns, then the questions customers ask you.", weight=7, note=f"{n} pages against {round(avg)}",
-            say=f"I counted the pages Google can find. You have {n}. {'They have' if len(rivals) > 1 else 'The first one has'} {_join([str(r['count']['pages']) for r in rivals[:3]])}." if n < .6 * avg else "", where="sheet")
+            say=f"I counted the pages Google can find. You have {n}. {'They have' if len(rivals) > 1 else 'The first one has'} {_join([_n(r['count']['pages']) for r in rivals[:3]])}." if n < .6 * avg else "", where="sheet")
     # who, where, how to call: does the site say the same as Google?
     ld = h.get("biz_ld") or next((p["biz_ld"] for p in site["pages"] if p.get("biz_ld")), None)
     micro = any(re.search(r"business|plumber|electric|contractor|store", m, re.I) for m in h.get("micro") or [])
@@ -220,7 +240,7 @@ def search_part(f, data, site, today, put) -> None:
             say="Every site can carry a small business card in the code, just for Google. I looked for yours. It isn't there.", where="source")
     nap(f, site, put)
     words = h["words"]
-    put("words", "search", "good" if words >= 400 else "weak" if words >= 250 else "bad", "Text on the homepage", f"{words} words.", why="With only a few lines, Google has little to go on.", fix="Say what you do, where, what it costs and what happens after the call. 400 to 800 words are enough.", weight=5,
+    put("words", "search", "good" if words >= 400 else "weak" if words >= 250 else "bad", "Text on the homepage", f"{words:,} words.", why="With only a few lines, Google has little to go on.", fix="Say what you do, where, what it costs and what happens after the call. 400 to 800 words are enough.", weight=5,
         note=f"only {words} words", say=f"There are only {words} words on the whole homepage. That's not much for Google to read." if words < 250 else "", where="home")
     if h["imgs"] >= 4:
         share = h["no_alt"] / h["imgs"]
@@ -285,7 +305,8 @@ def nap(f, site, put) -> None:
     street = re.match(r"\s*(\d{1,6}[A-Za-z]?)\s+((?:[NSEW]\.?\s+)?[\w'.]+)", f.get("address") or "")
     if street:
         text = " ".join(p["text"] for _, p in pages).lower()
-        ok = re.search(rf"\b{re.escape(street[1].lower())}\s+(?:[nsew]\w*\.?\s+)?{re.escape(re.sub(r'^[NSEW]\.?\s+', '', street[2]).lower().rstrip('.'))}", text) is not None
+        name = re.sub(r"^[NSEW]\.?\s+", "", street[2]).lower().rstrip(".")
+        ok = re.search(rf"\b{re.escape(street[1].lower())}\s+(?:[nsew]\w*\.?\s+)?{re.escape(name)}", text) is not None
         put("nap_address", "search", ok or "weak", "Same address as on Google", "Yes." if ok else f"I could not find “{street[0].strip()} …” on the site.", why="Google compares your site with the listing. The same address on both makes it sure.", fix="Write name, address and phone in the footer, exactly as on Google.", weight=5, note="address not on the site", where="home")
 
 
@@ -391,7 +412,7 @@ def speed_part(f, data, site, put) -> None:
     v, them = s["main_s"], (rival or {}).get("slow", {}).get("main_s")
     more = f" {rival['short']} needs {them}." if them and them + 1 < v else ""
     put("main_part", "speed", "good" if v <= 4 else "weak" if v <= 7 else "bad", "Seconds until you see the main part", f"{v} seconds on a slow phone connection.{more}", why="Many people don't wait longer than three or four seconds.", fix="Make the first picture small and load the rest later.", weight=8, note=f"{v:.0f} seconds on a slow phone",
-        say=(f"I opened both on a slow phone connection. Theirs is there after {them:.0f} seconds. Yours takes {v:.0f}." if them and them + 1.5 <= v else f"On a slow phone connection it takes {v:.0f} seconds until the main part is there.") if v > 5 else "", where="speed", extra={"rival": (rival or {}).get("short"), "them": them})
+        say=(f"I opened both on a slow phone connection. Theirs is there after {'one second' if round(them) <= 1 else f'{them:.0f} seconds'}. Yours takes {v:.0f}." if them and them + 1.5 <= v else f"On a slow phone connection it takes {v:.0f} seconds until the main part is there.") if v > 5 else "", where="speed", extra={"rival": (rival or {}).get("short"), "them": them})
     put("weight_kb", "speed", "good" if s["kb"] <= 2600 else "weak" if s["kb"] <= 5000 else "bad", "Size of the page", f"{_mb(s['kb'])} to load.", why="On the road, every megabyte costs time.", fix="Pictures in WebP, in the size they are shown.", weight=5, note=f"page weighs {_mb(s['kb'])}", where="speed")
     home = site["home"]
     big = (home["net"]["big"] or [{}])[0]
@@ -420,7 +441,7 @@ def tech_part(f, data, site, today, put) -> None:
     if site["crawl"].get("ok") or site["broken"]:
         br = sorted(site["broken"], key=lambda x: not x.get("box"))         # one that people can click comes first
         put("broken", "tech", "bad" if br else "good", "Links that work", f"{len(br)} {'page gives' if len(br) == 1 else 'pages give'} an error: " + _join([urlsplit(x["url"]).path for x in br[:3]]) + "." if br else f"I tried {site['crawl'].get('checked', 0)} pages, all of them open.", why="A customer who lands there goes back to Google.", fix="Repair the link or send it to the right page.", weight=8,
-            note=f"{len(br)} broken {'page' if len(br) == 1 else 'pages'}", say=(f"I clicked “{_short(br[0]['link'], 30)}” on your homepage, and I got an error page." if br and br[0].get("box") and br[0].get("link") else f"{'One of your pages' if len(br) == 1 else f'{len(br)} of your pages'} just show{'s' if len(br) == 1 else ''} an error." if br else ""),
+            note=f"{len(br)} broken {'page' if len(br) == 1 else 'pages'}", say=(f"I clicked “{_short(br[0]['link'], 30)}” on your homepage, and I got an error page." if br and br[0].get("box") and br[0].get("link") else _broken(br) if br else ""),
             where=br[0]["shot"].split(".")[0] if br else "", extra={"click": br[0]["box"]} if br and br[0].get("box") else {})
     dead = set(h["net"]["dead"])
     gone = [p for p in h["pics"] if p["src"] in dead and p["box"]["w"] >= 40]
