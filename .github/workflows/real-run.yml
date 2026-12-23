@@ -35,4 +35,5 @@ jobs:
             data/videos/**/index.html
             data/audits/**/*.jpg
             data/audits/**/audit.json
+            data/voices/*.wav
             logs/*
