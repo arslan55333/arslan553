@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Citations: {{ b.name }}{% endblock %}{% block body %}
 {% macro row(i) %}{% set t = i.t %}<div class="ctask {{ t.status }}" id="t{{ t.id }}"><div class="what"><b>{{ t.name }}</b> <span class="tag">{{ i.kind }}</span>{% if i.cost and i.cost != 'Free' %} <span class="small muted">{{ i.cost }}</span>{% elif i.cost %} <span class="small okc">Free</span>{% endif %}
-{% if t.status == 'fix' %}{% for x in t.issues or [] %}<div class="bad">{{ x }}</div>{% endfor %}{% else %}<div class="small">{{ t.reason or '' }}</div>{% endif %}
+{% if t.status == 'fix' %}{% for x in t.issues or [] %}<div class="bad">{{ short(x) }}</div>{% endfor %}{% else %}<div class="small">{{ t.reason or '' }}</div>{% endif %}
 {% if t.result and t.status != 'fix' %}<div class="small muted">{{ t.result }}{% if t.checked_at %} · {{ t.checked_at.strftime('%d %b') }}{% endif %}</div>{% endif %}
 {% if i.note and t.status in ('todo', 'fix') %}<div class="small muted">💡 {{ i.note }}</div>{% endif %}
 {% if t.login or t.note %}<div class="small muted">{% if t.login %}Account: {{ t.login }}{% endif %}{% if t.note %} {{ t.note }}{% endif %}</div>{% endif %}</div>

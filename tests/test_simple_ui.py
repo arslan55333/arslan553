@@ -177,3 +177,30 @@ def test_sending_switch_and_plain_problems(client, simple_settings):
     assert simple_settings.section("outreach")["sending"]["enabled"] is False
     client.post("/settings/options", data={"team.enabled": "false", "ui.simple": "true"})
     assert simple_settings.section("team")["enabled"] is False and simple_settings.section("ui")["simple"] is True
+
+
+def test_a_wrong_box_or_link_gives_a_normal_page(settings, session_factory):
+    """The browser once showed raw text like {"detail": ...}: now it is a page with a way back."""
+    from fastapi.testclient import TestClient
+
+    from leadengine.ui.app import create_app
+
+    app = create_app(settings, start_runner=False)
+
+    @app.get("/boom")
+    def boom():
+        raise ValueError("broken on purpose")
+
+    with TestClient(app, raise_server_exceptions=False, follow_redirects=False) as c:
+        ask = {"accept": "text/html"}
+        r = c.post("/rank", data={"keyword": ""}, headers=ask)
+        assert r.status_code in (400, 422) and "Go back" in r.text and '{"detail"' not in r.text
+        r = c.get("/rescue?min_reviews=", headers=ask)
+        assert r.status_code == 303 and c.get(r.headers["location"], headers=ask).status_code == 200              # an emptied filter box is no error
+        r = c.get("/no-such-page", headers=ask)
+        assert r.status_code == 404 and "does not exist" in r.text
+        r = c.get("/leads/abc", headers=ask)
+        assert r.status_code == 404 and "does not exist" in r.text
+        r = c.get("/boom", headers=ask)
+        assert r.status_code == 500 and "Nothing is lost" in r.text and "broken on purpose" in r.text
+        assert c.get("/no-such-page").json() == {"detail": "The link is old, or this lead was deleted."}      # programs still get data

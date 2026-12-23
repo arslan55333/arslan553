@@ -6,6 +6,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -27,8 +28,14 @@ FORM = [("name", "Business name", "Exactly as on the Google profile, without ext
         ("payment", "Ways to pay", "For example: cash, card, check"), ("facebook", "Facebook link", ""), ("instagram", "Instagram link", ""), ("youtube", "YouTube link", ""), ("linkedin", "LinkedIn link", "")]
 
 
+def short_links(text: str) -> str:
+    """"https://www.mapquest.com/us/texas/houston/true-north-plumbing-493" -> "mapquest.com/us/texas/houston/…": addresses inside a sentence stay readable."""
+    return re.sub(r"https?://(?:www\.)?([^\s;,]+)", lambda m: m[1] if len(m[1]) <= 44 else m[1][:43].rstrip("/-") + "…", text or "")
+
+
 def register(app, ctx: dict[str, Any]) -> None:
     sf, settings, render = ctx["sf"], ctx["settings"], ctx["render"]
+    ctx["templates"].env.globals["short"] = short_links
     now_file = settings.root / "data" / "citations" / "now.json"
 
     def remember(bid: int, key: str) -> None:

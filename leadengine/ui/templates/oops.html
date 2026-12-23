@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block title %}{{ title }}{% endblock %}{% block body %}
+<div class="card" style="max-width:640px;margin-top:24px"><h1 style="margin-top:0">{{ title }}</h1><p>{{ text }}</p>{% if detail %}<p class="small muted"><code>{{ detail }}</code></p>{% endif %}
+<p class="row"><button type="button" class="btn" onclick="history.length > 1 ? history.back() : location.assign('/')">← Go back</button> <a class="btn ghost" href="/">Start page</a></p></div>{% endblock %}

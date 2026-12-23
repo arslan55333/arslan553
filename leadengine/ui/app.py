@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import mimetypes
 from contextlib import asynccontextmanager
 from datetime import timedelta
@@ -10,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
@@ -1089,6 +1090,40 @@ def create_app(settings: Settings | None = None, *, start_runner: bool = True, h
     @app.get("/health")
     def health():
         return {"ok": True, "time": utcnow().isoformat()}
+
+    # ── a wrong or empty box, a page that is gone, a crash: a normal page with a way back, never raw text ──
+    from fastapi.exceptions import RequestValidationError
+    from starlette.exceptions import HTTPException as WebError
+
+    def oops(request: Request, code: int, title: str, text: str, detail: str = "") -> Response:
+        if request.headers.get("hx-request"):
+            return HTMLResponse(f'<p class="error">{html.escape(text or title)}</p>', status_code=code)
+        if request.url.path.startswith(("/api/", "/p/", "/t/", "/media/")) or "text/html" not in request.headers.get("accept", ""):
+            return JSONResponse({"detail": text or title}, status_code=code)
+        return templates.TemplateResponse(request, "oops.html", {"title": title, "text": text, "detail": detail}, status_code=code)
+
+    @app.exception_handler(RequestValidationError)
+    async def bad_box(request: Request, exc: RequestValidationError):
+        if any(e["loc"] and e["loc"][0] == "path" for e in exc.errors()):
+            return oops(request, 404, "This page does not exist", "The link is old or has a typing mistake.")
+        if request.method == "GET" and all(e["loc"][0] == "query" and e["type"] != "missing" for e in exc.errors()):      # an emptied filter box: the page without that filter
+            from urllib.parse import urlencode
+
+            bad = {str(e["loc"][1]) for e in exc.errors()}
+            return RedirectResponse(request.url.path + "?" + urlencode([(k, v) for k, v in request.query_params.multi_items() if k not in bad]), status_code=303)
+        names = list(dict.fromkeys(str(e["loc"][-1]).replace("_", " ") for e in exc.errors() if e["loc"]))
+        empty = all(e["type"] == "missing" for e in exc.errors())
+        return oops(request, 422, "Something is missing" if empty else "One box can't be read", f"{'Please fill in' if empty else 'Please check'}: {', '.join(names)}.")
+
+    @app.exception_handler(WebError)
+    async def known_error(request: Request, exc: WebError):
+        if exc.status_code == 404:
+            return oops(request, 404, "This page does not exist", exc.detail if exc.detail and exc.detail != "Not Found" else "The link is old, or this lead was deleted.")
+        return oops(request, exc.status_code, "That did not work", str(exc.detail or ""))
+
+    @app.exception_handler(Exception)
+    async def crash(request: Request, exc: Exception):
+        return oops(request, 500, "Something went wrong in the tool", "Nothing is lost. Go back and try again. If it happens again, send a picture of this page.", f"{type(exc).__name__}: {str(exc)[:300]} ({request.method} {request.url.path})")
 
     from leadengine.ui import extra
     extra.register(app, {"sf": sf, "settings": settings, "render": render, "media_url": media_url,
