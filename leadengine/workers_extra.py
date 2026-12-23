@@ -131,6 +131,24 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
                 await service.aclose()
         return {"checked": sum(1 for r in rows if not r.get("error")), "failed": sum(1 for r in rows if r.get("error"))}
 
+    async def _citations(ctx: JobContext, again: bool) -> dict[str, Any]:
+        from leadengine.citations import builder
+        from leadengine.providers.playwright_maps import PlaywrightMapsProvider
+
+        provider, out = PlaywrightMapsProvider(settings, None), {}
+        try:
+            for bid in list(ctx.params.get("ids") or []):
+                out = await (builder.recheck if again else builder.build_plan)(settings, sf, provider, int(bid), say=ctx.log)
+        finally:
+            await provider.aclose()
+        return {k: v for k, v in out.items() if isinstance(v, (int, bool, str))}
+
+    async def citation_plan(ctx: JobContext) -> dict[str, Any]:
+        return await _citations(ctx, False)
+
+    async def citation_recheck(ctx: JobContext) -> dict[str, Any]:
+        return await _citations(ctx, True)
+
     async def client_reports(ctx: JobContext) -> dict[str, Any]:
         from leadengine.report.monthly import build_client_reports
         async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
@@ -157,5 +175,5 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
         return {"rescored": len(rows)}
 
     return {"rescore": rescore, "replies": replies, "signals": signals, "mailwizz": mailwizz, "deliverability": deliverability,
-            "accuracy": accuracy, "owners": owners, "ai_visibility": ai_visibility, "video": video, "full_audit": full_audit, "stars_check": stars_check, "personal": personal, "owner_more": owner_more,
+            "accuracy": accuracy, "owners": owners, "ai_visibility": ai_visibility, "video": video, "full_audit": full_audit, "citation_plan": citation_plan, "citation_recheck": citation_recheck, "stars_check": stars_check, "personal": personal, "owner_more": owner_more,
             "client_reports": client_reports, "learn": learn, "keywords": keywords}

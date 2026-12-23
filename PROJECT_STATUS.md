@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-22 14:09 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-23 07:04 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -387,5 +387,7 @@ Ideas left: his own cloned voice (needs his recording), German texts for the pag
 | 2026-12-22 03:39 | Fix the messy screen he saw on his laptop (22 Dec photo) | Done and pushed. He was told step 1 only: press Ctrl+F5 on that page (checked: a hard refresh fixes it on his current copy). New ZIP has the permanent fix. |
 | 2026-12-22 03:58 | Phase 8 (22 Dec 03:53 PKT) - his test: preview page too basic, one look only; video 20 s with only name + phone view; buttons only after scrolling the whole preview. Wants: detailed pages built from what top competitor sites show, many designs, AI optional, human-like video. Branch claude/phase-8-sites-video (from phase-7). | Pages: 8 designs done (leadengine/sitebuild/), study of rivals' homepages works on real leads. Next: lead page toolbar + design picker, then the human-like video (leadengine/preview/video_v3.py). |
 | 2026-12-22 04:55 | Phase 8: video v3 (leadengine/preview/video_v3.py + screens.py + media/kokoro.py) | Phase 8 finished. Video button tried like the owner does it (from the ZIP, old leads imported): page + video in under 3 minutes. Fixed on the way: missing import behind the Video button, repair job locking itself, empty review sections, van names, UK/AU words + phones, old picture shown after a remake. |
-| 2026-12-22 14:09 | **Now:** Phase 9 (22 Dec 14:07 PKT): full audit (website + SEO + listing) in the video, better landing pages with the competitor gap, Citation Builder (he said yes), check of the whole tool, then update his live tool (he asked for it; keep a backup branch) | Started. Branch claude/phase-9-full-audit (from phase-8). |
+| 2026-12-22 14:09 | Phase 9 (22 Dec 14:07 PKT): full audit (website + SEO + listing) in the video, better landing pages with the competitor gap, Citation Builder (he said yes), check of the whole tool, then update his live tool (he asked for it; keep a backup branch) | Video, full check and lead page finished; directories (Yelp, BBB ...) are part of the check |
+| 2026-12-23 06:41 | **Now:** Phase 9: video fixes, then Citation Builder | film of lead 119 is being made again |
+| 2026-12-23 07:04 | **Now:** Citation Builder | writing the plan, the form filler and the pages |
 | next | Waiting on the owner: test claude/phase-8-sites-video; voice recording (promised for 22 Dec) and a picture for the face window; booking link; optional free keys COMPANIES_HOUSE_API_KEY / ABN_LOOKUP_GUID; Citation Builder yes/no; DataForSEO yes/no. Possible next: his own cloned voice, German page and video texts, more trade packs, money score outside the US. | Not started |

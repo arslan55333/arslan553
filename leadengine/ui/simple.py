@@ -216,7 +216,7 @@ def lead_jobs(session, bid: int) -> list[Job]:
 JOB_WORDS = {"preview": "Making the website design", "outreach": "Writing the emails",
              "enrich": "Checking the lead (emails, website, Google Ads)", "send": "Sending emails",
              "discover": "Finding businesses", "replies": "Checking for replies", "mailwizz": "Talking to MailWizz",
-             "audit": "Building the audit report", "video": "Making the video", "full_audit": "Checking the website, Google and the businesses above them", "personal": "Building the personal page", "owner_more": "Looking for the owner's name",
+             "audit": "Building the audit report", "video": "Making the video", "full_audit": "Checking the website, Google and the businesses above them", "citation_plan": "Looking on which sites they are listed", "citation_recheck": "Looking at their listings again", "personal": "Building the personal page", "owner_more": "Looking for the owner's name",
              "rank_matrix": "Searching Google Maps for the Rank Matrix", "stars_check": "Checking star ratings again"}
 
 

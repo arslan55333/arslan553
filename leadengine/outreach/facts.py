@@ -297,7 +297,8 @@ def nap_line(c: dict) -> str | None:
     bad = [x for x in c.get("listings") or [] if x.get("issues") and x.get("directory")]
     if bad:
         x = bad[0]
-        return f"your {x['site']} listing {x['issues'][0].split(' — ')[0]} than your Google listing"
+        m = re.match(r"shows another (name|phone number|address): (.+)$", x["issues"][0])
+        return f"your {x['site']} listing shows another {m[1]} ({m[2]}) than your Google listing" if m else f"your {x['site']} listing {x['issues'][0]}"
     if c.get("missing_core") and len(c["missing_core"]) >= 3:
         return f"I couldn't find you on {', '.join(c['missing_core'][:3])}, which Google uses to confirm your details"
     return None

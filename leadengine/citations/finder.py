@@ -345,7 +345,7 @@ def report(done: list[dict[str, Any]], others: list[dict[str, Any]], answered: s
     keys = Counter(r["street_key"] for rows in per.values() for r in rows if r["street_key"])
     base = biz["street"] or (keys.most_common(1)[0][0] if keys and keys.most_common(1)[0][1] >= 2 else "")
     listings, dupes = [], []
-    for key, rows in per.items():
+    for rows in per.values():
         rows.sort(key=lambda r: (r["sure"] != "phone", r["street_key"] != base))
         d: Directory = rows[0]["d"]
         for r in rows:
@@ -365,7 +365,7 @@ def report(done: list[dict[str, Any]], others: list[dict[str, Any]], answered: s
     missing = [d for d in asked_for if d.key not in have]
     core, core_missing = [x["site"] for x in listings if x["core"]], [d.name for d in missing if d.tier == 1]
     places = {}                                     # every address that is out there, and who shows it
-    for key, rows in per.items():
+    for rows in per.values():
         for r in rows:
             if r["street_key"]:
                 places.setdefault(r["street_key"], {"t": r["address"], "sites": []})
@@ -380,7 +380,7 @@ def report(done: list[dict[str, Any]], others: list[dict[str, Any]], answered: s
     n_core = len(core) + len(core_missing)
     return {"v": 2, "listings": listings, "found_core": core, "missing_core": core_missing, "missing": [{"key": d.key, "site": d.name, "tier": d.tier, "add": d.add} for d in missing], "manual": [d.name for d in directories.for_business(biz["cc"], biz["trade"]) if d.hidden and d.kind == "map" and d.key != "google"],
             "asked": sorted(answered), "addresses": sorted(places.values(), key=lambda p: -len(p["sites"])), "inconsistent": len(wrong), "total": len(listings) + len(others), "score": score(len(core), n_core, len(listings) - len(core), len(missing) - len(core_missing), len(wrong), len(dupes), len(listings)),
-            "issues": issues, "positives": ([f"listed on {', '.join(core)}"] if core else []), "queries": asked, "source": source, "duplicates": dupes, "others": [{k: v for k, v in o.items() if k != "row"} for o in others[:40]], "deep": deep, "blocked": blocked, "country": biz["cc"], "trade": biz["trade"], "seconds": seconds}
+            "issues": issues, "positives": ([f"listed on {', '.join(core)}"] if core else []), "queries": asked, "source": source, "pages_checked": sum(x["verified"] == "page" for x in listings), "pages_blocked": sum(x["verified"] == "blocked" for x in listings), "duplicates": dupes, "others": [{k: v for k, v in o.items() if k != "row"} for o in others[:40]], "deep": deep, "blocked": blocked, "country": biz["cc"], "trade": biz["trade"], "seconds": seconds}
 
 
 def score(core: int, core_all: int, extra: int, extra_missing: int, wrong: int, twice: int, found: int) -> int:

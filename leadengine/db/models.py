@@ -436,6 +436,37 @@ class CitationSource(Base):
     last_seen: Mapped[datetime | None] = mapped_column(DateTime, index=True)
 
 
+class CitationTask(Base):
+    """Citation Builder: one place where one client should be listed, and how far it is."""
+
+    __tablename__ = "citation_tasks"
+    __table_args__ = (UniqueConstraint("business_id", "key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(Integer, index=True)
+    key: Mapped[str] = mapped_column(String(120))                 # directory key ("yelp") or "web:<domain>" from the Citation Bank
+    name: Mapped[str] = mapped_column(String(160))
+    domain: Mapped[str | None] = mapped_column(String(255))
+    kind: Mapped[str | None] = mapped_column(String(20))          # map | general | trade | social | data | best | local
+    tier: Mapped[int] = mapped_column(Integer, default=3)
+    priority: Mapped[int] = mapped_column(Integer, default=0)
+    reason: Mapped[str | None] = mapped_column(Text)              # why it is on the list, with the number behind it
+    add_url: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="todo", index=True)      # todo | sent | live | fix | skip
+    before: Mapped[str | None] = mapped_column(String(10))        # what the first check found: live | fix | none
+    listing_url: Mapped[str | None] = mapped_column(Text)
+    issues: Mapped[Any] = mapped_column(JSON, nullable=True)      # what is wrong on the listing
+    shown: Mapped[Any] = mapped_column(JSON, nullable=True)       # {"phone", "address", "title"} as the listing shows them
+    login: Mapped[str | None] = mapped_column(String(200))        # the email the account was made with (never a password)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime | None] = mapped_column(DateTime)
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    live_at: Mapped[datetime | None] = mapped_column(DateTime)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    result: Mapped[str | None] = mapped_column(String(200))       # one line about the last look
+
+
 class RankMatrix(Base):
     """Elite Phase 3: Google Maps searched for a few keywords from a few places around one lead."""
 

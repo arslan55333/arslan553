@@ -138,7 +138,7 @@ def register(app: FastAPI, ctx: dict[str, Any]) -> None:
 
 # feature page modules, each with register(app, ctx)
 FEATURE_PAGES: list[str] = ["leadengine.ui.simple", "leadengine.ui.mailbox_settings", "leadengine.ui.feature_pages", "leadengine.ui.team",
-                             "leadengine.ui.citation_pages"]
+                             "leadengine.ui.citation_pages", "leadengine.ui.citation_builder"]
 
 
 def background_loops(settings, sf) -> list:
@@ -179,6 +179,24 @@ def background_loops(settings, sf) -> list:
                 get_logger("stars").warning("stars check not started", extra={"data": {"error": str(exc)[:200]}})
             await asyncio.sleep(wait)
     loops.append(stars_loop)
+
+    async def citations_loop():
+        """Citation Builder: once a week, look whether the listings that were sent are online and still right."""
+        while True:
+            await asyncio.sleep(1200)
+            try:
+                if not settings.section("citations").get("auto_recheck", True):
+                    continue
+                from leadengine.citations.builder import due
+
+                with sf() as s:
+                    ids = due(s)
+                if ids:
+                    queue_once("citation_recheck", {"ids": ids[:3], "auto": True})
+            except Exception as exc:  # noqa: BLE001 - never stop the tool
+                from leadengine.log import get_logger
+                get_logger("citation_builder").warning("weekly look not started", extra={"data": {"error": str(exc)[:200]}})
+    loops.append(citations_loop)
 
     async def backup_loop():                      # Phase 7: one backup a day while the tool is open
         from leadengine.backup import backup_due, make_backup

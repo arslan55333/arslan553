@@ -67,7 +67,7 @@ DIRECTORIES: tuple[Directory, ...] = (
     # ── United States ──
     D("bbb", "BBB", "bbb.org", "US CA", "general", 1, "https://www.bbb.org/get-listed", "mixed", page=r"/profile/", note="The listing is free. The accreditation they offer afterwards is paid and not needed."),
     D("yellowpages", "Yellow Pages", "yellowpages.com", "US", "general", 1, "https://www.yellowpages.com/claim-your-listing", "mixed", page=r"/mip/|-\d{6,}$", note="The same company also runs Superpages and DexKnows. They may call to sell adverts."),
-    D("angi", "Angi", "angi.com", "US", "trade", 1, "https://signup.angi.com/pro", "leads", trades=HOME, page=r"/companylist/.+(reviews|\d{5,})", also=("homeadvisor.com", "angieslist.com"), note="HomeAdvisor belongs to it."),
+    D("angi", "Angi", "angi.com", "US", "trade", 1, "https://signup.angi.com/pro", "leads", trades=HOME, page=r"/companylist/.+(reviews|\d{5,})|/rated\.", also=("homeadvisor.com", "angieslist.com"), note="HomeAdvisor belongs to it."),
     D("thumbtack", "Thumbtack", "thumbtack.com", "US", "trade", 2, "https://www.thumbtack.com/pro", "leads", trades=HOME, page=r"/service/\d+"),
     D("houzz", "Houzz", "houzz.com", "US CA GB AU DE", "trade", 2, "https://pro.houzz.com/pro", "check", trades=HOME, page=r"/(professionals|pro)/"),
     D("chamber", "ChamberofCommerce.com", "chamberofcommerce.com", "US", "general", 2, "https://www.chamberofcommerce.com/members/add-business", "mixed", page=r"/(business-directory|united-states)/.+"),

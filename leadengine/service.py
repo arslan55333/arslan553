@@ -1632,15 +1632,38 @@ class LeadService:
             rows.append({"id": bid, "name": biz.name, **audit})
         return rows
 
+    async def _find_citations(self, biz, *, deep: bool = False, say: Callable[[str], None] = lambda _m: None) -> dict | None:
+        """Where one business is listed (leadengine/citations/finder.py): free in our own browser; a Firecrawl or
+        SerpAPI key only steps in when Google asks for a human check or the free search is switched off."""
+        from leadengine.audit.rules import now_iso
+        from leadengine.citations import finder
+
+        facts, got = finder.facts(biz), None
+        cfg = self.settings.section("citations")
+        if cfg.get("free_search", True):
+            try:
+                provider = self._ready("playwright")
+            except Exception:                      # noqa: BLE001 - no browser here: the key does it
+                provider = None
+            if provider is not None:
+                lo, hi = cfg.get("search_pause", [3, 6])
+                async with finder.Browser(provider, country=facts["cc"], city=facts["city"], state=facts["state"], pause=(float(lo), float(hi))) as engine:
+                    got = await finder.find(engine, facts, deep=deep, say=say)
+                    if got is not None and not engine.blocked:
+                        return {**got, "at": now_iso()}
+        fc = self.firecrawl()
+        if (fc is not None and fc.enabled) or self.settings.serpapi_api_key:
+            async with finder.Api(firecrawl=fc, http=self.http, serp_key=self.settings.serpapi_api_key, credits=self.credits, country=facts["cc"]) as engine:
+                other = await finder.find(engine, facts, deep=deep, say=say)
+            got = other or got
+        return {**got, "at": now_iso()} if got is not None else None
+
     async def citation_audits(self, business_ids: list[int], *, refresh: bool = False, competitors: bool = True,
                               on_progress: Callable[[str], None] | None = None, deep: bool = False) -> list[dict]:
         """Citations / NAP check per business (cached 30 days): where it is listed, which important directories
-        are missing, and which listings show a different phone / address. Firecrawl search (~4 credits) or
-        SerpAPI (2 credits)."""
-        from leadengine.enrich.citations import audit_citations
-
+        are missing, and which listings show another name, phone or address. Free (4 to 5 searches; ``deep`` = every
+        directory for this country and trade, about 10)."""
         say = on_progress or (lambda _m: None)
-        fc = self.firecrawl()
         rows = []
         for bid in business_ids:
             with self._sf() as session:
@@ -1654,24 +1677,17 @@ class LeadService:
                     continue
                 session.expunge(biz)
             say(f"  citations{' (deep)' if deep else ''}: {biz.name}")
-            browser = self._free_search(biz.city, biz.state)
             try:
-                out = await audit_citations(biz, firecrawl=fc, http=self.http, serp_key=self.settings.serpapi_api_key,
-                                            credits=self.credits, browser=browser, deep=deep,
-                                            limit=int(self.settings.section("citations").get("deep_results", 50))
-                                            if deep else None,
-                                            verify_pages=int(self.settings.section("citations").get("verify_pages", 12)))
+                out = await self._find_citations(biz, deep=deep, say=say)
             except Exception as exc:
                 say(f"    citations check failed: {str(exc)[:100]}")
                 out = None
             if out is None:
-                why = ("Google asked for a captcha - try again later or add a SerpAPI key" if browser and browser.blocked
-                       else "add a Firecrawl or SerpAPI key for citations")
-                rows.append({"id": bid, "name": biz.name, "error": why})
+                rows.append({"id": bid, "name": biz.name, "error": "Google asked for a human check - try again in an hour"})
                 continue
             n_comp = int(self.settings.section("citations").get("competitors", 3))
-            if n_comp and competitors:
-                out["gap"] = await self._citation_gap(bid, out, n_comp, fc, say, browser=browser)
+            if n_comp and competitors and not out.get("blocked"):
+                out["gap"] = await self._citation_gap(bid, out, n_comp, say)
             with self._sf() as session:
                 repo = Repository(session)
                 repo.set_enrichment(bid, "citations", out, ttl_days=30, source=out["source"])
@@ -1729,12 +1745,10 @@ class LeadService:
         lo, hi = self.settings.section("citations").get("search_pause", [4, 9])
         return BrowserSearch(provider, city=city or "", state=state or "", pause=(float(lo), float(hi)))
 
-    async def _citation_gap(self, bid: int, mine: dict, n: int, fc, say, browser=None) -> list[dict]:
+    async def _citation_gap(self, bid: int, mine: dict, n: int, say) -> list[dict]:
         """Directories where the real competitors above it are listed and it isn't (Whitespark-style)."""
-        from leadengine.enrich.citations import audit_citations
-        from leadengine.insights import competitor_gap
-
         from leadengine.enrich.citation_bank import record
+        from leadengine.insights import competitor_gap
 
         with self._sf() as session:
             repo = Repository(session)
@@ -1754,9 +1768,7 @@ class LeadService:
             if payload is None:
                 say(f"    competitor citations: {item.name}")
                 try:
-                    payload = await audit_citations(item, firecrawl=fc, http=self.http,
-                                                    serp_key=self.settings.serpapi_api_key, credits=self.credits,
-                                                    browser=browser)
+                    payload = await self._find_citations(item, say=lambda _m: None)
                 except Exception:
                     payload = None
                 if payload is None:

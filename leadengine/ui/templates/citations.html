@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Citations{% endblock %}{% block body %}
+<h1>📇 Citation Builder</h1>
+<p class="sub">Put a client on every directory that matters, with the same name, address and phone everywhere. The tool finds what is there, makes the list, fills in the forms and checks later whether the listings are online.</p>
+{% if ok %}<p class="ok">✓ {{ ok }}</p>{% endif %}{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if clients %}<div class="cclients">{% for c in clients %}<a class="card cclient" href="/citations/{{ c.b.id }}"><b>{{ c.b.name }}</b><span class="small muted">{{ c.b.city or '' }}{% if c.b.state %}, {{ c.b.state }}{% endif %}</span>
+<span class="cbar" title="How much of what matters is online and right"><i style="width:{{ c.score }}%"></i></span><span class="small">{{ c.score }} of 100{% if c.before != c.score %} <span class="muted">(was {{ c.before }})</span>{% endif %}</span>
+<span class="small"><b class="okc">{{ c.live }}</b> online · <b>{{ c.sent }}</b> waiting · <b class="bad">{{ c.fix }}</b> to fix · {{ c.todo }} to do</span></a>{% endfor %}</div>{% endif %}
+<div class="grid g2" style="gap:16px;margin-top:16px"><div class="card"><h2>{{ 'Add another client' if clients else 'Start with a client' }}</h2>
+<p class="small">Search a business that is already in the tool.</p>
+<form method="get" action="/citations" class="row" style="gap:8px"><input name="q" value="{{ q }}" placeholder="Name, phone or town" style="flex:1" aria-label="Search a business"><button class="btn">Search</button></form>
+{% if q %}{% if hits %}<table class="small" style="margin-top:10px">{% for b in hits %}<tr><td><b>{{ b.name }}</b><div class="muted">{{ b.address or (b.city or '') }}{% if b.phone %} · {{ b.phone }}{% endif %}</div></td><td style="text-align:right"><form method="post" action="/citations/start"><input type="hidden" name="bid" value="{{ b.id }}"><button class="btn small">Start</button></form></td></tr>{% endfor %}</table>{% else %}<p class="small">Nothing found for “{{ q }}”. Add the business by hand, on the right.</p>{% endif %}{% endif %}</div>
+<div class="card"><h2>Add a business by hand</h2><form method="post" action="/citations/add" class="cform">
+<label>Business name <input name="name" required></label><label>Phone <input name="phone"></label><label>Street and number <input name="address"></label><label>Town <input name="city" required></label><label>State / region <input name="state"></label><label>ZIP / postcode <input name="zip_code"></label>
+<label>Country <select name="country">{% for c, n in countries %}<option value="{{ c }}">{{ n }}</option>{% endfor %}</select></label><label>Website <input name="website"></label><label>Category <input name="category" placeholder="Plumber, Auto repair shop …"></label><button class="btn">Add and make the list</button></form></div></div>
+<p class="small muted" style="margin-top:14px">Only build listings for businesses that asked you to: most directories want the owner's yes. <a href="/citations/bank">Citation Bank</a>: all sites the tool has seen so far.</p>
+{% endblock %}
