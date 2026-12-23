@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-23 09:36 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-23 10:13 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -40,7 +40,8 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 | `claude/phase-4-video-v2` | phase-5 | Elite Phase 4 — video v2 done (his own voice / intro clip plug in later). **The one he is testing now (21 Dec)** |
 | `claude/phase-7-global` | phase-4 | Phase 7 done (countries, personal page, night check, owner sources, backup). He tested it on 22 Dec |
 | `claude/phase-8-sites-video` | phase-7 | Phase 8 done (8 landing page designs, rivals' homepage study, video v3 with voice, lead page action bar, wrong-stars fix) |
-| `claude/phase-9-full-audit` | phase-8 | Phase 9: full check, whole websites, film, Citation Builder, update.bat, check of the whole tool. **Newest branch** |
+| `claude/phase-9-full-audit` | phase-8 | Phase 9: full check, whole websites, film, Citation Builder, update.bat, check of the whole tool. **Newest branch** (same as the live tool) |
+| `ci/windows-real-run` | — | A one-time test on a Windows machine at GitHub (23 Dec). Not needed any more, can be deleted |
 
 **Fresh sandbox setup:**
 ```
@@ -48,10 +49,12 @@ git clone https://github.com/arslan55333/arslan553 && cd arslan553
 git checkout claude/phase-9-full-audit       # the newest branch in the table above
 python3 -m venv ../venv && ../venv/bin/pip install -e ".[dev]" ruff
 ../venv/bin/python -m playwright install chromium
-../venv/bin/python -m pytest -q               # 545+ tests, about 5 minutes
+../venv/bin/python -m pytest -q               # 556 tests, about 5 minutes
 ```
 Lint the files you change with `ruff check`; add no new issues compared with the parent branch.
 Push after every finished step and add a line to the Live log, so the next session can pick up from there.
+Every push runs the tests on real Windows machines at GitHub (Actions): **look at the result** (`gh api repos/arslan55333/arslan553/actions/runs`);
+they were red from Phase 7 to 9 without anybody noticing. The job `windows-update` installs the version of 22 Dec and runs update.bat on it.
 
 ---
 
@@ -59,7 +62,7 @@ Push after every finished step and add a line to the Live log, so the next sessi
 
 | Branch | What it is | Status |
 |---|---|---|
-| `claude/project-analysis-issues-fr1dyt` | Your live tool (GitHub default branch) | Untouched since Round 5 |
+| `claude/project-analysis-issues-fr1dyt` | Your live tool (GitHub default branch) | **Phase 9 since 23 Dec 2026** (he asked for it on 22 Dec). The tool as it was before: `claude/live-backup-before-phase-9` |
 | `claude/leadengine-10x` | Round 6 + Round 7: Simple mode, "10x" features, speed | Built, 370 tests pass — waiting for your test |
 | `claude/phase-0-firecrawl-v2` | Elite Phase 0 (Firecrawl moved to v2) + this file. Built on top of `claude/leadengine-10x` | Firecrawl part done and live-tested with your key; 374 tests pass — waiting for your test |
 | `claude/phase-1-area-picker` | Elite Phase 1 (area picker + money score). Built on top of `claude/phase-0-firecrawl-v2`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 2 |
@@ -135,7 +138,7 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 
 | # | What | Why |
 |---|---|---|
-| 1 | Test Phase 9 on your laptop: full check, website, long and short video on 2 or 3 leads | Real Google, real network, Windows |
+| 1 | Test Phase 9 on your laptop: full check, website, long and short video on 2 or 3 leads | His own leads and his own network (a run on a Windows machine at GitHub worked: check, website, film with voice, citation plan) |
 | 1c | Test the Citation Builder on one client, with the Chrome form filler | He said he will test it (22 Dec) |
 | 1b | On **Find leads** type a ZIP, then press **Show neighborhoods** — send a screenshot | OpenStreetMap could not be reached from Claude's sandbox; it should work on your laptop |
 | 2 | PageSpeed key → Settings → Keys | Faster, complete website checks (25,000 free checks a day) |
@@ -158,8 +161,6 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 
 - Picking the listing photo on real Google Maps pages.
 - Free citation search when Google shows a captcha.
-- Voice-over (the build machine has no voice engine; tested with a fake voice).
-- Video v2 on Windows (built and tested on Linux; same Playwright + ffmpeg as the old video).
 - YouTube boxes inside a lead's website show black in Claude's sandbox (YouTube is blocked there); on your laptop they load.
 - **Show neighborhoods** on the Find page (OpenStreetMap is blocked inside Claude's sandbox; tested with a fake server).
 - Phase 7: Companies House / ABN Lookup / BBB calls (tested with answers shaped like the official APIs, no live keys);
@@ -426,7 +427,8 @@ a monthly "what changed" film for paying clients, DataForSEO (paid).
 | 2026-12-23 07:18 | Tests and stress test of the new websites | Every page opened and every button pressed on a copy of the tool; error pages, phone layout, clock times fixed |
 | 2026-12-23 07:51 | Citation Builder: UK client and the weekly re-check, live | One job of each kind run for real: a dead website held up scans (fixed); update.bat built and tested; first email now tells what the full check found |
 | 2026-12-23 08:05 | Running one job of every kind for real | Demo films remade (Google map always drawn, booking said exactly as counted, email points always in the film) |
-| 2026-12-23 08:32 | **Now:** Full test suite, then demo films and the live update | running |
+| 2026-12-23 08:32 | Full test suite, then demo films and the live update | All tests green on Windows and Linux at GitHub; update.bat, setup.bat, the voice and a whole run (check, website, film, citation plan) worked on a real Windows machine |
 | 2026-12-23 08:47 | **Now:** Remaking the demo films (the map in the first scene was empty) | running |
 | 2026-12-23 09:36 | **Now:** Full test run, then the update of the live tool with a backup branch | running |
+| 2026-12-23 10:13 | **Now:** Live tool updated to Phase 9 (backup branch first); last check: update and fresh install from GitHub | running |
 | next | Waiting on the owner: test claude/phase-8-sites-video; voice recording (promised for 22 Dec) and a picture for the face window; booking link; optional free keys COMPANIES_HOUSE_API_KEY / ABN_LOOKUP_GUID; Citation Builder yes/no; DataForSEO yes/no. Possible next: his own cloned voice, German page and video texts, more trade packs, money score outside the US. | Not started |
