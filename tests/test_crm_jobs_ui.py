@@ -232,3 +232,17 @@ def test_two_lanes_run_side_by_side_and_claim_is_atomic(session_factory):
     b = jobs.JobRunner(session_factory, handlers)
     first, second = a._claim(), b._claim()
     assert first[0] == jid and second is None                   # a second worker never gets the same job
+
+
+def test_a_double_click_starts_one_job(session_factory):
+    from leadengine import jobs
+    from leadengine.db.models import Job
+
+    a = jobs.enqueue(session_factory, "video", {"ids": [1], "length": "short"})
+    assert jobs.enqueue(session_factory, "video", {"ids": [1], "length": "short"}) == a
+    b = jobs.enqueue(session_factory, "video", {"ids": [1], "length": "full"})                 # something else: its own job
+    assert b != a
+    with session_factory() as s:
+        s.get(Job, a).status = "done"
+        s.commit()
+    assert jobs.enqueue(session_factory, "video", {"ids": [1], "length": "short"}) not in (a, b)      # finished: it may run again

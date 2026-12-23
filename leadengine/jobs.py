@@ -73,7 +73,11 @@ class JobContext:
 
 
 def enqueue(sf: sessionmaker[Session], kind: str, params: dict[str, Any]) -> int:
+    """Add a job. The very same one, still waiting or running, is not added again (a double click on a button)."""
     with sf() as s:
+        for job in s.scalars(select(Job).where(Job.kind == kind, Job.status.in_(("queued", "running"))).order_by(Job.id.desc()).limit(50)):
+            if (job.params or {}) == params:
+                return job.id
         job = Job(kind=kind, params=params, status="queued", progress=[], done_steps=[], attempts=0)
         s.add(job)
         s.commit()
