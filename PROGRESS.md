@@ -88,6 +88,13 @@ isn't good enough; look at the whole tool again and make it bug free; build the 
 - Prices in pounds and euros were not seen on websites abroad.
 - One huge competitor website made everybody else look small ("they have 70, 51 and 1"). Now the middle one counts, and only those with more pages are named.
 - The Windows files (setup, start, update, schedule) speak simple English.
+- When the window was closed in the middle of a job, that job stayed "running" for ever. Now it goes on by itself about two minutes after the next start (tested: closed in the middle of a full check, finished after the restart). New "Run again" button for a job that stopped.
+- The first email says "you see each point in the video", but the short video could leave one of the three out. Now the points of the email are always in it.
+- No voice on Python 3.14 and newer (the voice engine does not exist there yet): the videos were silent. Now the voice gets a small Python of its own, by itself.
+- One unsubscribe link in twenty did not work (found by a test that failed only sometimes).
+- The updater on Windows: a program folder that was in use could be left half deleted. Now all or nothing.
+
+**Tested on real Windows machines** (GitHub, Python 3.11, 3.12 and 3.15): all tests, setup.bat, update.bat from the version of 22 Dec with a lead and a key, and one full run (check, website, film) for a real business.
 
 ### Elite Phase 8 — Landing pages + human-like video (2026-12-22, branch `claude/phase-8-sites-video`)
 His test of Phase 7: preview too basic and always the same look; video 20 s with only a name and a phone; buttons too far down.

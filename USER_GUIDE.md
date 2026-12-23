@@ -90,7 +90,8 @@ server {
 3. Open the `C:\LeadEngine\...` folder and **double-click `setup.bat`**. Wait 5–10 minutes.
    At the end it shows a check list (OK / tip / FIX).
 4. **Every day**: double-click **`start.bat`** → the dashboard opens in your browser.
-   Keep the black window open while you work; close it when you're done.
+   Keep the black window open while you work; close it when you're done. When you close it in the middle of a job,
+   the job goes on by itself about two minutes after the next start. A job that stopped has a **Run again** button.
 5. Weekly: double-click **`backup.bat`**.
 
 > **Urdu:** Sirf 2 files yaad rakhni hain: pehli dafa `setup.bat`, roz `start.bat`.
@@ -757,7 +758,7 @@ Send the short one first. The long one is for people who answered, or for the pa
 
 **The page under the video** has chapters (“number 14 on Maps”, “no page for water heaters”) to jump to, the whole list, and how to fix each point.
 
-**Settings → Video settings:** voice (free, runs on your computer), your face in the corner, your own intro, long or short as standard.
+**Settings → Video settings:** voice (free, runs on your computer; it installs itself with the first video, also on the newest Python), your face in the corner, your own intro, long or short as standard.
 
 You also get **thumb.gif**, a moving picture with a play button. Open **Email code for this video** on the lead page
 and paste it into an HTML email (for example in MailWizz).

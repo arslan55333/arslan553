@@ -499,7 +499,9 @@ def voice_setup(test: bool = typer.Option(False, "--test", help="Also fetch the 
         kokoro.install(print, again=True)
     ok = kokoro.installed()
     print("      Voice: ready." if ok else "      Voice: not possible right now. The videos get captions only, and LeadEngine tries it again later.", flush=True)
-    if test and ok:
+    if test:
+        if not ok:
+            raise typer.Exit(1)
         root = Settings.load().root
         size = kokoro.pick_size(root, "small" if not kokoro.ready(root, "full") else "full")
         kokoro.download(root, size, print)
