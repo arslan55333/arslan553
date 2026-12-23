@@ -571,9 +571,13 @@ class PlaywrightMapsProvider(Provider):
             for s in await page.evaluate(INITIAL_STATE_JS):
                 if (data := loads_maps_json(s)) is not None:
                     items += businesses_from_payload(data)
-            dom["reviews"] = await self._newest_reviews(page, review_limit) if reviews else []
+            chips: dict[str, Any] = {}
+            dom["reviews"] = await self._newest_reviews(page, review_limit, chips) if reviews else []
             parsed = parse_place_dom(dom, utcnow())
-            parsed["top_reviews"] = top_reviews(parsed.pop("reviews_sample", []))
+            parsed["mentions"] = [{"t": t["keyword"], "n": t["mentions"]} for t in chips.get("topics") or [] if t.get("mentions")]
+            parsed["histogram"] = chips.get("histogram") or None
+            sample = parsed.pop("reviews_sample", [])
+            parsed["top_reviews"], parsed["reviews_all"] = top_reviews(sample), readable_reviews(sample)
             parsed["json"] = items[0] if items else {}
             parsed["url_ids"] = parse_place_url(page.url)
             return parsed
@@ -622,17 +626,19 @@ class PlaywrightMapsProvider(Provider):
         finally:
             await ctx.close()
 
-    async def _newest_reviews(self, page, limit: int) -> list[dict]:
+    async def _newest_reviews(self, page, limit: int, chips: dict[str, Any] | None = None) -> list[dict]:
         try:
             await page.get_by_role("tab", name=re.compile(r"^Reviews", re.I)).first.click(timeout=5000)
             await page.wait_for_timeout(1200)
+            if chips is not None:                  # Google's own count of what people mention ("leak repair 8")
+                chips.update(await page.evaluate(REVIEW_SUMMARY_JS) or {})
             try:
                 await page.locator('button[aria-label*="Sort reviews" i], button[aria-label="Sort"]').first.click(timeout=4000)
                 await page.get_by_role("menuitemradio", name=re.compile("Newest", re.I)).first.click(timeout=4000)
                 await page.wait_for_timeout(1500)
             except Exception:
                 log.debug("review sort menu not found; using default order")
-            for _ in range(3):
+            for _ in range(3 if limit <= 20 else 7):
                 await page.evaluate(SCROLL_REVIEWS_JS)
                 await page.wait_for_timeout(700)
             return await page.evaluate(REVIEWS_JS, limit)
@@ -675,11 +681,29 @@ def top_reviews(reviews: list[dict[str, Any]], limit: int = 5) -> list[dict[str,
     return out
 
 
+def readable_reviews(reviews: list[dict[str, Any]], limit: int = 50) -> list[dict[str, Any]]:
+    """All reviews we saw that have words in them, names shortened ("Gerald W."); the new page counts what people
+    mention and shows the ones that fit a service."""
+    out = []
+    for r in reviews or []:
+        if not (r.get("text") or "").strip():
+            continue
+        parts, text = (r.get("author") or "").split(), re.sub(r"\s+", " ", r["text"]).strip()
+        if len(text) >= 396:                                    # Google cuts long ones: end at a full sentence
+            text = text[:max(text.rfind(". ") + 1, text.rfind("! ") + 1, 250)].rstrip() + " ..."
+        out.append({"text": text, "rating": r.get("rating") or 5, "when": r.get("date") or r.get("when") or "",
+                    "author": f"{parts[0]} {parts[-1][0]}." if len(parts) >= 2 else (parts[0] if parts else "Google reviewer")})
+    return out[:limit]
+
+
 def activity_payload(details: dict[str, Any]) -> dict[str, Any]:
     """JSON-safe subset stored as the ``maps_activity`` enrichment."""
     last: datetime | None = details.get("last_review_at")
     return {
         "top_reviews": details.get("top_reviews") or [],
+        "reviews_all": details.get("reviews_all") or [],
+        "mentions": details.get("mentions") or [],
+        "histogram": details.get("histogram"),
         "claimed": details.get("claimed"),
         "photo_count": details.get("photo_count"),
         "hero_photo": details.get("hero_photo"),
@@ -692,5 +716,5 @@ def activity_payload(details: dict[str, Any]) -> dict[str, Any]:
         "review_count": 0 if details.get("no_reviews") else details.get("review_count"),
         "rating": None if details.get("no_reviews") else details.get("rating"),
         "no_reviews": bool(details.get("no_reviews")),
-        "v": 2,                                    # 2 = stars and photos only from the business's own part of the page
+        "v": 3,                                    # 3 = more review texts (2 = stars and photos only from its own part of the page)
     }

@@ -24,7 +24,7 @@ from leadengine.llm import LLM
 from leadengine.log import get_logger
 from leadengine.preview import deploy as deployers
 from leadengine.preview.content import gather_facts, make_copy
-from leadengine.sitebuild import colors, designs
+from leadengine.sitebuild import colors, designs, photos as pictures_of, site as full_site
 from leadengine.sitebuild.model import page_model
 
 log = get_logger("preview")
@@ -45,9 +45,9 @@ def slugify(text: str, max_len: int = 40) -> str:
 
 def pick_style(requested: str | None, model: dict[str, Any], used: list[str] | None = None) -> str:
     """A design by name, or (auto) one that suits the business and wasn't used for the leads just before."""
-    if requested in CLASSIC or requested in designs.DESIGNS:
+    if requested in CLASSIC or requested in designs.DESIGNS or requested in full_site.LOOKS:
         return requested
-    return designs.pick(model, None, used)
+    return full_site.pick(model, used) if "top" in model else designs.pick(model, None, used)
 
 
 def saved_style(value: Any) -> str | None:
@@ -56,7 +56,7 @@ def saved_style(value: Any) -> str | None:
     v = str(value or "").strip().lower()
     if v.startswith("classic-"):
         return v.removeprefix("classic-")
-    return v if v in designs.DESIGNS else None
+    return v if v in designs.DESIGNS or v in full_site.LOOKS else None
 
 
 def trim_borders(path: Path) -> None:
@@ -185,6 +185,9 @@ class PreviewBuilder:
         facts.loose_services = not (extras.get("site_info") or {}).get("services")    # from headings: only used to pick ours
         copy = await make_copy(facts, self.llm)
         slug = f"{slugify(b.name)}-{slugify(b.city or '', 20)}".strip("-") + f"-{b.id}"
+        style = style or saved_style(self.cfg.get("style"))
+        if style is None or style in full_site.LOOKS:
+            return await self.build_site(b, activity, facts, copy, study, extras, slug, style, deploy)
         folder = self.out_dir / slug
         site = folder / "site"
         shutil.rmtree(site, ignore_errors=True)
@@ -199,21 +202,26 @@ class PreviewBuilder:
             shutil.copyfile(facts.current_screenshot, site / "current.jpg")    # "your homepage today" in the notes
             shot = "current.jpg"
         model = page_model(b, facts, copy, study, pictures)
-        style = pick_style(style or saved_style(self.cfg.get("style")), model, extras.get("used_designs"))
+        style = pick_style(style, model, extras.get("used_designs"))
         if style in CLASSIC:
             html = render_page(facts, copy, style, self.brand, shot)
         else:
             tint = colors.brand_from_logo(site / facts.logo_file) if facts.logo_file and self.cfg.get("use_logo_color", True) else None
             html = designs.render(model, style, site, self.brand, ld=schema_ld(facts, copy, model), shot=shot, brand_color=tint)
         (site / "index.html").write_text(html, encoding="utf-8", newline="\n")
-        (site / "robots.txt").write_text(ROBOTS, encoding="utf-8", newline="\n")
-        (site / "_headers").write_text(HEADERS, encoding="utf-8", newline="\n")
         payload: dict[str, Any] = {"slug": slug, "style": style, "path": str(site / "index.html"),
                                    "copy_source": copy.source, "url": None, "provider": None,
                                    "headline": copy.headline if style in CLASSIC else model["text"]["title"],
                                    "design": designs.DESIGNS[style].label if style in designs.DESIGNS else "Classic",
                                    "photos": len(pictures), "reviews": len(model["reviews"]),
                                    "rivals": (study or {}).get("n") or 0}
+        return await self.finish(payload, site, slug, deploy)
+
+    async def finish(self, payload: dict[str, Any], site: Path, slug: str, deploy: bool | None) -> dict[str, Any]:
+        """Keep search engines out, take the pictures for the lead page and put it online when that is switched on."""
+        folder = site.parent
+        (site / "robots.txt").write_text(ROBOTS, encoding="utf-8", newline="\n")
+        (site / "_headers").write_text(HEADERS, encoding="utf-8", newline="\n")
         if self.renderer is not None:
             shot = await self.renderer.render((site / "index.html").resolve().as_uri(), folder / "desktop.jpg")
             payload["screenshot"] = shot.get("screenshot")
@@ -228,6 +236,45 @@ class PreviewBuilder:
             else:
                 payload.update(await self.publish(site, slug))
         return payload
+
+    async def build_site(self, b: Business, activity: dict[str, Any] | None, facts, copy, study: dict[str, Any] | None, extras: dict[str, Any], slug: str, style: str | None, deploy: bool | None) -> dict[str, Any]:
+        """The full website: home page, a page per service, a page per town (sitebuild/site.py)."""
+        import shutil
+
+        from leadengine.llm import LLMError, build_llm, has_key
+
+        folder = self.out_dir / slug
+        site = folder / "site"
+        shutil.rmtree(site, ignore_errors=True)
+        site.mkdir(parents=True, exist_ok=True)
+        act, audit = activity or {}, extras.get("audit") or {}
+        night = str(style) == "nightline"
+        eye = self.llm
+        if eye is None and self.cfg.get("ai_photos", True) and self.http is not None and has_key(self.settings):       # an AI key that is already there may help to pick photos
+            try:
+                eye = build_llm(self.settings, "preview")
+            except (LLMError, ImportError, Exception):       # noqa: BLE001 - no key: the measurements decide
+                eye = None
+        use = self.cfg.get("use_photos", True) and self.http is not None
+        if use:
+            facts.logo_file = await self._asset(facts.logo_url, site, "logo")
+        model = page_model(b, facts, copy, study, [])
+        if style is None and model["hours"] and model["hours"]["always"]:
+            night = "nightline" not in (extras.get("used_designs") or [])[-3:]
+        shots = await pictures_of.gather(self._asset, self.http, site, self.settings.root / "data" / "stock", niche=facts.niche, seed=b.id, night=night, llm=eye, what=f"{model['category']} in {facts.city}",
+                                         listing=[u for u in act.get("photos") or [act.get("hero_photo")] if u] if use else [], own_site=(audit.get("photos") or []) if use else [])
+        shot = None
+        if facts.current_screenshot and Path(facts.current_screenshot).is_file():
+            shutil.copyfile(facts.current_screenshot, site / "current.jpg")
+            shot = "current.jpg"
+        full_site.extend(model, b, photos=shots, all_reviews=act.get("reviews_all") or act.get("top_reviews") or [], said_on_google=act.get("mentions"), gaps=full_site.gaps(model, study, audit))
+        style = pick_style(style, model, extras.get("used_designs"))
+        tint = colors.brand_from_logo(site / facts.logo_file) if facts.logo_file and self.cfg.get("use_logo_color", True) else None
+        pages = full_site.render(model, style, site, self.brand, shot=shot, brand_color=tint)
+        payload: dict[str, Any] = {"slug": slug, "style": style, "path": str(site / "index.html"), "copy_source": copy.source, "url": None, "provider": None, "headline": model["text"]["title"], "design": full_site.LOOKS[style].label,
+                                   "photos": sum(1 for p in shots if p.get("own")), "stock": sum(1 for p in shots if not p.get("own")), "reviews": len(model["reviews"]), "rivals": (study or {}).get("n") or 0, "pages": pages, "gaps": model["gaps"],
+                                   "prices": bool(model["guide"]), "topics": model["mentions"] or [{"t": t["t"], "n": t["n"]} for t in model["topics"]]}
+        return await self.finish(payload, site, slug, deploy)
 
     def subdomain(self, slug: str) -> str | None:
         base = (self.cfg.get("base_domain") or "").strip(".")

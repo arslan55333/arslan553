@@ -71,8 +71,21 @@ async def website(browser, http, url: str, out: Path, *, niche: str, places: lis
             src = next((x for x in home["links"] if x["h"].rstrip("/") == row["url"].rstrip("/")), None)
             broken.append({"url": row["url"], "status": p["status"], "shot": f"broken{len(broken)}.jpg", "shot_h": p.get("shot_h"), "link": (src or {}).get("t"), "box": (src or {}).get("box")})
     slow = await read.slow_load(browser, url, out / "race_me" if race else None)
-    return {"ok": True, "url": final, "home": home, "pages": pages, "phone": None if blocked(phone) else phone, "doors": door, "known": known, "crawl": crawl, "broken": broken, "slow": slow,
+    return {"ok": True, "photos": own_photos([home, *pages]), "url": final, "home": home, "pages": pages, "phone": None if blocked(phone) else phone, "doors": door, "known": known, "crawl": crawl, "broken": broken, "slow": slow,
             "count": trades.count_pages(known, niche, places)}
+
+
+def own_photos(pages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Real pictures on their website (big ones, no logos), for the new page."""
+    out: dict[str, dict[str, Any]] = {}
+    for p in pages:
+        for x in p.get("pics") or []:
+            if x["nw"] >= 900 and x["nh"] >= 500 and .6 <= x["nw"] / x["nh"] <= 2.6 and x["src"].startswith("http") and not re.search(r"\.(svg|gif)($|\?)", x["src"], re.I):
+                out.setdefault(x["src"], {"src": x["src"], "alt": x["alt"], "w": x["nw"], "h": x["nh"]})
+        for u in p.get("bg") or []:
+            if not re.search(r"\.(svg|gif)($|\?)|pattern|texture", u, re.I):
+                out.setdefault(u, {"src": u, "alt": "", "w": 0, "h": 0})
+    return sorted(out.values(), key=lambda x: -x["w"])[:12]
 
 
 async def crawl_plain(http, url: str, known: list[str], niche: str, places: list[str], most: int = 40) -> dict[str, Any]:

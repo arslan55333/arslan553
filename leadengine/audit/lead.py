@@ -146,7 +146,7 @@ def pack(f: dict[str, Any], data: dict[str, Any], checks: list[rules.Check]) -> 
                            "site": {"ok": bool(site.get("ok")), "why": site.get("why")}}
     if site.get("ok"):
         h, p = site["home"], site.get("phone")
-        out["site"].update({"url": site["url"], "home": {**keep(h), "logo": None}, "pages": [keep(x) for x in site["pages"]], "count": site["count"], "slow": site.get("slow"), "broken": site["broken"], "doors": site["doors"], "crawled": site["crawl"].get("checked", 0),
+        out["site"].update({"url": site["url"], "home": {**keep(h), "logo": None}, "pages": [keep(x) for x in site["pages"]], "count": site["count"], "slow": site.get("slow"), "broken": site["broken"], "doors": site["doors"], "crawled": site["crawl"].get("checked", 0), "photos": site.get("photos") or [],
                             "phone": keep(p) if p else None, "known": site["known"][:120], "titles": [{"url": r["url"], "title": r.get("title"), "words": r.get("words"), "kind": r.get("kind")} for r in site["crawl"].get("pages") or [] if r.get("status") == 200][:40]})
     return out
 
@@ -156,7 +156,7 @@ def brief(a: dict[str, Any]) -> dict[str, Any]:
     return {"at": a["at"], "score": a["score"], "totals": a["totals"], "ok": a["site"]["ok"], "why": a["site"].get("why"), "url": a["site"].get("url"), "count": a["site"].get("count"),
             "checks": [{k: c.get(k) for k in ("key", "group", "state", "title", "detail", "why", "fix", "weight", "proof", "note") if c.get(k)} for c in a["checks"]],
             "rivals": [{"name": r["name"], "url": r["url"], "count": r.get("count"), "main_s": (r.get("slow") or {}).get("main_s"), "flags": list(r.get("flags") or {})} for r in a["rivals"]],
-            "main_s": ((a["site"].get("slow") or {}).get("main_s")), "maps": {k: (a.get("maps") or {}).get(k) for k in ("query", "rank", "seen")} if a.get("maps") else None}
+            "main_s": ((a["site"].get("slow") or {}).get("main_s")), "photos": a["site"].get("photos") or [], "maps": {k: (a.get("maps") or {}).get(k) for k in ("query", "rank", "seen")} if a.get("maps") else None}
 
 
 # ── proof pictures ──────────────────────────────────────────────────

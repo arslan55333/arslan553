@@ -1,0 +1,9 @@
+{% extends 'site/_base.html' %}{% block page %}{% import 'site/_p.html' as S with context %}{% import 'parts.html' as P with context %}
+{% set noun = m.category[:1]|upper ~ m.category[1:] %}
+<section class="inner"><div class="wrap"><div class="words"><nav class="crumbs" aria-label="You are here"><a href="{{ root }}index.html">{{ m.short }}</a><span>{{ t.name }}</span></nav><h1>{{ noun }} in {{ t.name }}</h1><p class="lead">{% if t.d %}{{ t.name }} is about {{ t.d }} {{ m.cover.unit }} from our base in {{ m.city }}. {% endif %}{{ m.text.sub }}</p>{{ P.google_line(m) }}<div class="go">{{ S.call(m) }}{{ S.text_us(m) }}</div></div>{% if m.rest or m.top %}{{ S.pic(m.rest[0] if m.rest else m.top, 'main', True) }}{% endif %}</div></section>
+<section class="detail"><div class="wrap"><div class="body"><h2>What we do in {{ t.name }}</h2><ul class="rows">{% for s in m.services %}<li><a href="{{ root }}services/{{ s.slug }}.html"><strong>{{ s.name }}</strong><span>{{ s.text }}</span></a></li>{% endfor %}</ul>
+{% if t.codes %}<h2>Where in {{ t.name }}</h2><p>We cover {{ 'ZIP codes' if m.country == 'US' else 'postcodes' }} {{ t.codes|join(', ') }}. Not on the list? {{ 'Call or text, we tell you honestly.' if m.sms else 'Call, we tell you honestly.' }}</p>{% endif %}
+{% if t.said %}<h2>From people in {{ t.name }}</h2>{% for r in t.said %}{{ S.one_review(r) }}{% endfor %}{% endif %}
+<h2>How it goes</h2><ol class="plain">{% for a, x, i in m.text.process %}<li><b>{{ a }}.</b> {{ x }}</li>{% endfor %}</ol></div><aside>{{ S.booking(m, None, 'book', 'Pick a time') }}</aside></div></section>
+{{ S.faq(m) }}<section class="more"><div class="wrap"><div><h2>Other towns</h2><ul>{% for o in m.towns if o.slug != t.slug %}<li>{% if o.home %}<a href="{{ root }}index.html">{{ o.name }}</a>{% else %}<a href="{{ root }}areas/{{ o.slug }}.html">{{ o.name }}</a>{% endif %}</li>{% endfor %}</ul></div></div></section>
+{{ S.last(m) }}{% endblock %}

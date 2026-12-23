@@ -211,6 +211,12 @@ class OllamaLLM(LLM):
         return r.json().get("response", "")
 
 
+def has_key(settings) -> bool:
+    """Is there a key for the AI that is chosen in the settings?"""
+    want = str(settings.section("llm").get("provider", "claude")).lower()
+    return bool(settings.llm_keys.get({"claude": "anthropic", "gemini": "gemini", "groq": "groq", "ollama": "ollama_url"}.get(want, ""), ""))
+
+
 def build_llm(settings: Settings, section: str = "llm") -> LLM:
     """Provider from ``[llm]`` (or a feature section that overrides provider/model)."""
     base = settings.section("llm")

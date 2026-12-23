@@ -311,7 +311,7 @@ def page_model(b: Any, facts: Any, copy: Any | None = None, study: dict[str, Any
     names = {s["name"] for s in services}
     if names & both:
         category = "plumbing and HVAC company"
-    symptoms = [{"q": q, "svc": s, "urgent": bool(URGENT.search(q))} for q, s in pack["symptoms"] if s in names]
+    symptoms = [{"q": q, "key": q, "svc": s, "urgent": bool(URGENT.search(q))} for q, s in pack["symptoms"] if s in names]
     text = {
         "title": pack["hero"][seed % len(pack["hero"])], "sub": pack["sub"], "urgent": pack["urgent"], "faq": pack["faq"],
         "tips": [x if country in ("US", "CA") else TIPS_ABROAD.get(x[0], x) for x in pack["tips"]], "process": PROCESS, "about": None,

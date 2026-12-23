@@ -1,0 +1,12 @@
+{% extends 'site/_base.html' %}{% block page %}{% import 'site/_p.html' as S with context %}{% import 'parts.html' as P with context %}
+<section class="inner"><div class="wrap"><div class="words"><nav class="crumbs" aria-label="You are here"><a href="{{ root }}index.html">{{ m.short }}</a><span>{{ s.name }}</span></nav><h1>{{ s.name }} in {{ m.city }}</h1><p class="lead">{{ s.text }}</p>{{ P.google_line(m) }}<div class="go">{{ S.call(m) }}{{ S.text_us(m) }}</div></div>{% if s.photo %}{{ S.pic(s.photo, 'main', True) }}{% endif %}</div></section>
+<section class="detail"><div class="wrap"><div class="body">
+{% if s['items'] %}<h2>What we do</h2><ul class="ticks">{% for i in s['items'] %}<li>{{ P.icon('check', 'bold') }}{{ i }}</li>{% endfor %}</ul>{% endif %}
+{% if s.signs %}<h2>Signs you need it</h2><ul class="ticks warn">{% for x in s.signs %}<li>{{ P.icon('warning-circle', 'fill') }}{{ x }}</li>{% endfor %}</ul>{% endif %}
+{% if s.rows %}<h2>What it usually costs</h2>{{ S.price_rows(s.rows) }}<p>What moves the price: {{ m.guide.moves|map('lower')|join(', ') }}.</p>{{ S.price_note(m) }}{% endif %}
+<h2>How it goes</h2><ol class="plain">{% for t, x, i in m.text.process %}<li><b>{{ t }}.</b> {{ x }}</li>{% endfor %}</ol>
+{% if s.said %}<h2>From people who had this done</h2>{% for r in s.said %}{{ S.one_review(r) }}{% endfor %}{% endif %}</div>
+<aside>{{ S.booking(m, s.name, 'book', 'Pick a time') }}</aside></div></section>
+{{ S.faq(m) }}
+<section class="more"><div class="wrap"><div><h2>Other things we do</h2><ul>{% for o in m.services if o.slug != s.slug %}<li><a href="{{ root }}services/{{ o.slug }}.html">{{ o.name }}</a></li>{% endfor %}</ul></div><div><h2>{{ s.name }} near you</h2><ul>{% for t in m.towns if not t.home %}<li><a href="{{ root }}areas/{{ t.slug }}.html">{{ t.name }}</a></li>{% endfor %}</ul></div></div></section>
+{{ S.last(m) }}{% endblock %}

@@ -1,0 +1,4 @@
+{% extends 'site/_base.html' %}{% block page %}{% import 'site/_p.html' as S with context %}{% import 'site/_hero.html' as H with context %}{% import 'parts.html' as P with context %}
+{{ H[d.key](m) }}
+{% for x in order %}{{ S[x](m) }}{% endfor %}
+{% endblock %}

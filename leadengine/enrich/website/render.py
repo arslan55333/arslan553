@@ -120,6 +120,8 @@ class WebsiteRenderer:
                 out["js"] = await page.evaluate(JS_PROPS_JS, js_props)
             if shot_path is not None:
                 shot_path.parent.mkdir(parents=True, exist_ok=True)
+                await page.evaluate("async () => { const h = Math.min(document.documentElement.scrollHeight, 9000); for (let y = 0; y < h; y += 600) { scrollTo(0, y); await new Promise(r => setTimeout(r, 70)); } scrollTo(0, 0); }")   # pictures that load late
+                await page.wait_for_timeout(500)
                 height = await page.evaluate("() => document.documentElement.scrollHeight")
                 clip = {"x": 0, "y": 0, "width": 1366, "height": min(int(height or 900), self.max_height)}
                 await page.screenshot(path=str(shot_path), full_page=True, clip=clip, type="jpeg", quality=60)

@@ -1,0 +1,10 @@
+<!doctype html><html lang="{{ m.lang }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive"><title>{{ title }}</title><meta name="description" content="{{ desc }}">
+<meta property="og:title" content="{{ title }}"><meta property="og:description" content="{{ desc }}">{% if m.top %}<meta property="og:image" content="{{ root }}{{ m.top.src }}">{% endif %}
+
+<script type="application/ld+json">{{ ld|safe }}</script><link rel="stylesheet" href="{{ root }}site.css"></head>
+<body id="top" class="s-{{ d.key }} k-{{ kind }}{{ '' if m.top else ' nopic' }}">{% import 'site/_p.html' as S with context %}{% import 'parts.html' as P with context %}
+<div class="concept"><p><b>Design preview</b> made for {{ m.name }} by {{ brand.name }}.</p>{{ S.notes(m, brand, shot) }}</div>
+{{ S.head(m) }}
+<main>{% block page %}{% endblock %}</main>
+{{ S.foot(m, brand) }}{{ S.bar(m) }}<script src="{{ root }}site.js"></script></body></html>

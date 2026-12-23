@@ -1111,6 +1111,8 @@ class LeadService:
                     extras["keyword"] = next(iter(repo.keywords_for(bid)), None)
                     e = repo.latest_enrichment(bid, "rival_sections", fresh_only=False)
                     extras["study"] = e.payload if e and (e.payload or {}).get("n", 0) >= 3 else None
+                    e = repo.latest_enrichment(bid, "full_audit", fresh_only=False)
+                    extras["audit"] = e.payload if e else None
                     extras["used_designs"] = recent_designs(session, bid)
                     say(f"  building preview for {biz.name}")
                     try:
@@ -1135,6 +1137,7 @@ class LeadService:
         """What a good page needs and a quick search doesn't bring: opening hours, photos and reviews from the
         Google listing, and what the top businesses nearby show on their homepages. Free; skipped when fresh."""
         from leadengine.normalize import is_shared_domain
+        from leadengine.sitebuild.listing import refresh_listing
         from leadengine.sitebuild.study import study_lead
 
         provider = None
@@ -1152,32 +1155,10 @@ class LeadService:
                 url, name = biz.google_maps_url, biz.name
                 study = Repository(s).latest_enrichment(bid, "rival_sections")
                 has_site = bool(biz.website) and not is_shared_domain(biz.domain or "")
-            if provider is not None and url and have.get("v", 1) < 2:
+            if provider is not None and url and have.get("v", 1) < 3:
                 say(f"  {name}: reading hours, photos and reviews from the Google listing")
-                for _ in range(2):                     # the reviews tab sometimes needs a second try
-                    try:
-                        got = activity_payload(await provider.place_details(url, reviews=True))
-                    except Exception as exc:
-                        log.warning("listing check failed", extra={"data": {"name": name, "error": str(exc)[:150]}})
-                        break
-                    keep = [] if got.get("no_reviews") else have.get("top_reviews") or []
-                    have = {**have, **{k: v for k, v in got.items() if v not in (None, [], {})}, "photos": got.get("photos") or [],
-                            "hero_photo": got.get("hero_photo"), "top_reviews": got.get("top_reviews") or keep}
-                    if got.get("no_reviews"):
-                        have.update({"rating": None, "review_count": 0})
-                    if have.get("top_reviews") or not (have.get("review_count") or 0) > 4:
-                        break
-                if have.get("v", 1) >= 2:
-                    with self._sf() as s:
-                        biz = s.get(Business, bid)
-                        before = (biz.rating, biz.review_count)
-                        apply_activity(biz, have)
-                        changed = (biz.rating, biz.review_count) != before
-                        Repository(s).set_enrichment(bid, "maps_activity", have, source="playwright",
-                                                     ttl_days=self.settings.ttl("activity"))
-                        s.commit()
-                    if changed:                        # the score and its reasons quote the review count
-                        self.rescore([bid])
+                if await refresh_listing(self.settings, self._sf, provider, bid):      # the score and its reasons quote the review count
+                    self.rescore([bid])
             if study is None and self.settings.section("preview").get("study_rivals", True):
                 say(f"  {name}: looking at the homepages of the top businesses nearby"
                     + (" and their own" if has_site else ""))
