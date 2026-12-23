@@ -281,33 +281,42 @@ async def draw_maps(page, secs: float = 9) -> None:
     for el in await page.query_selector_all("iframe[src*='google.com/maps']"):
         try:
             await el.scroll_into_view_if_needed(timeout=4000)
-            shot = b""
-            for turn in range(3):
-                frame = await el.content_frame()
-                if frame is None or not await el.is_visible():
-                    break
-                await frame.wait_for_function("() => document.querySelectorAll('canvas, img[src*=\"/vt\"]').length > 0", timeout=secs * 1000)
-                await page.wait_for_timeout(2600)                    # names and roads come a moment after the first tiles
-                shot = await el.screenshot(type="jpeg", quality=86)
-                if await asyncio.to_thread(_no_map, shot) > 0.02:    # some squares still missing: a little longer
-                    await page.wait_for_timeout(2500)
-                    shot = await el.screenshot(type="jpeg", quality=86)
-                if await asyncio.to_thread(_no_map, shot) <= 0.02:
-                    break
-                shot = b""
-                if turn < 2:
+            if not await el.is_visible():
+                continue
+        except Exception as exc:                   # noqa: BLE001
+            log.info("map not reached", extra={"data": {"error": str(exc)[:120]}})
+            continue
+        best: tuple[float, bytes] | None = None
+        for turn in range(3):
+            try:
+                if turn:                                             # squares are missing: ask Google once more
                     await el.evaluate("f => { f.src = f.src; }")
-                    await page.wait_for_timeout(1500 + 2500 * turn)
-            else:
+                    await page.wait_for_timeout(1500 + 2500 * (turn - 1))
+                frame = await el.content_frame()
+                if frame is None:
+                    continue
+                await frame.wait_for_function("() => document.querySelectorAll('canvas, img[src*=\"/vt\"]').length > 0", timeout=secs * 1000)
+                for wait in (2600, 2500):                            # names and roads come a moment after the first tiles
+                    await page.wait_for_timeout(wait)
+                    shot = await el.screenshot(type="jpeg", quality=86)
+                    miss = await asyncio.to_thread(_no_map, shot)
+                    if best is None or miss < best[0]:
+                        best = (miss, shot)
+                    if miss <= 0.02:
+                        break
+            except Exception as exc:               # noqa: BLE001 - no internet, or the frame was just being loaded again
+                log.info("map not drawn", extra={"data": {"turn": turn, "error": str(exc)[:120]}})
+            if best and best[0] <= 0.02:
+                break
+        try:
+            behind = await el.evaluate("f => !!(f.parentElement && f.parentElement.querySelector('.towns'))")       # the page's own drawn map
+            if best and (best[0] <= 0.02 or (not behind and best[0] < 0.6)):
+                await el.evaluate("""(f, d) => { const i = new Image(); i.src = 'data:image/jpeg;base64,' + d; i.className = f.className;
+                  const r = f.getBoundingClientRect(); i.style.cssText = `display:block;width:${r.width}px;height:${r.height}px;object-fit:cover`; f.replaceWith(i); }""", base64.b64encode(best[1]).decode())
+            elif behind:
                 await el.evaluate("f => f.remove()")
-                continue
-            if not shot:
-                continue
-            data = base64.b64encode(shot).decode()
-            await el.evaluate("""(f, d) => { const i = new Image(); i.src = 'data:image/jpeg;base64,' + d; i.className = f.className;
-              const r = f.getBoundingClientRect(); i.style.cssText = `display:block;width:${r.width}px;height:${r.height}px;object-fit:cover`; f.replaceWith(i); }""", data)
-        except Exception as exc:                   # noqa: BLE001 - no internet: the page shows its own background there
-            log.info("map not drawn", extra={"data": {"error": str(exc)[:120]}})
+        except Exception as exc:                   # noqa: BLE001
+            log.info("map not put back", extra={"data": {"error": str(exc)[:120]}})
 
 
 async def try_out(page, whole) -> dict[str, bool]:
