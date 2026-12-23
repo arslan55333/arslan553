@@ -49,7 +49,7 @@
 {% if hunts %}<div class="card"><h2>Past hunts</h2><div class="scroll"><table class="small">{% for h in hunts %}<tr>
  <td><a href="/hunt?job={{ h.id }}&state={{ state }}&county={{ county|urlencode }}">{{ job_info(h).title }}</a></td><td>{{ job_info(h).detail }}</td>
  <td>{{ h.status }}</td><td>{{ (h.result.leads|length ~ ' leads') if h.result and h.result.leads is defined else '' }}</td>
- <td class="muted">{{ h.created_at.strftime('%Y-%m-%d %H:%M') }}</td></tr>{% endfor %}</table></div></div>
+ <td class="muted">{{ h.created_at|local('%Y-%m-%d %H:%M') }}</td></tr>{% endfor %}</table></div></div>
 {% elif not state %}<div class="card"><p>Pick a state, then a county, type the service (e.g. <b>junk removal</b>) and click <b>Hunt</b>.
  In ~10–20 minutes you get one ranked list: real businesses with good reviews that pay for Google Ads but have no or a weak
  website, a dying domain or an unclaimed listing — the easiest people to sell to.</p></div>{% endif %}

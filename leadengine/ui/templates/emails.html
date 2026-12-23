@@ -18,7 +18,7 @@
  <div class="row" style="gap:8px;margin-top:10px">
   <form method="post" action="/emails/action"><input type="hidden" name="action" value="replies"><button class="btn ghost small">Check for replies now</button></form>
   <form method="post" action="/emails/action"><input type="hidden" name="action" value="health"><button class="btn ghost small">Check mailbox health (SPF/DKIM/DMARC)</button></form></div>
- {% if health %}<p class="small" style="margin-top:10px">Last health check {{ health.checked_at or '' }}:
+ {% if health %}<p class="small" style="margin-top:10px">Last health check {{ health.checked_at|local('%d %b %H:%M') }}:
   {% for d in (health.domains or {}).values() %}<br><b>{{ d.domain }}</b> SPF {{ '✓' if d.spf else '✗' }} · DKIM {{ '✓' if d.dkim_selectors else '?' }} · DMARC {{ '✓' if d.dmarc else '✗' }}{% for p in d.problems or [] %}<br><span class="warn">{{ p }}</span>{% endfor %}{% endfor %}</p>{% endif %}</div>
 
 <div class="card"><h2>MailWizz <span class="help" title="Send big batches through your own MailWizz server. Leads go to a new list with their personal email text in custom fields; unsubscribes and bounces come back here automatically.">?</span></h2>
@@ -36,7 +36,7 @@
 {% for r, name in replies %}{% set ans = answers.get(r.message_id) %}
 <div id="reply-{{ r.id }}" class="draft" style="margin-bottom:10px;{{ 'opacity:.6' if r.handled }}">
  <div class="row" style="justify-content:space-between"><div><b><a href="/my-leads/{{ r.business_id }}">{{ name }}</a></b> · <span class="tag {{ 'good' if r.category == 'interested' }}">{{ reply_words.get(r.category, r.category) }}</span>
-  <span class="small muted">{{ r.from_email }} · {{ r.received_at.strftime('%b %d %H:%M') if r.received_at else '' }}{{ ' · done' if r.handled }}</span></div>
+  <span class="small muted">{{ r.from_email }} · {{ r.received_at|local('%b %d %H:%M') if r.received_at else '' }}{{ ' · done' if r.handled }}</span></div>
   {% if not r.handled %}<form method="post" action="/emails/reply/{{ r.id }}/done"><button class="btn ghost small">Done / dismiss</button></form>{% endif %}</div>
  <div class="small" style="white-space:pre-wrap;border-left:3px solid var(--line);padding-left:10px">{{ (r.text or '')[:1200] }}</div>
  {% if ans and ans.status == 'draft' and not r.handled %}<form method="post" action="/emails/reply/{{ r.id }}/send">
@@ -48,10 +48,10 @@
 <div class="grid g2" style="margin-top:16px">
 <div class="card"><h2>Waiting to go out</h2>{% if not queued %}<p class="muted">Nothing waiting.</p>{% endif %}
  <table class="small">{% for e, name in queued %}<tr><td><a href="/my-leads/{{ e.business_id }}">{{ name }}</a><div class="muted">{{ e.subject[:50] }}</div></td>
- <td>{{ 'reply' if e.angle == 'reply' else ('follow-up ' ~ e.step if e.step else 'first email') }}</td><td>{{ e.scheduled_for.strftime('%b %d') if e.scheduled_for else 'next send' }}</td>
+ <td>{{ 'reply' if e.angle == 'reply' else ('follow-up ' ~ e.step if e.step else 'first email') }}</td><td>{{ e.scheduled_for|local('%b %d') if e.scheduled_for else 'next send' }}</td>
  <td><form method="post" action="/outbox/{{ e.id }}/cancel"><button class="btn ghost small">Cancel</button></form></td></tr>{% endfor %}</table></div>
 <div class="card"><h2>Sent</h2>{% if not sent %}<p class="muted">Nothing sent yet.</p>{% endif %}
  <table class="small">{% for e, name in sent %}<tr><td><a href="/my-leads/{{ e.business_id }}">{{ name }}</a><div class="muted">{{ e.subject[:50] }}</div></td>
- <td>{{ e.sent_at.strftime('%b %d %H:%M') if e.sent_at else '' }}</td><td class="muted">{{ e.mailbox or '' }}</td></tr>{% endfor %}</table></div></div>
+ <td>{{ e.sent_at|local('%b %d %H:%M') if e.sent_at else '' }}</td><td class="muted">{{ e.mailbox or '' }}</td></tr>{% endfor %}</table></div></div>
 <p class="small muted" style="margin-top:12px"><a href="/outbox">Classic outbox (suppression list, CSV export)</a></p>
 {% endblock %}

@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Ads: {{ sw.keyword }}{% endblock %}{% block body %}
 <div class="row" style="justify-content:space-between"><div><h1>Who pays Google for “{{ sw.keyword }}”</h1>
-<p class="sub">{{ (sw.locations or [])|join(' · ') }} · {{ sw.searches }} searches ({{ sw.failed }} failed) · {{ sw.created_at.strftime('%Y-%m-%d %H:%M') }}</p></div>
+<p class="sub">{{ (sw.locations or [])|join(' · ') }} · {{ sw.searches }} searches ({{ sw.failed }} failed) · {{ sw.created_at|local('%Y-%m-%d %H:%M') }}</p></div>
 <a class="btn ghost" href="/ads">← Ads finder</a></div>
 <p class="small muted">Sorted by how often they showed up. Landing = the page their ad sends people to (0–100, lower = easier sell). “new” = not in the previous sweep for this keyword.</p>
 <div class="scroll"><table class="card"><tr><th>Advertiser</th><th>Ad types</th><th class="num">Seen</th><th>Landing page</th><th>Website</th><th>Label</th><th>Biggest problem</th></tr>

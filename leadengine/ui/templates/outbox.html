@@ -11,11 +11,11 @@
   <p class="small" style="margin-top:10px"><a href="/outreach/drafts.csv">Download all drafts (CSV)</a></p></div>
  <div class="card"><h2>Do-not-contact</h2>
   <form method="post" action="/suppress" class="row"><input name="value" placeholder="email or domain" required><input name="reason" placeholder="reason" value="manual"><button class="btn ghost">Add</button></form>
-  {% if suppressed %}<ul class="clean small" style="margin-top:8px">{% for x in suppressed %}<li>{{ x.value }} <span class="muted">· {{ x.reason }} · {{ x.created_at.strftime('%Y-%m-%d') }}</span></li>{% endfor %}</ul>{% else %}<p class="muted small">Empty.</p>{% endif %}</div>
+  {% if suppressed %}<ul class="clean small" style="margin-top:8px">{% for x in suppressed %}<li>{{ x.value }} <span class="muted">· {{ x.reason }} · {{ x.created_at|local('%Y-%m-%d') }}</span></li>{% endfor %}</ul>{% else %}<p class="muted small">Empty.</p>{% endif %}</div>
 </div>
 <div class="scroll" style="margin-top:16px"><table class="card"><tr><th>#</th><th>Business</th><th>To</th><th>Step</th><th>Status</th><th>When</th><th>Subject / note</th><th></th></tr>
 {% for o, name in rows %}<tr><td>{{ o.id }}</td><td><a href="/leads/{{ o.business_id }}">{{ name }}</a></td><td>{{ o.to_email }}</td><td>{{ 'first' if o.step == 0 else 'follow-up ' ~ o.step }}</td>
-<td>{{ o.status }}</td><td>{{ (o.sent_at or o.scheduled_for).strftime('%Y-%m-%d %H:%M') if (o.sent_at or o.scheduled_for) else ('after first email' if o.status == 'scheduled' else '–') }}</td>
+<td>{{ o.status }}</td><td>{{ (o.sent_at or o.scheduled_for)|local('%Y-%m-%d %H:%M') if (o.sent_at or o.scheduled_for) else ('after first email' if o.status == 'scheduled' else '–') }}</td>
 <td>{{ o.subject }}{% if o.error %}<div class="muted small">{{ o.error }}</div>{% endif %}</td>
 <td>{% if o.status in ('approved', 'scheduled') %}<form method="post" action="/outbox/{{ o.id }}/cancel"><button class="btn ghost">Cancel</button></form>{% endif %}</td></tr>
 {% else %}<tr><td colspan="8" class="muted">Nothing approved yet. Open a lead, write drafts, and approve the one you like.</td></tr>{% endfor %}</table></div>{% endblock %}

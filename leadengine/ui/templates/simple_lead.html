@@ -74,11 +74,11 @@
 <div class="card"><h2>Next step</h2>
 {% if running %}<p class="small">⏳ Working on it - see the bar at the top.</p>
 {% elif status in ('Won', 'Lost') %}<p>This lead is marked <b>{{ status }}</b>.</p>
-{% elif replies %}{% set r = replies[0] %}<p><b>💬 They replied</b> - {{ reply_words.get(r.category, r.category) }} ({{ r.received_at.strftime('%b %d') if r.received_at else '' }})</p>
+{% elif replies %}{% set r = replies[0] %}<p><b>💬 They replied</b> - {{ reply_words.get(r.category, r.category) }} ({{ r.received_at|local('%b %d') if r.received_at else '' }})</p>
  <blockquote class="small" style="border-left:3px solid var(--line);margin:6px 0;padding-left:10px">{{ (r.text or '')[:600] }}</blockquote>
  <a class="btn" href="/emails#reply-{{ r.id }}">Answer the reply</a>
 {% elif emails|selectattr('status', 'equalto', 'sent')|list %}{% set sent = emails|selectattr('status', 'equalto', 'sent')|list %}{% set waiting = emails|selectattr('status', 'in', ['approved', 'scheduled'])|list %}
- <p>✉ Emailed on <b>{{ sent[0].sent_at.strftime('%b %d') if sent[0].sent_at else '' }}</b> ({{ sent|length }} sent{% if waiting %}, {{ waiting|length }} follow-up(s) waiting{% endif %}).</p>
+ <p>✉ Emailed on <b>{{ sent[0].sent_at|local('%b %d') if sent[0].sent_at else '' }}</b> ({{ sent|length }} sent{% if waiting %}, {{ waiting|length }} follow-up(s) waiting{% endif %}).</p>
  <p class="small muted">You will see it here (and in “Do this now”) when they reply or open your preview. Calling them after they open the preview works very well.</p>
 {% elif emails|selectattr('status', 'in', ['approved', 'scheduled'])|list %}<p>✓ Email approved - it goes out with the next send. <a href="/emails">See Emails →</a></p>
 {% elif best %}<p class="small muted">To: <b>{{ drafts.to }}</b>{% if drafts.to_status %} ({{ drafts.to_status }}){% endif %}{% if drafts.first_email == 'ask' %} · <span title="The first email has no link and no attachment - it just asks if they want to see the free design. This lands in the inbox much more often.">permission-first email ✓</span>{% endif %}</p>
@@ -110,7 +110,7 @@
  <tr><td>Status</td><td><b>{{ status }}</b>{% if b.assigned_to %} · assigned to {{ b.assigned_to }}{% endif %}</td></tr></table>
  {% if team_users %}<form method="post" action="/my-leads/{{ b.id }}/assign" class="row" style="gap:6px;margin-top:8px"><select name="username"><option value="">Nobody</option>{% for u in team_users %}<option {{ 'selected' if u == b.assigned_to }}>{{ u }}</option>{% endfor %}</select><button class="btn ghost small">Give to</button></form>{% endif %}
  {% if emails %}<h3 style="margin-top:14px">Emails</h3><ul class="clean small">{% for e in emails %}<li>{{ {'sent': '✓ sent', 'approved': '⏳ waiting', 'scheduled': '🕒 scheduled', 'draft': '✎ draft', 'cancelled': '✗ cancelled', 'failed': '✗ failed', 'skipped': '— skipped'}.get(e.status, e.status) }}
-  · {{ e.subject[:60] }}{% if e.sent_at %} · {{ e.sent_at.strftime('%b %d') }}{% elif e.scheduled_for %} · {{ e.scheduled_for.strftime('%b %d') }}{% endif %}</li>{% endfor %}</ul>{% endif %}</div>
+  · {{ e.subject[:60] }}{% if e.sent_at %} · {{ e.sent_at|local('%b %d') }}{% elif e.scheduled_for %} · {{ e.scheduled_for|local('%b %d') }}{% endif %}</li>{% endfor %}</ul>{% endif %}</div>
 </div>
 
 {# more tools for this lead #}
@@ -128,7 +128,7 @@
 <form method="post" action="/citations/start"><input type="hidden" name="bid" value="{{ b.id }}"><button class="btn small">Build and fix their listings →</button></form></div></div>
 <div class="card rankmatrix" id="rankmatrix" style="margin:12px 0"><h2>📍 Rank Matrix <span class="help" title="Google Maps searched for a few keywords (rows) from a few places (columns): their own location, their ZIP centre and nearby towns. Green = top 3 (the map pack people see), amber = 4-10, red = 11-20, — = not in the top 20. Free: uses your own browser.">?</span></h2>
 {% if matrix and matrix.summary %}{% set sm = matrix.summary %}
-<p class="small"><b>{{ sm.line }}</b> <span class="muted">· {{ matrix.created_at.strftime('%d %b %Y') }}</span></p>
+<p class="small"><b>{{ sm.line }}</b> <span class="muted">· {{ matrix.created_at|local('%d %b %Y') }}</span></p>
 <div class="scroll"><table class="small rm"><tr><th>Keyword</th>{% for p in matrix.places %}<th>{{ p.name }}</th>{% endfor %}</tr>
 {% for kw in matrix.keywords %}<tr><td><b>{{ kw }}</b></td>{% for p in matrix.places %}{% set r = (sm.table.get(kw) or {}).get(loop.index0|string) %}
 <td class="rm-{{ 'none' if r is none else 'top3' if r <= 3 else 'top10' if r <= 10 else 'low' }}">{{ '—' if r is none else '#' ~ r }}</td>{% endfor %}</tr>{% endfor %}</table></div>

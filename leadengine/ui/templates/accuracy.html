@@ -10,12 +10,12 @@
  <label class="small" style="align-self:end"><input type="checkbox" name="fix" value="1"> update my data where Google shows something new</label>
  <div><button class="btn">Start the check</button></div></form></div>
 {% for run in runs[:1] %}<div class="card" style="margin-top:16px"><h2>Last check: {{ run.overall if run.overall is not none else '—' }}% of fields match</h2>
-<p class="small muted">{{ run.at }} · {{ run.source }} · {{ run.checked }} checked{% if run.failed %} · {{ run.failed }} could not be opened{% endif %}{% if run.fixed %} · {{ run.fixed }} field(s) updated{% endif %}{% if run.keyword %} · “{{ run.keyword }}”{% endif %}</p>
+<p class="small muted">{{ run.at|local('%d %b %Y %H:%M') }} · {{ run.source }} · {{ run.checked }} checked{% if run.failed %} · {{ run.failed }} could not be opened{% endif %}{% if run.fixed %} · {{ run.fixed }} field(s) updated{% endif %}{% if run.keyword %} · “{{ run.keyword }}”{% endif %}</p>
 <table class="small">{% for f, pct in run.fields.items() %}<tr><td>{{ words.get(f, f) }}</td><td style="width:55%">{% if pct is not none %}<div class="bar"><i style="width:{{ pct }}%"></i></div>{% endif %}</td>
 <td class="num">{{ pct if pct is not none else '—' }}{{ '%' if pct is not none }}</td><td class="muted">{{ run.counts[f][0] }}/{{ run.counts[f][1] }}</td></tr>{% endfor %}</table>
 {% if run.mismatches %}<h3 style="margin-top:12px">What was different</h3><table class="small"><tr><th>Lead</th><th>Field</th><th>We had</th><th>Google shows now</th></tr>
 {% for m in run.mismatches[:60] %}<tr><td><a href="/my-leads/{{ m.id }}">{{ m.name }}</a></td><td>{{ words.get(m.field, m.field) }}</td><td>{{ m.ours }}</td><td><b>{{ m.fresh }}</b></td></tr>{% endfor %}</table>{% endif %}</div>{% endfor %}
-{% if runs|length > 1 %}<div class="card" style="margin-top:16px"><h2>Earlier checks</h2><table class="small">{% for run in runs[1:] %}<tr><td>{{ run.at }}</td><td>{{ run.source }}</td><td class="num">{{ run.overall }}%</td><td>{{ run.checked }} leads</td></tr>{% endfor %}</table></div>{% endif %}
+{% if runs|length > 1 %}<div class="card" style="margin-top:16px"><h2>Earlier checks</h2><table class="small">{% for run in runs[1:] %}<tr><td>{{ run.at|local('%d %b %Y %H:%M') }}</td><td>{{ run.source }}</td><td class="num">{{ run.overall }}%</td><td>{{ run.checked }} leads</td></tr>{% endfor %}</table></div>{% endif %}
 <div class="card" style="margin-top:16px"><h2>How we keep data accurate</h2><ul class="clean small">
 <li>Google Ads: checked more than once - the lead page says “seen in 2 of 3 checks”.</li>
 <li>Emails: each address is checked (format, mail server) before sending; bounces stop all emails to it.</li>

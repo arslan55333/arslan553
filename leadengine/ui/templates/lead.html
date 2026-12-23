@@ -33,7 +33,7 @@
   <div><label>Note</label><textarea name="note" placeholder="optional"></textarea></div>
   <label style="font-weight:500"><input type="checkbox" name="force" value="true">Allow even if already contacted</label>
   <button class="btn">Save</button></form>
-  {% if events %}<ul class="clean small" style="margin-top:12px">{% for e in events %}<li><span class="muted">{{ e.at.strftime('%Y-%m-%d %H:%M') }}</span> {% if e.status %}<b>{{ e.status }}</b>{% endif %} {{ e.note or '' }}</li>{% endfor %}</ul>{% endif %}</div>
+  {% if events %}<ul class="clean small" style="margin-top:12px">{% for e in events %}<li><span class="muted">{{ e.at|local('%Y-%m-%d %H:%M') }}</span> {% if e.status %}<b>{{ e.status }}</b>{% endif %} {{ e.note or '' }}</li>{% endfor %}</ul>{% endif %}</div>
 </div>
 {% if (b.spam_score or 0) >= 30 or b.duplicates %}
 <div class="card" style="margin-top:16px;border-color:#fca5a5"><h2>⚠ Listing check {% if (b.spam_score or 0) >= 55 %}<span class="badge Hot">likely fake · {{ b.spam_score }}</span>{% elif (b.spam_score or 0) >= 30 %}<span class="badge Skip">suspicious · {{ b.spam_score }}</span>{% endif %}</h2>
@@ -250,5 +250,5 @@
    {% for f in drafts.followups %}<p class="muted">Day {{ f.day }} · "Re: …"</p><pre class="mail">{{ final_body(f.body, drafts.preview_url) }}</pre>{% endfor %}</details>
  {% else %}<p class="muted small">No drafts yet. They use this lead's real findings (website issues, mobile/speed, ads, competitor) and the preview link.</p>{% endif %}
  {% if outbox %}<h2 style="margin-top:14px">Approved / sent</h2><div class="scroll"><table class="small"><tr><th>Step</th><th>To</th><th>Status</th><th>When</th><th>Subject</th></tr>
-  {% for o in outbox %}<tr><td>{{ o.step }}</td><td>{{ o.to_email }}</td><td>{{ o.status }}</td><td>{{ (o.sent_at or o.scheduled_for).strftime('%Y-%m-%d') if (o.sent_at or o.scheduled_for) else '–' }}</td><td>{{ o.error or o.subject }}</td></tr>{% endfor %}</table></div>{% endif %}
+  {% for o in outbox %}<tr><td>{{ o.step }}</td><td>{{ o.to_email }}</td><td>{{ o.status }}</td><td>{{ (o.sent_at or o.scheduled_for)|local('%Y-%m-%d') if (o.sent_at or o.scheduled_for) else '–' }}</td><td>{{ o.error or o.subject }}</td></tr>{% endfor %}</table></div>{% endif %}
 </div>{% endblock %}

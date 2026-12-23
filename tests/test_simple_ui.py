@@ -204,3 +204,22 @@ def test_a_wrong_box_or_link_gives_a_normal_page(settings, session_factory):
         r = c.get("/boom", headers=ask)
         assert r.status_code == 500 and "Nothing is lost" in r.text and "broken on purpose" in r.text
         assert c.get("/no-such-page").json() == {"detail": "The link is old, or this lead was deleted."}      # programs still get data
+
+
+def test_times_are_shown_in_the_time_of_this_computer(monkeypatch):
+    """Stored in UTC, shown as the clock on the wall: in Pakistan every time was five hours off, and so was a call-back."""
+    import time
+    from datetime import datetime
+
+    from leadengine import clock
+
+    if not hasattr(time, "tzset"):
+        return                                                   # Windows: no way to switch the zone inside a test
+    monkeypatch.setenv("TZ", "Asia/Karachi")
+    time.tzset()
+    try:
+        assert clock.show(datetime(2026, 12, 23, 3, 1), "%d %b %H:%M") == "23 Dec 08:01" and clock.show("2026-12-23T03:01:28", "%H:%M") == "08:01"
+        assert clock.show(None) == "" and clock.show("soon") == "soon" and clock.to_utc(datetime(2026, 12, 23, 15, 0)) == datetime(2026, 12, 23, 10, 0)
+    finally:
+        monkeypatch.undo()
+        time.tzset()

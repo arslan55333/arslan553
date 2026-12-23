@@ -13,6 +13,6 @@
 <div class="scroll"><table class="card"><tr><th>#</th><th>Keyword</th><th>Centre</th><th>Grid</th><th>Leader (share of top 3)</th><th>When</th></tr>
 {% for g in grids %}<tr><td><a href="/rank/{{ g.id }}">{{ g.id }}</a></td><td><a href="/rank/{{ g.id }}"><b>{{ g.keyword }}</b></a></td><td class="small">{{ g.label or '' }}</td>
 <td class="small">{{ g.size }}×{{ g.size }}, {{ g.spacing_km }} km</td>
-<td class="small">{% if g.summary %}{{ g.summary[0].name }} ({{ g.summary[0].solv }}%){% endif %}</td><td class="small muted">{{ g.created_at.strftime('%Y-%m-%d %H:%M') }}</td></tr>
+<td class="small">{% if g.summary %}{{ g.summary[0].name }} ({{ g.summary[0].solv }}%){% endif %}</td><td class="small muted">{{ g.created_at|local('%Y-%m-%d %H:%M') }}</td></tr>
 {% else %}<tr><td colspan="6" class="muted">No rank maps yet.</td></tr>{% endfor %}</table></div>
 {% endblock %}

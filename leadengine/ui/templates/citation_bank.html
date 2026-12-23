@@ -23,5 +23,5 @@
 <td>{{ kind_names.get(r.kind, r.kind) }}</td><td>{{ r.area or 'national' }}</td><td>{{ r.niche or 'any' }}</td>
 <td class="num">{{ r.businesses }}</td><td class="num">{{ r.competitors }}</td>
 <td><a href="{{ r.example_url }}" target="_blank" rel="noopener">example</a>{% if r.submit_url %} · <a href="{{ r.submit_url }}" target="_blank" rel="noopener">submit</a>{% endif %}</td>
-<td>{{ r.last_seen.strftime('%d %b %Y') if r.last_seen else '' }}</td></tr>{% endfor %}</table></div>{% endif %}
+<td>{{ r.last_seen|local('%d %b %Y') if r.last_seen else '' }}</td></tr>{% endfor %}</table></div>{% endif %}
 {% endblock %}

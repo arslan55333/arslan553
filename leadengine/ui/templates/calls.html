@@ -9,7 +9,7 @@
 <div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><div>
  <b><a href="/my-leads/{{ b.id }}">{{ b.name }}</a></b>{% if b.owner_name %} · owner <b>{{ b.owner_name }}</b>{% endif %} · {{ b.city or '' }}
  <div style="font-size:20px;margin:4px 0"><a href="tel:{{ b.phone }}">📞 {{ b.phone }}</a></div>
- {% if l %}<div class="small muted">Last call: {{ outcomes.get(l.outcome, l.outcome) }} {{ l.at.strftime('%b %d') }}{% if l.notes %} - “{{ l.notes }}”{% endif %}{% if l.callback_at %} · call back {{ l.callback_at.strftime('%b %d %H:%M') }}{% endif %}</div>{% endif %}
+ {% if l %}<div class="small muted">Last call: {{ outcomes.get(l.outcome, l.outcome) }} {{ l.at|local('%b %d') }}{% if l.notes %} - “{{ l.notes }}”{% endif %}{% if l.callback_at %} · call back {{ l.callback_at|local('%b %d %H:%M') }}{% endif %}</div>{% endif %}
  {% if b.id in due %}<span class="tag bad">Call-back due</span>{% endif %}</div>
 <form method="post" action="/calls/{{ b.id }}/log" class="grid" style="gap:6px;min-width:260px"><input type="hidden" name="back" value="/calls?who={{ who }}">
  <select name="outcome">{% for k, v in outcomes.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>

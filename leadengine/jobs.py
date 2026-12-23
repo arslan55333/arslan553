@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import traceback
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Awaitable, Callable
 
 from sqlalchemy import func, select, update
@@ -37,7 +37,7 @@ class JobContext:
         with self._sf() as s:
             job = s.get(Job, self.job_id)
             lines = list(job.progress or [])
-            lines.append(f"{utcnow():%H:%M:%S} {message}")
+            lines.append(f"{datetime.now():%H:%M:%S} {message}")
             job.progress = lines[-MAX_LOG_LINES:]
             job.heartbeat_at = utcnow()
             s.commit()
@@ -110,7 +110,7 @@ def recover_stale(sf: sessionmaker[Session], stale_after: timedelta = timedelta(
                                                  (Job.heartbeat_at < cutoff) | Job.heartbeat_at.is_(None))))
         for job in stale:
             job.status = "queued"
-            job.progress = list(job.progress or []) + [f"{utcnow():%H:%M:%S} resumed after interruption"]
+            job.progress = list(job.progress or []) + [f"{datetime.now():%H:%M:%S} resumed after interruption"]
         s.commit()
         return [j.id for j in stale]
 

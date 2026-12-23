@@ -21,6 +21,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import func, select
 
 from leadengine import crm
+from leadengine.clock import to_utc
 from leadengine.db.models import Business, CallLog, LeadStatus, User, utcnow
 
 COOKIE = "le_session"
@@ -267,7 +268,7 @@ def register(app, ctx: dict[str, Any]) -> None:
         when = None
         if callback:
             try:
-                when = datetime.fromisoformat(callback)
+                when = to_utc(datetime.fromisoformat(callback))          # typed in the time of this computer
             except ValueError:
                 when = None
         if outcome in ("no_answer", "voicemail") and when is None:

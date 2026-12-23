@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-23 07:51 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-23 08:05 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -390,6 +390,7 @@ Ideas left: his own cloned voice (needs his recording), German texts for the pag
 | 2026-12-22 14:09 | Phase 9 (22 Dec 14:07 PKT): full audit (website + SEO + listing) in the video, better landing pages with the competitor gap, Citation Builder (he said yes), check of the whole tool, then update his live tool (he asked for it; keep a backup branch) | Video, full check and lead page finished; directories (Yelp, BBB ...) are part of the check |
 | 2026-12-23 06:41 | Phase 9: video fixes, then Citation Builder | Citation Builder with Chrome form filler |
 | 2026-12-23 07:04 | Citation Builder | All 533 tests pass; the 5 new websites pass a stress test (8 kinds of businesses, 6 screen sizes) |
-| 2026-12-23 07:18 | **Now:** Tests and stress test of the new websites | full test suite is running |
+| 2026-12-23 07:18 | Tests and stress test of the new websites | Every page opened and every button pressed on a copy of the tool; error pages, phone layout, clock times fixed |
 | 2026-12-23 07:51 | **Now:** Citation Builder: UK client and the weekly re-check, live | running |
+| 2026-12-23 08:05 | **Now:** Running one job of every kind for real | running |
 | next | Waiting on the owner: test claude/phase-8-sites-video; voice recording (promised for 22 Dec) and a picture for the face window; booking link; optional free keys COMPANIES_HOUSE_API_KEY / ABN_LOOKUP_GUID; Citation Builder yes/no; DataForSEO yes/no. Possible next: his own cloned voice, German page and video texts, more trade packs, money score outside the US. | Not started |

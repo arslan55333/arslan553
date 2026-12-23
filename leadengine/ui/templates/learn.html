@@ -6,7 +6,7 @@
 {% if not data %}<div class="card"><p class="muted">Nothing yet. After you email some leads (and wait about a week), this page shows what gets replies.</p></div>
 {% else %}
 <div class="card"><h2>{{ data.examples }} emailed leads · {{ data.good }} good outcomes{% if data.overall_rate is not none %} · {{ data.overall_rate }}% overall{% endif %}</h2>
-<p class="small muted">Good = replied (not a “no”) or became a client. Leads emailed less than a week ago are not counted yet. Updated {{ data.at }}.</p></div>
+<p class="small muted">Good = replied (not a “no”) or became a client. Leads emailed less than a week ago are not counted yet. Updated {{ data.at|local('%d %b %Y %H:%M') }}.</p></div>
 <div class="grid g2" style="margin-top:16px">{% for key, title in [('label', 'By lead label'), ('first_email', 'By first email style'), ('ads', 'Google Ads'), ('website', 'Their website'), ('keyword', 'By service'), ('owner_name', 'Owner name known'), ('rating', 'Google rating')] %}
 <div class="card"><h3>{{ title }}</h3><table class="small"><tr><th></th><th>Good</th><th>Emailed</th><th>Rate</th></tr>
 {% for r in data.tables[key][:10] %}<tr><td>{{ r.group }}</td><td class="num">{{ r.good }}</td><td class="num">{{ r.total }}</td><td class="num"><b>{{ r.rate }}%</b>{% if r.total < 20 %} <span class="muted" title="small group - not reliable yet">*</span>{% endif %}</td></tr>{% endfor %}</table></div>{% endfor %}</div>

@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Rank map: {{ grid.keyword }}{% endblock %}{% block body %}
 <div class="row" style="justify-content:space-between"><div><h1>“{{ grid.keyword }}” on Google Maps</h1>
-<p class="sub">{{ grid.label or '' }} · {{ grid.size }}×{{ grid.size }} grid, {{ grid.spacing_km }} km apart · {{ grid.created_at.strftime('%Y-%m-%d') }}</p></div>
+<p class="sub">{{ grid.label or '' }} · {{ grid.size }}×{{ grid.size }} grid, {{ grid.spacing_km }} km apart · {{ grid.created_at|local('%Y-%m-%d') }}</p></div>
 <a class="btn ghost" href="/rank">← Rank maps</a></div>
 <div class="grid g2">
  <div class="card"><h2>{% if biz %}<a href="/leads/{{ biz.id }}">{{ biz.name }}</a>{% else %}Business{% endif %}</h2>

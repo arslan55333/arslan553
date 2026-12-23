@@ -70,6 +70,9 @@ def create_app(settings: Settings | None = None, *, start_runner: bool = True, h
     sf = make_session_factory(engine)
     data_dir = (settings.root / "data").resolve()
     templates = Jinja2Templates(directory=str(HERE / "templates"))
+    from leadengine.clock import show as show_time
+
+    templates.env.filters["local"] = show_time
     templates.env.globals.update(LABELS=LABELS, ADS=ADS, STATUSES=crm.STATUSES)
 
     def enqueue_due_watches() -> int | None:

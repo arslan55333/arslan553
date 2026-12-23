@@ -13,7 +13,7 @@
  <button class="btn">Upload and match</button></form></div>
 <div class="card"><h2>2. Your lists</h2>
 {% if not sources %}<p class="muted">No lists yet.</p>{% else %}<table class="small"><tr><th>List</th><th>Records</th><th>Imported</th></tr>
-{% for name, n, at in sources %}<tr><td><b>{{ name }}</b></td><td class="num">{{ n }}</td><td>{{ at.strftime('%b %d') if at else '' }}</td></tr>{% endfor %}</table>{% endif %}
+{% for name, n, at in sources %}<tr><td><b>{{ name }}</b></td><td class="num">{{ n }}</td><td>{{ at|local('%b %d') if at else '' }}</td></tr>{% endfor %}</table>{% endif %}
 <p class="small">{{ with_owner }} of {{ total }} leads have an owner name.</p>
 <form method="post" action="/owners/match" class="row" style="gap:10px"><label class="small"><input type="checkbox" name="overwrite" value="1"> also replace names found other ways</label>
 <button class="btn ghost">Match all leads again</button></form></div></div>

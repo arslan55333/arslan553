@@ -14,8 +14,8 @@ the freshest buyers there are. While the dashboard is open it runs by itself; yo
 <div class="card"><h2>Your watches</h2>
  {% if watches %}<table class="small"><tr><th>Keyword</th><th>Places</th><th>Last run</th><th>Next</th><th></th></tr>
  {% for w in watches %}<tr><td><b>{{ w.keyword }}</b>{% if w.kind == 'rank' %} <span class="badge Cold">rank map</span>{% endif %}{% if not w.active %} <span class="muted">(paused)</span>{% endif %}</td><td>{% if w.kind == 'rank' %}<a href="/leads/{{ w.business_id }}">business #{{ w.business_id }}</a>{% else %}{{ (w.locations or [])|join(' · ') }}{% endif %}</td>
-  <td>{{ w.last_run_at.strftime('%Y-%m-%d') if w.last_run_at else 'never' }}</td>
-  <td>{{ (w.last_run_at + timedelta(days=w.every_days or 7)).strftime('%Y-%m-%d') if w.last_run_at else 'now' }}</td>
+  <td>{{ w.last_run_at|local('%Y-%m-%d') if w.last_run_at else 'never' }}</td>
+  <td>{{ (w.last_run_at + timedelta(days=w.every_days or 7))|local('%Y-%m-%d') if w.last_run_at else 'now' }}</td>
   <td class="row" style="gap:4px;flex-wrap:nowrap"><form method="post" action="/alerts/watch/{{ w.id }}/run"><button class="btn ghost">Run</button></form>
    <form method="post" action="/alerts/watch/{{ w.id }}/toggle"><button class="btn ghost">{{ 'Pause' if w.active else 'Resume' }}</button></form>
    <form method="post" action="/alerts/watch/{{ w.id }}/delete" onsubmit="return confirm('Delete this watch?')"><button class="btn ghost">×</button></form></td></tr>{% endfor %}</table>
@@ -24,7 +24,7 @@ the freshest buyers there are. While the dashboard is open it runs by itself; yo
 <div class="row" style="justify-content:space-between;margin-top:20px"><h2 style="margin:0">Alerts</h2>
 <form method="post" action="/alerts/seen"><button class="btn ghost">Mark all as seen</button></form></div>
 <div class="scroll"><table class="card" style="margin-top:10px"><tr><th>When</th><th>What happened</th><th>Lead</th></tr>
-{% for a, name, label, score in alerts %}<tr {% if not a.seen %}style="background:#fffbeb"{% endif %}><td class="small muted">{{ a.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+{% for a, name, label, score in alerts %}<tr {% if not a.seen %}style="background:#fffbeb"{% endif %}><td class="small muted">{{ a.created_at|local('%Y-%m-%d %H:%M') }}</td>
 <td>{% if not a.seen %}<span class="badge Hot">new</span> {% endif %}{{ a.message }}</td>
 <td>{% if a.business_id %}<a href="/leads/{{ a.business_id }}">{{ name }}</a>{% if label %} <span class="badge {{ label }}">{{ label }} · {{ score }}</span>{% endif %}{% endif %}</td></tr>
 {% else %}<tr><td colspan="3" class="muted">No alerts yet. The first run of a watch is the baseline; alerts start from the second run.</td></tr>{% endfor %}</table></div>
