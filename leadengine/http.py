@@ -1,5 +1,5 @@
 """Shared async HTTP client: timeouts, retries with exponential backoff, concurrency limit. A website that does not
-answer at all is left alone for three minutes, so one dead site can't hold up a whole scan."""
+answer at all is left alone for ten minutes, so one dead site can't hold up a whole scan."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from leadengine.log import get_logger
 log = get_logger("http")
 
 RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
-REST = 180.0                       # seconds a silent website is left alone
+REST = 600.0                       # seconds a silent website is left alone (the steps of one scan come back to it)
 CONNECT = 8.0                      # seconds until a website has to pick up
 
 

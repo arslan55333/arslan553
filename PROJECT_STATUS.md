@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-23 08:05 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-23 08:32 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -424,6 +424,7 @@ a monthly "what changed" film for paying clients, DataForSEO (paid).
 | 2026-12-23 06:41 | Phase 9: video fixes, then Citation Builder | Citation Builder with Chrome form filler |
 | 2026-12-23 07:04 | Citation Builder | All 533 tests pass; the 5 new websites pass a stress test (8 kinds of businesses, 6 screen sizes) |
 | 2026-12-23 07:18 | Tests and stress test of the new websites | Every page opened and every button pressed on a copy of the tool; error pages, phone layout, clock times fixed |
-| 2026-12-23 07:51 | **Now:** Citation Builder: UK client and the weekly re-check, live | running |
+| 2026-12-23 07:51 | Citation Builder: UK client and the weekly re-check, live | One job of each kind run for real: a dead website held up scans (fixed); update.bat built and tested; first email now tells what the full check found |
 | 2026-12-23 08:05 | **Now:** Running one job of every kind for real | running |
+| 2026-12-23 08:32 | **Now:** Full test suite, then demo films and the live update | running |
 | next | Waiting on the owner: test claude/phase-8-sites-video; voice recording (promised for 22 Dec) and a picture for the face window; booking link; optional free keys COMPANIES_HOUSE_API_KEY / ABN_LOOKUP_GUID; Citation Builder yes/no; DataForSEO yes/no. Possible next: his own cloned voice, German page and video texts, more trade packs, money score outside the US. | Not started |

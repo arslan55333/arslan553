@@ -235,7 +235,7 @@ def test_a_silent_website_is_left_alone_for_a_while(make_http):
             with pytest.raises(NetworkError):
                 await http.request("GET", "http://dead.com/")                   # the other door is tried on its own
             assert (await http.request("GET", "https://alive.com/2")).status_code == 200
-            http._silent = {k: 0.0 for k in http._silent}                          # three minutes later
+            http._silent = {k: 0.0 for k in http._silent}                          # ten minutes later
             with pytest.raises(NetworkError):
                 await http.request("GET", "https://dead.com/again")
     asyncio.run(go())
