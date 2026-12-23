@@ -94,7 +94,7 @@ def check_page(html: str, url: str) -> dict[str, Any]:
     robots = soup.find("meta", attrs={"name": re.compile("^robots$", re.I)})
     canonical = soup.find("link", rel=lambda v: v and "canonical" in (v if isinstance(v, list) else [v]))
     for t in soup(["script", "style", "noscript"]):
-        if t.get("type") != "application/ld+json":
+        if not t.decomposed and t.get("type") != "application/ld+json":       # a <style> inside a <noscript> is already gone
             t.decompose()
     words = len(soup.get_text(" ", strip=True).split())
     imgs = soup.find_all("img")

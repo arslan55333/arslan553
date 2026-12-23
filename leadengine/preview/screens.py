@@ -29,6 +29,7 @@ CARDS_JS = r"""() => {
     rows.push({href: a.href, name: a.getAttribute('aria-label') || '', stars: star ? star.getAttribute('aria-label') : null,
       sponsored: /(^|\n)\s*Sponsored\s*(\n|$)/.test(txt) || !!card.querySelector('[aria-label="Sponsored"]'),
       box: rel(card), starBox: rel(star ? star.parentElement : null), siteBox: rel(site), site: !!site, url: site ? site.href : null,
+      cat: (() => { for (const l of txt.split('\n').map(s => s.trim()).filter(Boolean)) { const m = l.split('·').map(s => s.trim()); if (m.length > 1 && /^[A-Za-z][A-Za-z &'\/-]{2,40}$/.test(m[0]) && !/^(open|clos|temporar|permanent|sponsored)/i.test(m[0])) return m[0]; } return null; })(),
       side: rel([...card.querySelectorAll('a[data-value="Directions"], button[data-value="Directions"], button[aria-label*="irections"]')][0])});
   }
   return {rows, feed: {x: fr.left, y: fr.top, w: fr.width, h: Math.min(fr.height, innerHeight - fr.top)}, height: feed.scrollHeight,
@@ -125,12 +126,12 @@ async def maps_list(provider, b, keyword: str, out: Path, *, most: int = 45) -> 
         def card(i: int) -> dict[str, Any]:
             r = real[i]
             m = re.search(r"([\d.]+)\s*stars?\s*([\d,]+)?", r["stars"] or "", re.I)
-            return {"rank": i + 1, "name": r["name"], "box": r["box"], "stars_box": r["starBox"], "site_box": r["siteBox"], "side": r["side"],
+            return {"rank": i + 1, "name": r["name"], "cat": r.get("cat"), "href": r["href"], "url": r["url"], "box": r["box"], "stars_box": r["starBox"], "site_box": r["siteBox"], "side": r["side"],
                     "site": r["site"], "rating": float(m.group(1)) if m else None, "reviews": int((m.group(2) or "0").replace(",", "")) if m else None}
         others = [{"name": r["name"], "url": r["url"], "rank": i + 1} for i, r in enumerate(real[:14]) if i != found and r["url"]]
         return {"query": query, "keyword": keyword, "others": others, "where": where, "feed": feed, "search": data["search"], "height": sheet.height, "seen": len(real),
                 "rank": found + 1 if found is not None else None, "lead": card(found) if found is not None else None,
-                "top": [card(i) for i in range(min(3, len(real))) if i != found], "sites": sum(1 for r in real[:10] if r["site"]), "of": min(10, len(real))}
+                "top": [card(i) for i in range(min(3, len(real))) if i != found], "first": [card(i) for i in range(min(5, len(real))) if i != found][:4], "sites": sum(1 for r in real[:10] if r["site"]), "of": min(10, len(real))}
     except Exception as exc:                       # noqa: BLE001 - the video goes on without this scene
         log.warning("maps screen failed", extra={"data": {"name": b.name, "error": str(exc)[:200]}})
         return None
