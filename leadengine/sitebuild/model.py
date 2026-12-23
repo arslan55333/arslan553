@@ -158,7 +158,7 @@ def pick_services(facts: Any, pack: dict[str, Any], categories: list[str]) -> tu
     guessed = len(chosen) + len(own) < 3
     rest = [s for s in base if s not in chosen]
     if not base:
-        own = [(c, "check-circle", f"{c} for homes and businesses in {facts.city or 'your area'}.", []) for c in (facts.services_hint or [facts.category])[:6]]
+        own = [(c, "check-circle", f"{c} in {facts.city or 'your area'}. Call or write, and we'll tell you what's possible and what it costs.", []) for c in (facts.services_hint or [facts.category])[:6]]
         guessed = True
     items = (chosen + own + rest)[:8] if base else own
     return [{"name": n, "icon": i, "text": t, "items": list(x)} for n, i, t, x in items], guessed
@@ -326,7 +326,8 @@ def page_model(b: Any, facts: Any, copy: Any | None = None, study: dict[str, Any
     # places read well as "Your auto repair shop in Katy", people as "A plumber in Katy"
     words = {"city": city, "name": facts.name, "category": category[:1].upper() + category[1:]}
     if not text["about"]:
-        bits = [f"{facts.name} is a {category} in {city}{', ' + facts.state if facts.state else ''}."]
+        word = category if category[:3].isupper() else category[:1].lower() + category[1:]
+        bits = [f"{facts.name} is {'an' if word[:1].lower() in 'aeio' or word.startswith(('MOT', 'HVAC')) else 'a'} {word} in {city}{', ' + facts.state if facts.state else ''}."]
         if facts.founded_year:
             bits.append(f"In business since {facts.founded_year}.")
         if facts.rating and facts.review_count:

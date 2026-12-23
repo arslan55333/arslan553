@@ -3,7 +3,7 @@
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const local = tz => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone: tz || undefined, weekday: 'long', hour: 'numeric', minute: 'numeric', hourCycle: 'h23'}).formatToParts(new Date()).map(x => [x.type, x.value])); return {day: DAYS.indexOf(p.weekday), min: +p.hour * 60 + +p.minute}; };
   const uk = /^en-GB/.test(document.documentElement.lang);
-  const say = x => { x %= 1440; const h = Math.floor(x / 60), q = x % 60; return uk ? String(h).padStart(2, '0') + ':' + String(q).padStart(2, '0') : (h % 12 || 12) + (q ? ':' + String(q).padStart(2, '0') : '') + (h < 12 ? '\u00a0AM' : '\u00a0PM'); };
+  const say = x => { x %= 1440; const h = Math.floor(x / 60), q = x % 60; return (h % 12 || 12) + (q ? ':' + String(q).padStart(2, '0') : '') + '\u00a0' + (h < 12 ? (uk ? 'am' : 'AM') : uk ? 'pm' : 'PM'); };
   const safe = f => { try { f(); } catch (e) { /* the page works without it */ } };
 
   // open now, in the business's own time zone
@@ -23,7 +23,7 @@
     const open = i => week.length ? week[(di + i) % 7] : ((di + i) % 7 === 6 ? [] : [[480, 1080]]), pick = {day: '', time: ''};
     const slots = i => { const out = []; for (const [a, z] of open(i)) for (let s = Math.max(Math.ceil(a / 120) * 120, 360); s + 120 <= Math.min(z, 1320); s += 120) if (i > 0 || s >= now + 60) out.push([s, s + 120]); return out; };
     const chip = (box, label, name, on) => { const l = document.createElement('label'), r = document.createElement('input'); r.type = 'radio'; r.name = f.id + name; r.value = label; l.append(r, Object.assign(document.createElement('span'), {textContent: label})); r.addEventListener('change', on); box.append(l); return r; };
-    const show = i => { times.textContent = ''; slots(i).slice(0, 6).forEach(([a, z], k) => { const r = chip(times, `${say(a).replace(/\u00a0[AP]M/, '')} to ${say(z)}`, 't', () => { pick.time = r.value; }); if (!k) { r.checked = true; pick.time = r.value; } }); };
+    const show = i => { times.textContent = ''; slots(i).slice(0, 6).forEach(([a, z], k) => { const r = chip(times, `${say(a).replace(/\u00a0[AP]M/i, '')} to ${say(z)}`, 't', () => { pick.time = r.value; }); if (!k) { r.checked = true; pick.time = r.value; } }); };
     let n = 0; for (let i = 0; i < 10 && n < 4; i++) { if (!slots(i).length) continue; const d = new Date(t0.getTime() + i * 864e5), label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : DAYS[(di + i) % 7].slice(0, 3) + ' ' + d.getDate(); const r = chip(days, label, 'd', () => { pick.day = label; show(i); }); if (!n++) { r.checked = true; pick.day = label; show(i); } }
     if (!n) { $('fieldset', f).forEach(x => x.hidden = true); }
     one('.next', f).addEventListener('click', () => { one('.picked', f).textContent = n ? `${pick.day}, ${pick.time}` : 'Your details'; b1.hidden = true; b2.hidden = false; one('input', b2).focus({preventScroll: true}); });

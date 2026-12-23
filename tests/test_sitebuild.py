@@ -237,3 +237,26 @@ def test_an_old_config_file_still_gets_the_new_designs():
 
     assert saved_style("pro") is None and saved_style("rotate") is None and saved_style("auto") is None and saved_style(None) is None
     assert saved_style("truck") == "truck" and saved_style("classic-pro") == "pro"
+
+
+def test_every_full_look_also_works_without_prices_reviews_hours_or_photos(tmp_path):
+    """Live-like bug, 23 Dec 2026: "Price list" crashed without a price guide and "Word of mouth" without reviews."""
+    from leadengine.db.models import Business
+    from leadengine.preview.content import gather_facts, template_copy
+    from leadengine.sitebuild import site as full
+    from leadengine.sitebuild import stock
+    from leadengine.sitebuild.model import page_model
+
+    bare = Business(id=5, name="Woodside Pet Grooming", categories=["Pet groomer"], phone="(512) 555-0142", city="Austin", state="TX", country="US")
+    garage = Business(id=6, name="Bridge Garage", categories=["Auto repair shop"], phone="+44 1782 555 014", city="Stoke-on-Trent", country="GB", rating=4.7, review_count=203, hours={"Monday": "8 AM - 5:30 PM"})
+    for b in (bare, garage):
+        facts = gather_facts(b, {}, keyword=None)
+        for key in full.LOOKS:
+            m = page_model(b, facts, template_copy(facts), None, [])
+            full.extend(m, b, photos=[], all_reviews=[])
+            folder = tmp_path / f"{b.id}{key}"
+            pages = full.render(m, key, folder, {"name": "Aun SEO", "url": "", "email": ""})
+            html = (folder / "index.html").read_text(encoding="utf-8")
+            assert pages[0]["path"] == "index.html" and b.phone.replace("+44 ", "0") in html and "None" not in html.replace("text-decoration:none", "")
+            assert "Usually costs" not in html and "What moves the price" not in html and "and we're open" not in html
+    assert stock.ids("pet groomer", what="Pet groomer in Austin") == ([], []) and stock.ids("handyman")[0] and stock.ids("plumber")[0]      # no wall of tools for a pet groomer

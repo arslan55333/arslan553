@@ -31,7 +31,7 @@
 {% if m.sms and not (m.rating and m.reviews_n) %}<li><b>Call or text</b><span>whatever is easier for you</span></li>{% endif %}{% if not m.hours %}<li><b>Free to ask</b><span>call, or send a photo of it</span></li>{% endif %}</ul>{% endmacro %}
 
 {# ── what's going on? the likely cause, the usual price and what to do until someone is there ── #}
-{% macro signs(m) %}{% if m.symptoms %}<section id="signs" class="signs"><div class="wrap"><h2>What's going on?</h2><p class="lead">Pick what you see. You get what it usually is, what it usually costs, and what to do right now.</p>
+{% macro signs(m) %}{% if m.symptoms %}<section id="signs" class="signs"><div class="wrap"><h2>What's going on?</h2><p class="lead">Pick what you see. You get what it usually is{{ ', what it usually costs,' if m.guide }} and what to do right now.</p>
 <div data-picker class="triage"><div class="picks">{% for s in m.symptoms %}<button type="button" data-pick="{{ loop.index }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ s.q }}</button>{% endfor %}</div>
 <div class="answers">{% for s in m.symptoms %}{% set sv = m.services|selectattr('name', 'equalto', s.svc)|first %}<div data-answer="{{ loop.index }}" {{ 'hidden' if not loop.first }}>
 <h3>{{ s.svc }}</h3><p>{{ sv.text if sv }}</p><dl>{% if sv and sv.rows %}<div><dt>Usually costs</dt><dd>{{ range(sv.rows[0]) }}<small>{{ sv.rows[0].job }}{{ ', ' ~ sv.rows[0].per if sv.rows[0].per }}</small></dd></div>{% endif %}
@@ -39,7 +39,7 @@
 <div class="go">{{ call(m, 'Call about this') }}{% if sv %}<a class="btn alt" href="{{ root }}services/{{ sv.slug }}.html">More about it</a>{% endif %}</div></div>{% endfor %}</div></div></div></section>{% endif %}{% endmacro %}
 
 {% macro services(m, title=None) %}<section id="services" class="services"><div class="wrap"><h2>{{ title or 'What we do in ' ~ m.city }}</h2>
-<div class="svc"><div class="svcpic">{% for s in m.services %}{% if s.photo and loop.index <= 6 %}<figure data-show="{{ loop.index }}" {{ 'hidden' if not loop.first }}>{{ pic(s.photo) }}</figure>{% endif %}{% endfor %}</div>
+<div class="svc{{ ' nopic' if not m.services|selectattr('photo')|list }}"><div class="svcpic">{% for s in m.services %}{% if s.photo and loop.index <= 6 %}<figure data-show="{{ loop.index }}" {{ 'hidden' if not loop.first }}>{{ pic(s.photo) }}</figure>{% endif %}{% endfor %}</div>
 <ul>{% for s in m.services %}<li><a href="{{ root }}services/{{ s.slug }}.html" data-swap="{{ loop.index }}">{% if s.photo %}<span class="thumb">{{ pic(s.photo) }}</span>{% endif %}<span class="st"><strong>{{ s.name }}</strong><span>{{ s.text }}</span></span>{% if s.low %}<em>from {{ money(s.low) }}</em>{% endif %}</a></li>{% endfor %}</ul></div></div></section>{% endmacro %}
 
 {% macro price_rows(rows) %}<ul class="prows">{% for r in rows %}<li><span class="job">{{ r.job }}{% if r.per %}<small>{{ r.per }}</small>{% endif %}</span><span class="bar" aria-hidden="true"><i style="left:{{ r.x }}%;width:{{ r.w }}%"></i></span><b>{{ range(r) }}</b></li>{% endfor %}</ul>{% endmacro %}
@@ -47,7 +47,7 @@
 {% macro prices(m) %}{% if m.guide %}<section id="prices" class="prices"><div class="wrap"><div class="phead"><h2>What it usually costs</h2><p class="lead">Nobody likes to call without knowing. These are normal ranges, so you can plan.</p></div>
 {{ price_rows(m.guide.rows) }}<div class="moves"><h3>What moves the price</h3><ul>{% for x in m.guide.moves %}<li>{{ x }}</li>{% endfor %}</ul><div class="go">{{ call(m, 'Ask for your price') }}{{ text_us(m) }}</div></div>{{ price_note(m) }}</div></section>{% endif %}{% endmacro %}
 
-{% macro booksec(m) %}<section class="booksec"><div class="wrap"><div><h2>Know what you need?</h2><p class="lead">Pick a day and a time that suits you. We call back to confirm it, and you hear the price before we start.</p><h3 class="mv">What moves the price</h3><ul class="moveline">{% for x in m.guide.moves %}<li>{{ x }}</li>{% endfor %}</ul></div>{{ booking(m) }}</div></section>{% endmacro %}
+{% macro booksec(m) %}<section class="booksec"><div class="wrap"><div><h2>Know what you need?</h2><p class="lead">Pick a day and a time that suits you. We call back to confirm it, and you hear the price before we start.</p>{% if m.guide %}<h3 class="mv">What moves the price</h3><ul class="moveline">{% for x in m.guide.moves %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}</div>{{ booking(m) }}</div></section>{% endmacro %}
 
 {% macro one_review(r, cls='') %}<figure class="rev {{ cls }}"><blockquote>{{ r.text }}</blockquote><figcaption>{{ P.stars(r.rating or 5) }}<b>{{ r.author or 'Google user' }}</b>{% if r.when or r.date %}<span>{{ r.when or r.date }}</span>{% endif %}</figcaption></figure>{% endmacro %}
 {% macro reviews(m, title=None) %}{% if m.reviews %}<section id="reviews" class="reviews"><div class="wrap"><div class="rhead"><h2>{{ title or 'What people in ' ~ m.city ~ ' say' }}</h2>{{ P.google_line(m) }}</div>
@@ -62,7 +62,7 @@
 
 {# ── do you come to me? ── #}
 {% macro check(m) %}{% if m.cover.codes %}<form class="check" data-check data-codes='{{ m.cover.codes|tojson }}' data-unit="{{ m.cover.unit }}" data-reach="{{ m.cover.reach }}" data-city="{{ m.city }}" data-phone="{{ m.phone or '' }}"><label for="zip">Do you come to me?</label><div><input id="zip" name="zip" placeholder="{{ 'ZIP code or town' if m.country == 'US' else 'Postcode or town' }}" autocomplete="postal-code"><button class="btn" type="submit">Check</button></div><p class="answer" role="status" aria-live="polite"></p></form>{% endif %}{% endmacro %}
-{% macro areas(m, title=None) %}<section id="areas" class="areas"><div class="wrap"><div class="atext"><h2>{{ title or m.city ~ ' and the towns around it' }}</h2>{{ check(m) }}
+{% macro areas(m, title=None) %}<section id="areas" class="areas"><div class="wrap"><div class="atext"><h2>{{ title or (m.city ~ ' and the towns around it' if m.towns|length > 1 else 'We work in ' ~ m.city) }}</h2>{{ check(m) }}
 <ul class="townlinks">{% for t in m.towns %}<li>{% if t.home %}<a href="{{ home }}">{{ t.name }}</a>{% else %}<a href="{{ root }}areas/{{ t.slug }}.html">{{ t.name }}</a>{% endif %}{% if t.d and not t.home %}<span>{{ t.d }} {{ 'mile' if t.d == 1 and m.cover.unit == 'miles' else m.cover.unit }}</span>{% endif %}</li>{% endfor %}</ul></div>
 <div class="amap">{{ P.towns(m) }}{{ P.gmap(m) }}</div></div></section>{% endmacro %}
 

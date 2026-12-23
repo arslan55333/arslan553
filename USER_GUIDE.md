@@ -5,22 +5,25 @@ Har step ke neeche Roman Urdu mein short explanation bhi hai.
 
 ---
 
-## 0. Round 6 (Dec 2026) — Simple mode + new tools: how to test (test kaise karein)
+## 0. Newest (23 Dec 2026): full check, full website, long video, Citation Builder
 
-Everything new is on the branch **`claude/leadengine-10x`**. Your old version is untouched on the main branch.
-*Naya kaam alag branch par hai — purana tool bilkul waisa hi hai.*
+| # | Where | Do this | You should see |
+|---|---|---|---|
+| 1 | My leads → open a lead | **Full check → Start** (about 1 minute) | A card “Full check”: how many things were looked at, how many need work, the five biggest, and all of them in groups (Google listing, other places on the web, SEO basics, website, phone, speed, under the hood). Every point says what was found, why it matters and how to fix it |
+| 2 | Same page | **Website design → Make it** (about 30 seconds) | A whole website: home page, a page for every service, a page for the towns around. Booking box, usual prices (US), “Do you come to me?”, reviews |
+| 3 | Same page | **Website design → Choose design** | 13 designs with pictures. The first five are the new full websites |
+| 4 | Same page | **Video → Long** (first time 8 to 12 minutes on a laptop, the check and the website are made first) | A 2 to 3 minute video with a voice: Google Maps, the listing, Yelp / Facebook / BBB, their website with circles on every problem, the whole list, then the new website |
+| 5 | Same page | **Video → Short** | About 90 seconds, for cold emails |
+| 6 | Same page | **Open** next to the video | The page the owner gets: video with chapters, the whole list under it, how to fix each point |
+| 7 | Left menu → **📇 Citation Builder** | Type a lead's name, press **Start** | A plan: where they are listed, where not, what is wrong there, in the order of importance |
+| 8 | Chrome | Install the form filler (section 2f) and open one directory from the plan | The form is filled in green; what is left for you is orange |
+| 9 | Citation Builder → the client | **Report for the client** | A clean page (print it as PDF) and a CSV |
 
-**Get it (one time):** in the LeadEngine folder open a terminal and run
-`git fetch` then `git checkout claude/leadengine-10x`, then double-click **setup.bat** again
-(it now also installs ffmpeg, needed for the video audit). Start with **start.bat** as always.
-*Wapas purane par jana ho: `git checkout <purani branch ka naam>`.*
+> **Urdu:** Pehle ek hi lead par sab try karein (full check, website, video), phir Citation Builder ek client par.
 
-Faster now: every website gets a quick check, the slow full check (PageSpeed, screenshots) only runs for weak
-sites and advertisers, and leads appear in batches of 15. A free **PageSpeed key** (Settings → Keys) makes it faster still.
-Citations work for free too (Google in our own browser, a few seconds per search).
+---
 
-Paid helpers (SerpAPI, OpenAI, Perplexity, DataForSEO) stay **off** until you add a key. Nothing is sent
-until you turn sending on yourself.
+## 0b. Round 6: Simple mode + older tools, how to test
 
 ### Test checklist (har step ke baad screenshot bhej dein)
 
@@ -33,7 +36,7 @@ until you turn sending on yourself.
 | 5 | My leads | Press **Skip** (pick a reason) and **Maybe** on two cards | They leave “Best leads” and show under “Skipped / lost” and “Maybe later” |
 | 6 | A lead | Open a 🔥 card | 3 pictures: ① their Google ad → ② their website → ③ your free design; “seen in X of Y Google checks” |
 | 7 | A lead | Press **Contact now** | “Working on it…” then the email appears: no link, it asks “Want me to send you the link?” |
-| 8 | A lead | Press **🎬 Make a video audit** | After ~1 min a “▶ video audit” link and a moving picture (GIF): Google Maps → their website with the real problems circled → your free design (see 4b) |
+| 8 | A lead | Press **Video → Make it** | See section 4b |
 | 9 | Settings → **Manage mailboxes** | Add 1 mailbox (Google Workspace: use an *App password*), press **Test** | “sending works” + “reading replies works” (Test sends no email) |
 | 10 | Settings | Fill **Postal address**, **Main sending email**, **Your name** → Save | Emails page no longer shows those problems |
 | 11 | Emails | Tick “I'm ready…” → **Turn sending on** (only when you really want to send) | “Sending is ON”, limit per mailbox shown (starts ~10/day, goes up daily) |
@@ -412,29 +415,55 @@ not.
 
 **Key:** Firecrawl or SerpAPI, as for Citations.
 
-### 📇 Deep citation check + 🏦 Citation Bank (Phase 5)
+### 📇 Where is the business listed? (lead page → Citations)
 
-**Lead page → Citations → Deep citation check** (a few minutes):
-- 6 searches: the phone in 3 formats ((281) 555-0100, 281-555-0100, 281.555.0100), name + city, name + street,
-  and the street address (finds old listings with another name or phone at the same address). Up to 50 results
-  per search with Firecrawl (about 60 credits in total); without a key, free Google searches in your own browser.
-- Then up to 12 listing pages are **opened** and compared exactly: “Yahoo Local page shows phone (914) 227-0803,
-  not your Google number (646) 392-7164”, another ZIP (old address), or a page that no longer shows the business.
-  Sites that block us are read through Firecrawl (1 credit each) or stay “snippet only”.
-- **Duplicates:** “MapQuest has 2 listings for this business” (duplicates confuse Google).
-- **Must-haves:** sites that 2+ competitors in the same town + niche use and this lead lacks (from the Citation
-  Bank), with the submit link when we know it.
+- 4 to 5 free Google searches in the tool's own browser (**Look on every directory**: about 10). No key needed.
+  When Google asks “are you a robot?”, the tool stops, tells you, and never works around it. Try again after an hour, or
+  it uses your Firecrawl / SerpAPI key if you have one.
+- It opens the listings it finds and compares them with Google: another phone, another address, two pages on one site.
+- “Not found” is only said for a directory that was really searched.
+- With **Look on every directory** it also looks where the three businesses above are listed.
 
-**More tools → 🏦 Citation Bank:** every listing site the tool has seen — national directories once, local ones per
-town and niche: directories, chambers, “best of” lists, add-your-business pages, .gov lists, free profiles. It shows
-how many businesses and competitors were seen on each site, an example and a submit link. Filter it, export it
-(**CSV**), use it for client projects and your own sites. **Find local listing sites in a town** runs 6 searches for one
-town + niche (live: Katy TX plumbers → 22 sources like Katy Magazine's plumber directory, katy.com/business,
-The Katy News directory, the Katy Area Chamber). **Fill from saved checks** adds older citation checks.
+**More tools → 🏦 Citation Bank:** every listing site the tool has seen, per town and trade, with CSV.
+**Find local listing sites in a town** finds the chamber of commerce, “best of” lists and local magazines.
 
-> **Urdu:** Deep check har listing ka page khol kar phone / address milata hai — purana phone ya purana address
-> foran nazar aata hai. Citation Bank har scan ke saath barhta hai: kis town mein kahan listing banti hai, sab ek
-> jagah, CSV mein bhi. Citation Builder (forms khud bharna) aap ki OK ke baad banega.
+---
+
+## 2f. 📇 Citation Builder: put a client on the directories
+
+**What it does:** it makes a plan for one business, fills the forms for you, keeps the list of what is sent and what is
+online, checks it again by itself, and makes a report for the client.
+**What you do yourself:** press Send, solve the “I am not a robot” check, click the link in the confirmation mail, take the
+phone call. No honest tool can do that part. Count 2 to 5 minutes per directory.
+
+**1. Start.** Left menu → **📇 Citation Builder** → type the lead's name, or add a business by hand → **Start**. It searches
+the web for a minute and shows the plan: 20 to 45 places for the country and the trade (US, UK, Canada, Australia, Germany).
+The order: maps first, then the big directories, then the ones for the trade, then local ones. Each row says if it is free.
+
+**2. Fill in the details once.** Name, phone and address exactly as on Google. Use **one mailbox per client** (for example
+listings-katy@youragency.com), because all confirmation mails go there. Tick “The owner agreed” only when he did.
+
+**3. Install the form filler in Chrome (one time, 1 minute).**
+1. Chrome → type `chrome://extensions` in the address bar → Enter.
+2. Top right: switch on **Developer mode**.
+3. **Load unpacked** → choose the folder **browser-filler** inside the LeadEngine folder.
+4. Click the puzzle icon at the top right of Chrome and pin **LeadEngine form filler**.
+
+**4. Work through the plan.** Press **Open** on a row. The directory opens. Click the LeadEngine icon → **Fill this page**.
+Green = filled, orange = you have to do it. Look it over, press the site's own Send button, then **I sent it** in the
+filler. **Next site** opens the next one. The filler never presses Send, never types a password and never touches a robot check.
+
+**5. After a few days.** The tool checks the plan again every week by itself (or press **Check again**). Rows change from
+“Sent” to “Online” with the link. Something wrong on a listing (old phone, old address) goes to “Fix”.
+
+**6. Report.** **Report for the client** → print as PDF, or CSV with links and logins (no passwords are kept).
+
+*Every directory gets its own text about the business, built from the details you typed, so the same text is not copied 40 times.*
+
+> **Urdu:** Tool form khud bhar deta hai, lekin Send, captcha aur email / phone verification aap ne khud karni hai. Har
+> client ke liye alag email rakhein. Pehle Google, Apple, Bing, Yelp, Facebook, BBB karein, baqi baad mein.
+
+---
 
 ## 3. Look at the leads (dashboard)
 
@@ -611,7 +640,8 @@ Open any lead. Click **★ Full audit** at the top to run every check at once, o
   - which listings show a **different phone or address** than Google.
 - **Example (real test):** Royal Waste's Google address is 168-46 Douglas Ave (11433), but Yelp and the Chamber of
   Commerce still show the old 187-40 Hollis Ave (11423).
-- **Key:** Firecrawl (~4 credits) or SerpAPI (2 credits). Apple Maps and Bing are listed as "check by hand".
+- **Key:** none (free searches in the tool's own browser). Apple Maps, Bing and a few others are listed as “check by hand”.
+- To fix and build them: section 2f, Citation Builder.
 
 ### Full site audit (Ahrefs-style)
 - **What it does:**
@@ -673,67 +703,61 @@ See section 4: eight designs, built from the lead's own listing and from what th
 
 Porkbun (free API key + secret, ⚙ Settings) is optional: it only tells you if a dropped domain can be bought.
 
-## 4. 🎨 Website design for a lead (Phase 8)
+## 4. 🎨 Website design for a lead (full website)
 
-Open a lead. The bar at the top (it stays there while you scroll) has everything you can make:
-**Website design**, **Video**, **Personal page**.
+Open a lead. The four boxes at the top make everything: **Full check**, **Website design**, **Video**, **Personal page**.
 
-- **Make it** builds the page. The tool picks a design that suits the business and is different from the last leads.
-- **Choose design** shows all eight as pictures. Click one and the page is made in it:
-  Work order, Van livery, Neighbor, House plan, Shop sign, Calm, Day and night, Door hanger.
-- **Open** shows the finished page.
+- **Make it** builds the website in about 30 seconds. The tool picks a design that suits the business and is different from the last leads.
+- **Choose design** shows all of them as pictures. The first five are full websites: **On the job**, **Daylight**, **Price list**,
+  **Day and night** (for businesses that are open around the clock), **Word of mouth** (the headline is a real review).
+  The eight one-page designs from before are still there.
 
-**What happens before it builds (all free, about 20-40 seconds):**
-1. It opens the lead's Google listing and reads opening hours, photos, stars and reviews.
-2. It opens the homepages of the top 5 businesses nearby in the same trade and notes what they show
-   (24/7, financing, reviews, coupons, online booking ...). You see the table on the lead page:
-   "What the top 5 businesses show on their homepage".
-3. If the lead has a website, it reads that too (logo, colors, license number, "since 2000", offers).
+**What is in it**
+- The first screen: headline, call button, text button, and a **booking box** (pick the job, a day, a time from their opening hours).
+- **What's going on?** The customer picks the problem and gets the likely cause, the usual price and what to do right now.
+- **Prices**: usual US ranges from HomeGuide, with the source. Other countries: no prices, because we have no source we trust.
+- **Do you come to me?** Type a ZIP code or a town and get an answer.
+- **Reviews**: the real ones from Google, and what people mention, counted.
+- **A page of its own for every service and for the towns around**, each with its own title, text and data for Google.
+- On a phone, Call, Text and Book stay on the screen.
 
-**What is on the page (12 to 15 sections):** headline with the phone number, facts strip, "what's wrong?" picker,
-services, photos, how it works, reviews, about, towns on a map, opening hours, tips, questions, request form, footer.
-There are written texts for 16 trades. Other trades get a general version with the services from their listing.
+**Pictures:** first the good photos from their Google listing and their own website. When there are not enough, free stand-ins that
+fit the trade. The owner sees in the notes which ones are stand-ins.
 
-**Only true things:** license, "since", offers, stars and reviews appear only when the listing or their website shows
-them. The yellow button "Why this page looks like this" tells the owner what we compared and what to confirm.
-A business without a single review gets a button **Write the first review** instead of an empty review section.
+**Why these parts:** we counted 50 real plumber homepages. 6 show a price, 1 lets you pick a time, none checks the ZIP code
+(docs/research-plumber-homepages.md). The yellow button **Notes for you** on the page tells the owner what the businesses above him don't have.
 
-**UK, Canada, Australia:** the page uses local words (taps, stopcock, cooker), local phone numbers (0161 524 1503)
-and the towns around the business. German pages are still in English.
+**Only true things:** licence, “since”, offers, stars and reviews appear only when Google or their website shows them.
 
-**AI text (optional):** off by default. With an AI key in Settings → Keys, "Choose design" shows a tick box
-"Let AI rewrite the text for this business".
+**AI text (optional):** off by default. With an AI key in Settings → Keys you can let AI rewrite the text.
 
-> **Urdu:** Har lead ka page alag design mein banta hai. Page par license, saal, offers aur reviews sirf tab aate hain
-> jab wo sach mein un ki listing ya website par hon.
+> **Urdu:** Website demo hai: booking form kuch bhejta nahi, sirf dikhata hai. Client han kare to photos, prices aur services asli dalni hain.
 
 ---
 
-## 4b. 🎬 Video that looks like a person recorded it (Phase 8)
+## 4b. 🎬 Video: the full check, told by a person
 
-Press **Video → Make it**. It takes about 2-4 minutes and gives a 60-110 second video with a voice:
+Press **Video → Long** (2 to 3 minutes) or **Short** (about 90 seconds). The first time the tool makes the full check and the
+website too, so give it 8 to 12 minutes on a laptop. After that the same video takes 3 to 5 minutes.
 
-1. The real Google Maps search a customer would do ("plumber in Katy, TX"), typed letter by letter.
-2. The list scrolls to the lead ("You're here, at number 15"), or says honestly that it isn't in the results.
-3. The first business in the list, with real review numbers next to the lead's.
-4. The lead's own listing: stars, no website button, "Claim this business", a street photo instead of their work.
-5. The websites at the top, and how many of the five show reviews, financing, online booking and so on.
-6. Their own website with the real problems circled by hand (when they have one).
-7. The new design on a computer and on a phone. Then "just reply to my email".
+**The story:** the real Google Maps search → where they stand and who is first → their listing (photos, category, hours, reviews,
+“Claim this business”) → Yelp, Facebook, BBB and the others: found or not, same address or not → their website, scrolled, with a red
+circle on every problem → the same page on a phone → loading on a slow phone next to a competitor → the blue line in Google and a
+better one → a table with the three above → **the whole check list** → the new website.
 
-If the lead has no page yet, the tool makes the page first. The video says nothing that wasn't looked up.
-Under the video on the lead page you see what it points at ("number 7 in the search, no FAQ on the homepage ..."). If
-nothing was wrong, the video says the site is in good shape and the lead page tells you this may not be the right lead.
+It says nothing that wasn't looked up. A business without a website gets the Google part, the directories, the table and the new website.
 
-**Settings → Video settings:**
-- **Voice:** listen to the samples and pick one. It is free and runs on your computer (one download, 120-350 MB).
-- **Your face in the corner:** a picture, or a 5-9 second clip of you looking at the screen.
-- **Your own intro:** a 5-10 second clip that plays first.
+**Long or short?** People who send such videos for a living say 60 to 120 seconds with a few clear problems works best in a cold email.
+Send the short one first. The long one is for people who answered, or for the page under the video.
+
+**The page under the video** has chapters (“number 14 on Maps”, “no page for water heaters”) to jump to, the whole list, and how to fix each point.
+
+**Settings → Video settings:** voice (free, runs on your computer), your face in the corner, your own intro, long or short as standard.
 
 You also get **thumb.gif**, a moving picture with a play button. Open **Email code for this video** on the lead page
 and paste it into an HTML email (for example in MailWizz).
 
-> **Urdu:** Pehli dafa awaz download hogi, is liye pehli video mein thora waqt zyada lagega.
+> **Urdu:** Pehli dafa awaz download hogi. Cold email mein chhoti video bhejein, jawab aane par lambi.
 
 ---
 

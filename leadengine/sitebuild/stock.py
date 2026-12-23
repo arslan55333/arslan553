@@ -7,6 +7,7 @@ to ``data/stock`` and marked in the owner's notes as stand-ins. Every id was loo
 from __future__ import annotations
 
 import asyncio
+import re
 from pathlib import Path
 from typing import Any
 
@@ -53,8 +54,14 @@ ANY = ("1426927308491-6380b6a9936f 1572120360610-d971b9d7767c 1570129477492-45c0
 NIGHT = "1568605114967-8130f3a36994 1600585154340-be6161a56a0c 1513584684374-8bab748fbf90"
 
 
-def ids(niche: str, seed: int = 0, night: bool = False) -> tuple[list[str], list[str]]:
-    """(pictures for the top, other pictures); two leads of one trade start with different ones."""
+# trades that work with their hands around a house: a wall of tools fits them, but not a pet groomer or a dentist
+HANDS = re.compile(r"contractor|handym|locksmith|\bfenc|concrete|mason|brick|floor|carpent|cabinet|window|\bdoors?\b|glazi|\bglass\b|\btil(e|ing)|drywall|insulat|gutter|siding|\bdeck|\bpool|septic|excavat|solar|appliance|weld|construct|build(er|ing)|restor|chimney|pressure wash|paving|demoli|install|repair|mainten|\btools?\b|drain|heating|boiler|joiner|plaster|scaffold|garage", re.I)
+
+
+def ids(niche: str, seed: int = 0, night: bool = False, what: str = "") -> tuple[list[str], list[str]]:
+    """(pictures for the top, other pictures); two leads of one trade start with different ones. Nothing for a business we have no fitting picture for."""
+    if niche not in S and not HANDS.search(f"{niche} {what}"):
+        return [], []
     top, more = (x.split() for x in S.get(niche, ANY))
     if night and niche in ("plumber", "hvac", "electrician", "roofing", "water damage", "garage door"):
         top = NIGHT.split()
@@ -82,9 +89,9 @@ async def get(http, folder: Path, photo: str, w: int = 1800) -> Path | None:
         return None
 
 
-async def fill(http, folder: Path, niche: str, seed: int, need_top: bool, need_more: int, night: bool = False) -> list[dict[str, Any]]:
+async def fill(http, folder: Path, niche: str, seed: int, need_top: bool, need_more: int, night: bool = False, what: str = "") -> list[dict[str, Any]]:
     """Stand-ins for what is missing: one wide picture for the top and/or a few others."""
-    top, more = ids(niche, seed, night)
-    want = ([(top[0], True)] if need_top else []) + [(x, False) for x in (more + top[1:])[:need_more]]
+    top, more = ids(niche, seed, night, what)
+    want = ([(top[0], True)] if need_top and top else []) + [(x, False) for x in (more + top[1:])[:need_more]]
     files = await asyncio.gather(*(get(http, folder, i, 1800 if big else 1100) for i, big in want))
     return [{"file": f, "alt": P.get(i, ("", ""))[0], "top": big, "tall": P.get(i, ("", "l"))[1] == "p"} for (i, big), f in zip(want, files, strict=True) if f]

@@ -84,7 +84,7 @@ async def gather(asset, http, site: Path, folder: Path, *, niche: str, seed: int
         if p not in keep:
             (site / p["src"]).unlink(missing_ok=True)
     missing = max(0, 5 - len(keep) + (1 if top else 0))
-    extra = await stock.fill(http, folder, niche, seed, top is None, missing, night)
+    extra = await stock.fill(http, folder, niche, seed, top is None, missing, night, what)
     out = list(keep)
     for i, e in enumerate(extra):
         name = f"stock{i + 1}.jpg"
