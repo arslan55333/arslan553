@@ -281,22 +281,22 @@ def test_retired_api_version_stops_firecrawl_for_the_run(make_http):
     assert a is None and b is None and not enabled and len(calls) == 1
 
 
-def test_citation_audit_through_firecrawl_v2(make_http):
-    from leadengine.enrich.citations import audit_citations
+def test_citation_check_through_firecrawl_v2(make_http):
+    from leadengine.citations import finder
 
     calls = []
     results = [("https://www.yelp.com/biz/acme-plumbing-dallas", "Acme Plumbing - Dallas - Yelp",
                 "Acme Plumbing, 100 Main St, Dallas, TX 75201 (214) 555-0100"),
                ("https://www.bbb.org/us/tx/dallas/profile/plumber/acme", "Acme Plumbing | BBB",
                 "Phone: (214) 555-0199 100 Main St Dallas TX 75201")]
-    biz = SimpleNamespace(name="Acme Plumbing", phone="(214) 555-0100", address="100 Main St, Dallas, TX 75201",
-                          city="Dallas", state="TX", domain="acme-plumb.com")
+    biz = finder.facts(SimpleNamespace(name="Acme Plumbing", phone="(214) 555-0100", address="100 Main St, Dallas, TX 75201",
+                                       city="Dallas", state="TX", domain="acme-plumb.com", categories=["Plumber"], country="US"), places=["dallas"])
 
     async def go():
         async with make_http(fc_handler(calls, results=results)) as http:
-            return await audit_citations(biz, firecrawl=Firecrawl("fc-test", http, mode="fallback"))
+            return await finder.find(finder.Api(firecrawl=Firecrawl("fc-test", http, mode="fallback")), biz)
     out = asyncio.run(go())
     sites = {x["site"]: x for x in out["listings"]}
-    assert [c[0] for c in calls] == ["/v2/search", "/v2/search"]          # phone + name
+    assert {c[0] for c in calls} == {"/v2/search"} and len(calls) == out["queries"] == 4
     assert out["source"] == "firecrawl" and sites["Yelp"]["phone_ok"]
     assert sites["BBB"]["phone_ok"] is False and "(214) 555-0199" in sites["BBB"]["issues"][0]

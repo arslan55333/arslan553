@@ -194,7 +194,7 @@ def card(ld: list[Any], name: str) -> dict[str, str]:
 def judge(row: dict[str, Any], biz: dict[str, Any], page: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """Is this result really the business? If so: what it shows there, and what differs from Google."""
     cc, page = biz["cc"], page or {}
-    text = " ".join([row.get("title", ""), row.get("text", "")])
+    text = " | ".join([row.get("title", ""), row.get("text", "")])
     c = card(page.get("ld") or [], biz["name"])
     body = page.get("text") or ""
     mine = biz["phone"]
@@ -302,7 +302,7 @@ async def find(engine: Any, biz: dict[str, Any], *, deep: bool = False, say: Cal
         d = directories.at(h, biz["cc"])
         first = judge(r, biz)
         if d is None:
-            if first and first.get("sure") == "phone" and h not in others:
+            if first and h not in others:                             # not a known directory: any page that shows them (a chamber, a magazine)
                 others[h] = {"url": r["url"], "site": h, "snippet": r["text"][:200], "row": r}
             continue
         fits = first is not None or nap.name_fits(biz["name"], r["title"]) and not nap.other_name(biz["name"], r["title"])

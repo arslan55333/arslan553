@@ -23,7 +23,7 @@ from leadengine.db.repo import Repository
 FILLER_DIR = Path(__file__).resolve().parents[2] / "browser-filler"
 FORM = [("name", "Business name", "Exactly as on the Google profile, without extra keywords"), ("phone", "Phone", "The number on the Google profile"), ("address1", "Street and number", "Leave it empty if the business hides its address on Google"), ("address2", "Suite, unit", ""),
         ("city", "Town", ""), ("state", "State / region", ""), ("zip", "ZIP / postcode", ""), ("website", "Website", ""), ("email", "Email for the accounts", "One mailbox per client, for example listings-katy@youragency.com. All confirmation mails arrive there"), ("contact", "Contact person", ""),
-        ("category", "Main category", ""), ("categories", "More categories", "With commas"), ("services", "Services", "With commas"), ("towns", "Towns they work in", "With commas"), ("hours", "Opening hours", ""), ("since", "In business since", "Year, only if you know it"), ("licence", "Licence number", ""),
+        ("category", "Main category", ""), ("categories", "More categories", "With commas"), ("services", "Services", "With commas"), ("towns", "Towns they work in", "With commas"), ("hours", "Opening hours", ""), ("since", "In business since", "Year, only if you know it"), ("licence", "Licence number", ""), ("reg", "Company number", "Only where a site asks: ABN in Australia, Companies House number in the UK"),
         ("payment", "Ways to pay", "For example: cash, card, check"), ("facebook", "Facebook link", ""), ("instagram", "Instagram link", ""), ("youtube", "YouTube link", ""), ("linkedin", "LinkedIn link", "")]
 
 

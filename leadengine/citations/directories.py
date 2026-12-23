@@ -52,7 +52,7 @@ DIRECTORIES: tuple[Directory, ...] = (
     D("dataaxle", "Data Axle", "data-axle.com", "US CA", "data", 2, "https://local-listings.data-axle.com/search", "check", hidden=True, note="A data company: other directories copy from it. Look the business up first and correct it."),
     D("mapquest", "MapQuest", "mapquest.com", "US CA", "map", 2, "https://listings.mapquest.com/pl/mapquest-claims", "check", page=r"/(us|ca)/[a-z-]+/[a-z0-9-]+-\d+", note="Claiming goes through Yext and costs money. The free way: get Yelp and Foursquare right, MapQuest shows their data."),
     # ── social profiles ──
-    D("facebook", "Facebook page", "facebook.com", ALL, "social", 1, "https://www.facebook.com/pages/create", page=r"^/(?!groups/|events/|watch|marketplace|reel|hashtag|share|story)[^/]", note="Fill in address, hours and the button to call."),
+    D("facebook", "Facebook page", "facebook.com", ALL, "social", 1, "https://www.facebook.com/pages/create", page=r"^/(?!groups/|events/|watch|marketplace|reel|hashtag|share|story|fb-answers|help|login|public|permalink|photo|media|ads|business/|legal|policies|settings|plugins|sharer|dialog|notes/|places/|directory/)[^/]", note="Fill in address, hours and the button to call."),
     D("instagram", "Instagram", "instagram.com", ALL, "social", 2, "https://www.instagram.com/accounts/emailsignup/", page=r"^/(?!p/|reel|explore|stories)[\w.]+/?$", note="Switch it to a business account and put town and phone in the bio."),
     D("linkedin", "LinkedIn page", "linkedin.com", ALL, "social", 3, "https://www.linkedin.com/company/setup/new/", page=r"/company/"),
     D("youtube", "YouTube channel", "youtube.com", ALL, "social", 3, "https://www.youtube.com/create_channel", page=r"^/(@|c/|channel/|user/)"),

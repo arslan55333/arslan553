@@ -225,23 +225,27 @@ def test_serp_browser_takes_ad_proof_screenshots(ads_settings, make_http, fake_g
 
 
 def test_free_citations_search_in_our_own_browser(ads_settings, make_http, fake_google):
-    """Round 7: no Firecrawl / SerpAPI key -> citations still work, via Google in the headless browser."""
+    """No key needed: Google in our own browser, then the listings are compared."""
+    from leadengine.citations import finder
     from leadengine.db import Business as Biz
-    from leadengine.enrich.citations import BrowserSearch, audit_citations
 
     async def go():
         async with make_http(lambda r: httpx.Response(404)) as http:
             p = PlaywrightMapsProvider(ads_settings, http)
             try:
-                bs = BrowserSearch(p, city="Dallas", state="TX", pause=(0.0, 0.1))
-                biz = Biz(name="Bob's Plumbing", phone="(214) 555-0147", address="1412 Elm St, Dallas, TX 75201",
-                          city="Dallas", state="TX", domain="bobsplumbing.com")
-                return await audit_citations(biz, browser=bs), fake_google.serp_queries
+                biz = finder.facts(Biz(name="Bob's Plumbing", phone="(214) 555-0147", address="1412 Elm St, Dallas, TX 75201",
+                                       city="Dallas", state="TX", domain="bobsplumbing.com", categories=["Plumber"]), places=["dallas"])
+                async with finder.Browser(p, city="Dallas", state="TX", pause=(0.0, 0.1)) as e:
+                    e.open = no_page
+                    return await finder.find(e, biz), fake_google.serp_queries
             finally:
                 await p.aclose()
 
+    async def no_page(row, secs=12):
+        return {}
+
     out, queries = run(go())
-    assert out["source"] == "browser" and len(queries) == 2 and "%22" in queries[0]
+    assert out["source"] == "browser" and len(queries) == 4 and "%22214+555+0147%22" in queries[0] and "site%3Ayelp.com" in queries[2]
     sites = {x["site"]: x for x in out["listings"]}
-    assert sites["Yelp"]["phone_ok"] is True
-    assert sites["BBB"]["issues"]                                              # old phone / address on BBB
+    assert sites["Yelp"]["phone_ok"] is True and sites["Yelp"]["issues"] == []
+    assert sites["BBB"]["issues"] == ["shows another phone number: (214) 555-9999", "shows another address: 900 Old Rd"]
