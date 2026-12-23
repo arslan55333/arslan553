@@ -10,7 +10,7 @@ import random
 import re
 from typing import Any
 
-from leadengine.preview.stage import CH, CW, Line, circle, underline
+from leadengine.preview.stage import BAR, CH, CW, Line, circle, underline
 
 TARGET = {"full": 172.0, "short": 88.0}               # seconds; the least important lines go first
 
@@ -35,13 +35,20 @@ def dot(name: str) -> str:
 
 
 def secs(text: str) -> float:
-    return max(1.6, len(text.split()) / 2.55 + 0.35)
+    """How long the voice needs, measured on real clips: about 14 letters a second, numbers take longer."""
+    return max(1.6, len(text) * 0.072 + 0.15 * sum(ch.isdigit() for ch in text))
 
 
 def name_box(card: dict[str, Any]) -> dict[str, float]:
     """The name and the stars of one result in the list (the whole card is too big to circle nicely)."""
     b, st = card["box"], card.get("stars_box")
     return {"x": 22, "y": b["y"] + 12, "w": 214, "h": (st["y"] + st["h"] - b["y"] - 12) if st else 46}
+
+
+# the smaller points, said in one breath over the check list (key -> how a person says it)
+QUICK = {"prices": "no price anywhere", "booking": "no way to book online", "guarantee": "no guarantee", "text_us": "no way to text you", "sticky": "a call button that scrolls away", "site_reviews": "none of your reviews on it",
+         "areas": "no list of the towns you work in", "faq": "no answers to common questions", "estimate": "not a word about estimates", "licence": "no licence number", "people": "nothing about who you are", "alt": "pictures without a description",
+         "desc_all": "pages without a text for Google", "sitemap": "no list of your pages for Google", "nap_address": "your address isn't on it", "words": "very little text to read", "twin": "two copies of the same site", "share": "no picture when someone shares your link"}
 
 
 def sev(c: dict[str, Any]) -> float:
@@ -100,7 +107,7 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
             t = less or top[0]
             text = (f"{t['name_short']} is number {t['rank']} with {t['reviews']:,} reviews. You have {mine:,}. So it isn't the reviews that keep you down here." if less else
                     f"The first one, {t['name_short']}, has {t['reviews']:,} reviews. You have {mine:,}. That's part of it, but not all of it." if mine else f"The first one is {t['name_short']}, with {t['reviews']:,} reviews. You don't have any yet.")
-            add(Line(text, "maps", scroll=max(0.0, t["box"]["y"] - 60), zoom=1.38, at=(290, 230), flicks=3, cursor=(fx + 180, fy + 120), marks=[underline(t["stars_box"], 9, 0.35, "list")], prio=640, found=(open_.get("reviews_count") or {}).get("note", "")))
+            add(Line(text, "maps", scroll=max(0.0, t["box"]["y"] - 60), zoom=1.38, at=(290, 230), flicks=3, cursor=(fx + 180, fy + 120), marks=[underline(t["stars_box"], 9, 0.35, "list")], prio=640, found=(open_.get("reviews_count") or {}).get("note", "") if mine else ""))        # none at all: said on the listing
             said.add("reviews_count")
         if not f["has_site"] and maps["sites"] >= 6 and top and any(x.get("site_box") for x in top):
             t = next(x for x in top if x.get("site_box"))
@@ -227,6 +234,13 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
     # ── all of it ──
     if tot["checked"] >= 15:
         add(Line(f"This is the whole list. {tot['good']} are fine, {tot['fix']} need work. You find all of it under this video, with how to fix each one.", "list", click=True, cursor=(1160, 60), prio=960, chapter="The whole list"))
+        more = sorted((c for k, c in open_.items() if k in QUICK and k not in said and c["group"] in ("site", "phone")), key=lambda c: -sev(c))[:4]
+        more += sorted((c for k, c in open_.items() if k in QUICK and k not in said and c not in more), key=lambda c: -sev(c))[: max(0, 3 - len(more))]
+        if len(more) >= 2:
+            order = [k for _, rows in f.get("checks") or [] for r in rows for k in [r.get("key")]]
+            more.sort(key=lambda c: order.index(c["key"]) if c["key"] in order else 99)
+            add(Line(f"{one('And the ones I skipped', 'And a few I went past')}: {join([QUICK[c['key']] for c in more])}.", "list", zoom=1.5, at=f"#c-{more[len(more) // 2]['key']}", cursor=f"#c-{more[-1]['key']}",
+                     marks=[underline(f"#c-{c['key']} b", 5 + k, round(.12 + .74 * k / len(more), 2), dy=1) for k, c in enumerate(more)], prio=590))
     # ── the new website ──
     new = f.get("new")
     if new:
@@ -261,8 +275,11 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
             n_s, n_t = f.get("new_services") or 0, f.get("new_towns") or 0
             add(Line(f"And every service has its own page now. {n_s} of them" + (f", and {n_t} more for the towns around {city}." if n_t >= 2 else "."), "newsvc", click=True, scroll=0, cursor=(700, 380), prio=830))
         if new.get("phone_height"):
-            add(Line("On a phone, call, text and book stay on the screen." if f.get("country") in ("US", "CA") else "On a phone, call and book stay on the screen.", "newphone", cursor=(822, 596), marks=[circle({"x": 499, "y": 588, "w": 282, "h": 44}, 11, (10, 6), .4)] if new.get("bar") else [], prio=640))
-    add(Line(one("That's it. It's free to look at, no strings. If you want it, just reply to my email.", "That's all I wanted to show you. If you like it, reply to my email and I'll send you the link.") if new else "That's what I saw. If you'd like a hand with any of it, just reply to my email.", "bye", pause=1.5))
+            add(Line("On a phone, call, text and book stay on the screen." if f.get("country") in ("US", "CA") else "On a phone, call and book stay on the screen.", "newphone", cursor=(822, 596), marks=[circle({"x": 499, "y": 588 + BAR, "w": 282, "h": 44}, 11, (10, 6), .4, "screen")] if new.get("bar") else [], prio=640))
+    end = ("That's what I saw. If you'd like a hand with any of it, just reply to my email." if not new else
+           one("That's it. You can click through it yourself, it's right under this video. If you want it, just reply to my email.", "That's all I wanted to show you. The new website is right under this video, so try it out. If you like it, just reply to my email.") if f.get("link") else
+           one("That's it. It's free to look at, no strings. If you want it, just reply to my email.", "That's all I wanted to show you. If you like it, reply to my email and I'll send you the link."))
+    add(Line(end, "bye", pause=1.5))
     return fit(lines, TARGET.get(length, TARGET["full"]))
 
 

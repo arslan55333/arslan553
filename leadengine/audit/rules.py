@@ -146,7 +146,7 @@ def google_part(f, data, today, put) -> None:
             weight=4, note="reviews without an answer", say="Most of your reviews have no answer from you. One line under each is enough." if pct < 25 else "", where="listing")
     if (f.get("photos") or 0) >= max(3, f.get("photos_seen") or 0):              # a smaller number is Google's short view, not the truth
         n = f["photos"]
-        put("photos", "google", "good" if n >= 20 else "weak" if n >= 8 else "bad", "Photos on the listing", f"{n} photos.", why="Real photos of the van, the team and the work build trust before the call.", fix="Add 20 or more real photos, then a few new ones every month.", weight=5, note=f"only {n} photos", where="listing")
+        put("photos", "google", "good" if n >= 20 else "weak" if n >= 8 else "bad", "Photos on the listing", f"{n} photos.", why="Real photos of the van, the team and the work build trust before the call.", fix="Add 20 or more real photos, then a few new ones every month.", weight=5, note=f"only {n} {'photo' if n == 1 else 'photos'}", where="listing")
     if info:
         if info.get("cover"):
             put("cover", "google", not info.get("street"), "Main picture", "It is only a street view picture." if info.get("street") else "It is a real photo.", why="It is the first thing people see on your listing.", fix="Upload a photo of the van or the team and set it as the cover.",
@@ -220,13 +220,13 @@ def search_part(f, data, site, today, put) -> None:
             say=f"This is interesting. {x['n']} people mention {x['t']} in your Google reviews. And there's no page about it on your website." if x else "", where="reviews", extra={"topic": x["t"]} if x else {})
     mine_t, best_t = site["count"]["town"], max((r["count"]["town"] for r in rivals[:3]), default=0)
     put("town_pages", "search", "good" if mine_t >= 3 else "weak" if mine_t or best_t < 2 else "bad", "Pages for the towns around you", f"{mine_t} town {'page' if mine_t == 1 else 'pages'}." + (f" One of the businesses above you has {best_t}." if best_t >= 3 and best_t > mine_t else ""),
-        why="People search with their town's name. No page for the town, no place in that search.", fix=f"Start with {_join(f['towns'][1:4]) or 'the three towns you work in most'}: one honest page each, with jobs you did there.", weight=8, note="no town pages" if not mine_t else f"only {mine_t} town pages",
+        why="People search with their town's name. No page for the town, no place in that search.", fix=f"Start with {_join(f['towns'][1:4]) or 'the three towns you work in most'}: one honest page each, with jobs you did there.", weight=8, note="no town pages" if not mine_t else f"only {mine_t} town {'page' if mine_t == 1 else 'pages'}",
         say=(f"And there's no page for {_join(f['towns'][1:3], 'or')}." if len(f["towns"]) >= 3 and not mine_t else ""), where="sheet")
     if rivals:
         avg = statistics.mean(r["count"]["pages"] for r in rivals[:3])
         n = site["count"]["pages"]
         put("pages", "search", "good" if n >= .6 * avg else "weak" if n >= .3 * avg else "bad", "Size of the website", f"I found {n} {'page' if n == 1 else 'pages'} on yours, and {_join([_n(r['count']['pages']) for r in rivals[:3]])} on the {'three' if len(rivals) >= 3 else len(rivals)} above you.",
-            why="Every good page is one more search you can be found for.", fix="Services first, then towns, then the questions customers ask you.", weight=7, note=f"{n} pages against {round(avg)}",
+            why="Every good page is one more search you can be found for.", fix="Services first, then towns, then the questions customers ask you.", weight=7, note=f"{n} {'page' if n == 1 else 'pages'} against {round(avg)}",
             say=f"I counted the pages Google can find. You have {n}. {'They have' if len(rivals) > 1 else 'The first one has'} {_join([_n(r['count']['pages']) for r in rivals[:3]])}." if n < .6 * avg else "", where="sheet")
     # who, where, how to call: does the site say the same as Google?
     ld = h.get("biz_ld") or next((p["biz_ld"] for p in site["pages"] if p.get("biz_ld")), None)
@@ -255,7 +255,7 @@ def search_part(f, data, site, today, put) -> None:
         put("desc_all", "search", "good" if bare <= .3 * len(rows) else "weak", "Text under the title on the other pages", f"{bare} of {len(rows)} pages have none.", why="Same as on the homepage: Google picks something at random.", fix="Two sentences for each page.", weight=3, note="pages without a Google text", where="google")
         thin = [r for r in rows if r.get("kind") in ("service", "town") and r.get("words", 999) < 250]
         if any(r.get("kind") in ("service", "town") for r in rows):
-            put("thin", "search", "good" if not thin else "weak", "Text on the service pages", f"{len(thin)} service or town pages have under 250 words." if thin else "Enough to read.", why="A page with three lines rarely ranks.", fix="Add what is included, how long it takes, a price range and two photos.", weight=5, note=f"{len(thin)} thin pages", where="sheet")
+            put("thin", "search", "good" if not thin else "weak", "Text on the service pages", f"{len(thin)} service or town pages have under 250 words." if thin else "Enough to read.", why="A page with three lines rarely ranks.", fix="Add what is included, how long it takes, a price range and two photos.", weight=5, note=f"{len(thin)} thin {'page' if len(thin) == 1 else 'pages'}", where="sheet")
         hidden = [r for r in rows if r.get("noindex") and r.get("kind") in ("home", "service", "town")]
         put("noindex", "search", not hidden and "noindex" not in h["robots"].lower(), "Allowed on Google", "Every important page may be shown." if not hidden else f"{len(hidden)} important {'page tells' if len(hidden) == 1 else 'pages tell'} Google to stay away.", why="A page with this line never shows up on Google.",
             fix="Take the “noindex” line out of these pages.", weight=10, note="hidden from Google", say="And this one is serious. There's a line in the code that tells Google not to show the page.", where="source")

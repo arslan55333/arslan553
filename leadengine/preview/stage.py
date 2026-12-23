@@ -22,8 +22,8 @@ class Line:
     win: str                               # which window is in front (see stage())
     scroll: float | None = None            # where the page (or the results list) scrolls to
     zoom: float = 1.0
-    at: tuple[float, float] | None = None  # the point the zoom goes to, on the screen
-    cursor: tuple[float, float] | None = None
+    at: tuple[float, float] | str | None = None      # the point the zoom goes to, on the screen (or a CSS selector in this window)
+    cursor: tuple[float, float] | str | None = None
     marks: list[dict[str, Any]] = field(default_factory=list)
     click: bool = False
     pause: float = 0.35
@@ -76,7 +76,7 @@ CSS = """
 /* two phones on a slow connection */
 .race{position:absolute;inset:0;background:#e6eaee}.race .p{position:absolute;top:22px;width:262px;height:520px;border-radius:38px;background:#10181f;padding:10px;box-shadow:0 14px 36px rgba(10,22,34,.28)}.race .p>div{width:242px;height:500px;border-radius:29px;overflow:hidden;background:#fff}.race .p img{width:242px}.race .c{position:absolute;top:46px;width:270px}.race .c h4{font-size:23px;line-height:1.2;color:#1d2730}.race .c b{display:block;font-size:66px;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:#1d2730;margin-top:8px}.race .c span{font-size:17px;color:#4b5864;display:block;line-height:1.35}.race .foot{position:absolute;left:0;right:0;bottom:84px;text-align:center;font-size:15px;color:#5a6772}
 /* the check list */
-.cl{position:absolute;inset:0;padding:20px 34px 0;background:#fff}.cl h3{font-size:25px;color:#17212b;margin-bottom:12px}.cl .cols{column-count:3;column-gap:26px;height:512px;column-fill:auto}.cl .c4{column-count:4;column-gap:18px}.cl h4{font-size:14.5px;color:#53606c;margin:0 0 3px;break-after:avoid}.cl li+h4{margin-top:9px}.cl li{list-style:none;display:flex;gap:8px;align-items:center;font-size:14.5px;line-height:22px;color:#1d2730;white-space:nowrap;overflow:hidden;break-inside:avoid}.cl li i{flex:none;width:17px;height:17px;border-radius:4px;display:grid;place-items:center;font:700 12px Arial;color:#fff;background:#1e8e3e}.cl li.x i{background:#d93025}.cl li.x{font-weight:600}
+.cl{position:absolute;inset:0;padding:20px 34px 0;background:#fff}.cl h3{font-size:25px;color:#17212b;margin-bottom:12px}.cl .cols{column-count:3;column-gap:26px;height:512px;column-fill:auto}.cl .c4{column-count:4;column-gap:18px}.cl h4{font-size:14.5px;color:#53606c;margin:0 0 3px;break-after:avoid}.cl li+h4{margin-top:9px}.cl li{list-style:none;display:flex;gap:8px;align-items:center;font-size:14.5px;line-height:22px;color:#1d2730;white-space:nowrap;overflow:hidden;break-inside:avoid}.cl li i{flex:none;width:17px;height:17px;border-radius:4px;display:grid;place-items:center;font:700 12px Arial;color:#fff;background:#1e8e3e}.cl li.x i{background:#d93025}.cl li b{font-weight:400}.cl li.x b{font-weight:600}
 """
 
 JS = r"""
@@ -85,12 +85,14 @@ const $ = id => document.getElementById(id), E = p => p <= 0 ? 0 : p >= 1 ? 1 : 
 const flick = (p, n) => { if (p >= 1) return 1; if (p <= 0) return 0; const k = p * n, i = Math.floor(k); return (i + EO(Math.min(1, (k - i) / .82))) / n; };
 // pen strokes, a little shaky like a real hand
 const rnd = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-const layers = {}; const layer = k => { if (layers[k]) return layers[k]; const host = k === 'screen' ? document.body : k === 'list' ? $('list') : document.querySelector('#w-' + k + '>.pg') || $('w-' + k), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); if (k === 'screen') { s.id = 'scr'; s.style.zIndex = 7; } else s.setAttribute('class', 'ov'); s.setAttribute('width', 1280); s.setAttribute('height', k === 'screen' ? 720 : 9000); host.append(s); return layers[k] = s; };
+const layers = {}; const layer = k => { if (layers[k]) return layers[k]; const host = k === 'screen' ? document.body : k === 'feed' ? $('list') : document.querySelector('#w-' + k + '>.pg') || $('w-' + k), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); if (k === 'screen') { s.id = 'scr'; s.style.zIndex = 7; } else s.setAttribute('class', 'ov'); s.setAttribute('width', 1280); s.setAttribute('height', k === 'screen' ? 720 : 9000); host.append(s); return layers[k] = s; };
 const MK = MARKS.map(m => { let b = m.box; if (typeof b === 'string') { const e = document.querySelector('#w-' + m.win + ' ' + b); if (!e) return null; const r = e.getBoundingClientRect(), o = $('w-' + m.win).getBoundingClientRect(); b = {x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height}; }
   const q = rnd(m.seed * 7919 + 11), pts = []; for (let i = 0; i < 6; i++) q();
   if (m.k === 'u') for (let i = 0; i < 10; i++) pts.push([b.x - 3 + (b.w + 8) * i / 9, b.y + b.h + m.py + (q() - .5) * 3.4]);
   else { const cx = b.x + b.w / 2, cy = b.y + b.h / 2, rx = b.w / 2 + m.px, ry = b.h / 2 + m.py, a0 = -2.6 + q() * .6; for (let i = 0; i < 43; i++) { const a = a0 + (2 * Math.PI + .45) * i / 42, k = 1 + .05 * Math.sin(3 * a + m.seed) + (q() - .5) * .03; pts.push([cx + rx * k * Math.cos(a), cy + ry * k * Math.sin(a)]); } }
   const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('class', 'mk'); p.setAttribute('d', 'M' + pts.map(v => v.map(x => x.toFixed(1)).join(',')).join(' L')); layer(m.layer).append(p); return {p, l: m.l, at: m.at, len: p.getTotalLength()}; }).filter(Boolean);
+// a zoom point or a cursor given as "this element"
+for (const s of L) for (const k of ['at', 'cursor']) if (typeof s[k] === 'string') { const e = document.querySelector('#w-' + s.win + ' ' + s[k]); if (!e) { s[k] = null; continue; } const r = e.getBoundingClientRect(), o = $('w-' + s.win).getBoundingClientRect(); s[k] = [r.left - o.left + (k === 'at' ? Math.min(r.width, 300) / 2 : 60), r.top - o.top + r.height / 2 + (k === 'at' ? 0 : 16)]; }
 const AP = [...document.querySelectorAll('[data-a]')].map(e => ({e, a: +e.dataset.a, v: -1}));
 let last = '';
 window.__seek = t => {
@@ -215,7 +217,7 @@ def checklist_html(groups: list[tuple[str, list[dict[str, Any]]]], good: int, fi
         out.append(f"<h4>{e(name)}</h4>")
         for c in rows:
             ok = c["state"] == "good"
-            out.append(f"<li class='{'' if ok else 'x'}'{f' data-a={t0 + .35 + k * .045:.2f}' if t0 is not None else ''}><i>{'&#10003;' if ok else '!'}</i>{e(c['title'])}</li>")
+            out.append(f"<li id='c-{e(c.get('key', ''))}' class='{'' if ok else 'x'}'{f' data-a={t0 + .35 + k * .045:.2f}' if t0 is not None else ''}><i>{'&#10003;' if ok else '!'}</i><b>{e(c['title'])}</b></li>")
             k += 1
     return f"<div class='cl'><h3>What I checked: {good + fix} points, {good} are fine, {fix} need work</h3><div class='cols{' c4' if k + len(groups) > 62 else ''}'>{''.join(out)}</div></div>"
 
@@ -280,9 +282,9 @@ def build(f: dict[str, Any], lines: list[Line], talks: list[float], levels: list
     wins["bye"] = {"url": "", "tab": "new" if "new" in shots else ""}
     back = f.get("back")
     parts.append("<div class='win' id='w-bye'><div id='bye' style='position:absolute;inset:0;overflow:hidden'>" + (f"<img class='shot' src='{back}'>" if back else "")
-                 + f"<div class='card'><h2>Just reply to my email</h2><p>{'I will send you the link to the new website.' if 'new' in shots else 'Happy to help.'}</p>{f'<div class=who>{e(who)}</div>' if who else ''}</div></div></div>")
+                 + f"<div class='card'><h2>Just reply to my email</h2><p>{('The new website is right under this video.' if f.get('link') else 'I will send you the link to the new website.') if 'new' in shots else 'Happy to help.'}</p>{f'<div class=who>{e(who)}</div>' if who else ''}</div></div></div>")
     data = [{**{k: getattr(ln, k) for k in ("win", "scroll", "zoom", "at", "cursor", "click", "flicks", "found", "typed", "t0", "t1")}, "caps": captions(ln, talk)} for ln, talk in zip(lines, talks, strict=True)]
-    marks = [{**m, "l": k, "win": ln.win, "layer": "list" if m["layer"] == "list" else "screen" if m["layer"] == "screen" else ln.win} for k, ln in enumerate(lines) for m in ln.marks]
+    marks = [{**m, "l": k, "win": ln.win, "layer": "feed" if m["layer"] == "list" else "screen" if m["layer"] == "screen" else ln.win} for k, ln in enumerate(lines) for m in ln.marks]
     race = f.get("race") and {"speed": f["race"]["speed"], "p": [{"f": p["frames"], "end": p["end"], "mine": bool(p.get("mine"))} for p in f["race"]["p"]]}
     js = JS
     for key, v in (("__LINES__", data), ("__FEED__", maps["feed"] if maps else None), ("__LEVELS__", levels), ("__FACE__", {"n": faces}), ("__WINS__", wins), ("__RACE__", race or None), ("__MARKS__", marks)):

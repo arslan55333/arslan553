@@ -227,7 +227,7 @@ def material(a: dict[str, Any], folder: Path, f: dict[str, Any], new: dict[str, 
             rows.append({"id": f"s_{key}", "cells": [label, "yes" if key in own else "no", *("yes" if key in (r.get("flags") or {}) else "no" for r in top)], "bad": key not in own and any(key in (r.get("flags") or {}) for r in top)})
             free.append(f"s_{key}")
         f["sheet"] = {"title": f"{short_name} and the ones above", "head": ["", "You", *(story.short(r["short"], 19) for r in top)], "rows": rows, "free": free}
-    f["checks"] = [(name, [{"title": c["title"], "state": c["state"]} for c in a["checks"] if c["group"] == g and c["state"] != "unknown"]) for g, name in GROUPS.items() if any(c["group"] == g and c["state"] != "unknown" for c in a["checks"])]
+    f["checks"] = [(name, [{"key": c["key"], "title": c["title"], "state": c["state"]} for c in a["checks"] if c["group"] == g and c["state"] != "unknown"]) for g, name in GROUPS.items() if any(c["group"] == g and c["state"] != "unknown" for c in a["checks"])]
     f["totals"] = a["totals"]
     if new:
         t = {"tab": "new", "url": "your new website - design preview", "title": f"New website for {short_name}"}
@@ -251,7 +251,7 @@ async def make_film(browser, a: dict[str, Any], folder: Path, out: Path, f: dict
     out.mkdir(parents=True, exist_ok=True)
     for old in ("newpage2.jpg", "newzip.jpg", "newsvc.jpg", "newbar.png"):
         (out / old).unlink(missing_ok=True)
-    f = {**a["facts"], **f, "a": a}
+    f = {**a["facts"], **f, "a": a, "link": bool((preview or {}).get("url"))}
     if preview_url:
         say("    looking at the new website")
         f["new"] = await screens.new_page(browser, preview_url, out)

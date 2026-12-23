@@ -264,7 +264,7 @@ async def try_out(page, whole) -> dict[str, bool]:
         log.debug("booking not tried", extra={"data": {"error": str(exc)[:100]}})
     try:
         code = await page.evaluate("""() => { const f = document.querySelector('[data-check]'); if (!f) return null; const c = JSON.parse(f.dataset.codes), r = +f.dataset.reach;
-          const k = Object.keys(c).filter(x => c[x][0] !== f.dataset.city && c[x][1] >= 3 && c[x][1] <= r * .6); return k[Math.floor(k.length / 3)] || Object.keys(c)[0] || null; }""")
+          const k = Object.keys(c).filter(x => c[x][0] !== f.dataset.city && c[x][1] >= 3 && c[x][1] <= r * .6).sort((a, b) => c[a][1] - c[b][1]); return k[Math.min(2, k.length - 1)] || Object.keys(c)[0] || null; }""")
         if code:
             await page.locator("[data-check] input").fill(code, timeout=2500)
             await page.locator("[data-check] button").click(timeout=2500)
