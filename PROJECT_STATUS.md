@@ -1,6 +1,6 @@
 # LeadEngine — Project Status
 
-Last updated: 2026-12-23 10:13 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
+Last updated: 2026-12-23 10:15 PKT (updated after every work step — the newest line of the Live log, section 9, is the current step)
 
 One page to see what is built, what is waiting, and what comes next.
 Full history with proofs: [PROGRESS.md](PROGRESS.md). How to use the tool: [USER_GUIDE.md](USER_GUIDE.md).
@@ -428,7 +428,8 @@ a monthly "what changed" film for paying clients, DataForSEO (paid).
 | 2026-12-23 07:51 | Citation Builder: UK client and the weekly re-check, live | One job of each kind run for real: a dead website held up scans (fixed); update.bat built and tested; first email now tells what the full check found |
 | 2026-12-23 08:05 | Running one job of every kind for real | Demo films remade (Google map always drawn, booking said exactly as counted, email points always in the film) |
 | 2026-12-23 08:32 | Full test suite, then demo films and the live update | All tests green on Windows and Linux at GitHub; update.bat, setup.bat, the voice and a whole run (check, website, film, citation plan) worked on a real Windows machine |
-| 2026-12-23 08:47 | **Now:** Remaking the demo films (the map in the first scene was empty) | running |
+| 2026-12-23 08:47 | Remaking the demo films (the map in the first scene was empty) | Live tool = Phase 9. Checked with the real download: update from the old version (lead, key and own name kept, 18 pages open) and a fresh install from the ZIP; Settings says 'newest version' |
 | 2026-12-23 09:36 | **Now:** Full test run, then the update of the live tool with a backup branch | running |
 | 2026-12-23 10:13 | **Now:** Live tool updated to Phase 9 (backup branch first); last check: update and fresh install from GitHub | running |
-| next | Waiting on the owner: test claude/phase-8-sites-video; voice recording (promised for 22 Dec) and a picture for the face window; booking link; optional free keys COMPANIES_HOUSE_API_KEY / ABN_LOOKUP_GUID; Citation Builder yes/no; DataForSEO yes/no. Possible next: his own cloned voice, German page and video texts, more trade packs, money score outside the US. | Not started |
+| 2026-12-23 10:15 | **Now:** Demo videos (3), before/after picture and update.bat sent to him | waiting for him: step 1 = put update.bat into his tool folder and double-click it, then a screenshot |
+| next | After his screenshot: one lead (Video -> Short), then the Citation Builder + Chrome filler step by step; then his voice recording, face picture, favourite voice, booking link + sender email, DataForSEO yes/no | Not started |
