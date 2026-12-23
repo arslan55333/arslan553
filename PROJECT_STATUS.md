@@ -429,7 +429,7 @@ a monthly "what changed" film for paying clients, DataForSEO (paid).
 | 2026-12-23 08:05 | Running one job of every kind for real | Demo films remade (Google map always drawn, booking said exactly as counted, email points always in the film) |
 | 2026-12-23 08:32 | Full test suite, then demo films and the live update | All tests green on Windows and Linux at GitHub; update.bat, setup.bat, the voice and a whole run (check, website, film, citation plan) worked on a real Windows machine |
 | 2026-12-23 08:47 | Remaking the demo films (the map in the first scene was empty) | Live tool = Phase 9. Checked with the real download: update from the old version (lead, key and own name kept, 18 pages open) and a fresh install from the ZIP; Settings says 'newest version' |
-| 2026-12-23 09:36 | **Now:** Full test run, then the update of the live tool with a backup branch | running |
-| 2026-12-23 10:13 | **Now:** Live tool updated to Phase 9 (backup branch first); last check: update and fresh install from GitHub | running |
+| 2026-12-23 09:36 | Full test run, then the update of the live tool with a backup branch | Done: 556 tests here, all green on Windows and Linux at GitHub |
+| 2026-12-23 10:13 | Live tool updated to Phase 9 (backup branch first); last check: update and fresh install from GitHub | Done: both work, 18 pages open, lead + key + own name kept |
 | 2026-12-23 10:15 | **Now:** Demo videos (3), before/after picture and update.bat sent to him | waiting for him: step 1 = put update.bat into his tool folder and double-click it, then a screenshot |
 | next | After his screenshot: one lead (Video -> Short), then the Citation Builder + Chrome filler step by step; then his voice recording, face picture, favourite voice, booking link + sender email, DataForSEO yes/no | Not started |
