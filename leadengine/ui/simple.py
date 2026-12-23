@@ -463,11 +463,14 @@ def register(app, ctx: dict[str, Any]) -> None:
                 repo = Repository(s)
                 has_preview = repo.latest_enrichment(bid, "preview", fresh_only=False) is not None
                 has_drafts = repo.latest_enrichment(bid, "outreach", fresh_only=False) is not None
+                has_check = repo.latest_enrichment(bid, "full_audit", fresh_only=False) is not None
                 web = repo.latest_enrichment(bid, "website", fresh_only=False)
                 s.commit()
                 if b.website and (web is None or (web.payload or {}).get("quick")):
                     jobs.enqueue(sf, "enrich", {"ids": [bid], "kinds": ["website"], "full": True})
                 if b.best_email or b.phone:
+                    if not has_check:                                        # first the full check: the website and the email are built on it
+                        jobs.enqueue(sf, "full_audit", {"ids": [bid], "refresh": False})
                     if not has_preview:
                         jobs.enqueue(sf, "preview", {"ids": [bid], "style": None, "deploy": True})
                     if b.best_email and not has_drafts:

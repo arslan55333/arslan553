@@ -205,8 +205,10 @@ def pack(f: dict[str, Any], data: dict[str, Any], checks: list[rules.Check]) -> 
 
 def brief(a: dict[str, Any]) -> dict[str, Any]:
     """The short version for the database and the lead page."""
-    return {"at": a["at"], "score": a["score"], "totals": a["totals"], "ok": a["site"]["ok"], "why": a["site"].get("why"), "url": a["site"].get("url"), "count": a["site"].get("count"),
-            "checks": [{k: c.get(k) for k in ("key", "group", "state", "title", "detail", "why", "fix", "weight", "proof", "note") if c.get(k)} for c in a["checks"]],
+    from leadengine.audit.mail import tip
+
+    return {"at": a["at"], "tip": tip(a["checks"]), "score": a["score"], "totals": a["totals"], "ok": a["site"]["ok"], "why": a["site"].get("why"), "url": a["site"].get("url"), "count": a["site"].get("count"),
+            "checks": [{k: c.get(k) for k in ("key", "group", "state", "title", "detail", "why", "fix", "weight", "proof", "note", "mail") if c.get(k)} for c in a["checks"]],
             "rivals": [{"name": r["name"], "url": r["url"], "count": r.get("count"), "main_s": (r.get("slow") or {}).get("main_s"), "flags": list(r.get("flags") or {})} for r in a["rivals"]],
             "main_s": ((a["site"].get("slow") or {}).get("main_s")), "photos": a["site"].get("photos") or [], "maps": {k: (a.get("maps") or {}).get(k) for k in ("query", "rank", "seen")} if a.get("maps") else None}
 

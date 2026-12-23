@@ -12,6 +12,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from leadengine.audit.mail import best as best_points
 from leadengine.db.models import Business, SearchResult, utcnow
 from leadengine.db.repo import Repository
 from leadengine.geo.rankmatrix import pitch_line
@@ -77,6 +78,11 @@ class OutreachFacts:
     unclaimed_line: str | None = None   # "your Google listing isn't claimed — anyone can change your phone number"
     page1_line: str | None = None       # "X holds 3 spots on page 1 (ads + map + organic) — you don't show up"
     hook: str | None = None             # personal first line from a real detail (a 5-star review, their ad, rank, years)
+    check_total: int = 0                # full check: how many things were looked at ...
+    check_fix: int = 0                  # ... and how many need work
+    check_lines: list[str] = field(default_factory=list)      # the strongest points as half sentences (audit/mail.py)
+    check_tip: str = ""                 # one thing the owner can do himself today
+    film_seconds: int = 0               # a film of the check is ready
     underdog_line: str | None = None    # Rank Matrix: "When I searched ... X came up #1 with 45 reviews - you have 230 ..."
 
     def as_dict(self) -> dict[str, Any]:
@@ -171,6 +177,9 @@ def gather(session: Session, biz: Business, cfg: dict[str, Any], brand: dict[str
     matrix = repo.latest_enrichment(biz.id, "rank_matrix", fresh_only=False)
     dom = repo.latest_enrichment(biz.id, "domain", fresh_only=False)
     cit = repo.latest_enrichment(biz.id, "citations", fresh_only=False)
+    full = repo.latest_enrichment(biz.id, "full_audit", fresh_only=False)
+    full_p = (full.payload or {}) if full else {}
+    film = repo.latest_enrichment(biz.id, "video", fresh_only=False)
     rev = repo.latest_enrichment(biz.id, "reviews", fresh_only=False)
     rev_p = (rev.payload or {}) if rev else {}
     web_p = (web.payload or {}) if web else {}
@@ -225,6 +234,9 @@ def gather(session: Session, biz: Business, cfg: dict[str, Any], brand: dict[str
         page1_line=_page1_line(ads_p),
         domain_line=domain_line((dom.payload or {}) if dom else {}),
         hook=hook_line(session, biz, keywords[0] if keywords else None),
+        check_total=(full_p.get("totals") or {}).get("checked") or 0, check_fix=(full_p.get("totals") or {}).get("fix") or 0,
+        check_lines=best_points(full_p.get("checks") or [], 6), check_tip=full_p.get("tip") or "",
+        film_seconds=int((film.payload or {}).get("seconds") or 0) if film and (film.payload or {}).get("mp4") else 0,
         underdog_line=pitch_line((matrix.payload or {}), biz.review_count) if matrix else None,
     )
 

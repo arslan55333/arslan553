@@ -451,3 +451,40 @@ def test_permission_first_mode_has_no_links_or_attachments(session_factory):
     assert "Permission-first" in llm.prompts[0] and "[PREVIEW_LINK]" not in llm.prompts[0]
     for v in d2["variants"]:
         assert compose.LINK not in v["body"] and "spam.example.com" not in v["body"]
+
+
+def test_the_email_tells_what_the_full_check_found(settings, session_factory):
+    """23 Dec 2026: the first email names three real points of the check, the follow-ups a fourth one and a tip."""
+    from leadengine.audit import mail as audit_mail
+    from leadengine.audit import rules
+    from leadengine.db import Business, Repository
+    from leadengine.models import BusinessRecord
+    from leadengine.outreach import compose, facts
+
+    f = {"reviews": 120, "city": "Katy", "towns": ["Katy", "Cypress", "Fulshear"], "categories": ["Plumber"]}
+    data = {"maps": {"rank": None, "seen": 47, "query": "plumber in Katy, TX"}, "site": {"ok": True, "home": {"title": "Home", "words": 180}, "count": {"town": 0}}}
+    raw = [rules.Check("mentions", "search", "bad", "What your customers talk about", "15 of your Google reviews mention “water heater”. There is no page about it on your site.", weight=9, extra={"topic": "water heater"}),
+           rules.Check("rank", "google", "bad", "Place", "Not in the first 47 results for “plumber in Katy, TX”.", weight=10), rules.Check("claimed", "google", "bad", "Listing claimed", "It still says so.", weight=9),
+           rules.Check("form", "site", "bad", "A way to write", "There is no form.", weight=8), rules.Check("alt", "search", "weak", "Names of the pictures", "3 of 9", weight=3), rules.Check("faq", "site", "good", "Answers", "Yes.", weight=4)]
+    for c in raw:
+        c.mail = audit_mail.phrase(c, f, data) if c.state != "good" else ""
+    assert raw[4].mail == "" and audit_mail.phrase(rules.Check("site_reviews", "site", "weak", "x", "y"), {"reviews": 0}, {}) == ""          # nothing that says little or isn't true
+    rows = [c.as_dict() for c in raw]
+    lines = audit_mail.best(rows, 3)
+    assert lines[0].startswith("15 of your Google reviews mention “water heater”") and len({x for x in lines}) == 3
+    with session_factory() as s:
+        repo = Repository(s)
+        b = repo.upsert_business(BusinessRecord(name="Bob Service Team", provider="t", place_id="B", phone="2815550100", city="Katy", state="TX", website="https://bob.com", categories=["Plumber"], rating=4.9, review_count=120))
+        repo.set_enrichment(b.id, "full_audit", {"checks": rows, "totals": {"checked": 40, "fix": 22}, "tip": audit_mail.tip(rows)}, source="t")
+        repo.set_enrichment(b.id, "preview", {"url": "https://x.pages.dev/bob"}, source="t")
+        repo.set_enrichment(b.id, "video", {"mp4": "a.mp4", "seconds": 94}, source="t")
+        s.commit()
+        got = facts.gather(s, s.get(Business, b.id), {"first_email": "ask"}, {})
+    d = asyncio.run(compose.make_drafts(got, {"first_email": "ask"}, None))
+    ask = next(v for v in d["variants"] if v["angle"] == "ask")
+    assert ask["body"].startswith("Hi Bob Service Team,\n") and "40 things in all, and 22 of them need work. These three" in ask["body"] and "- 15 of your Google reviews" in ask["body"]
+    assert "short video" in ask["body"] and "a new version of your website" in ask["body"] and "http" not in ask["body"]          # permission first: no link
+    assert "One more from the list" in d["followups"][0]["body"] and "Claim this business" in d["followups"][1]["body"]
+    # without a check the email stays as it was
+    d = asyncio.run(compose.make_drafts(facts.gather(session_factory(), b, {}, {}).__class__(**{**got.as_dict(), "competitor": None, "check_lines": [], "check_total": 0, "check_tip": ""}), {"first_email": "ask"}, None))
+    assert "things in all" not in next(v for v in d["variants"] if v["angle"] == "ask")["body"]

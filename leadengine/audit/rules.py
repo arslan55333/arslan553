@@ -35,6 +35,7 @@ class Check:
     weight: int = 5                         # 1-10: how much it matters
     note: str = ""                          # three to six words for the notes window in the video
     say: str = ""                           # how a person would say it
+    mail: str = ""                          # the same as half a sentence for an email
     where: str = ""                         # home | phone | p0.. | broken0.. | google | source | speed | sheet | maps | listing
     box: dict[str, Any] | None = None       # its place on that picture
     extra: dict[str, Any] = field(default_factory=dict)
@@ -109,6 +110,11 @@ def run(f: dict[str, Any], data: dict[str, Any], today: date | None = None) -> l
         tech_part(f, data, site, today, put)
     elif not f.get("site_url"):
         no_site_part(f, data, put)
+    from leadengine.audit.mail import phrase
+
+    for c in out:
+        if c.state in ("bad", "weak"):
+            c.mail = phrase(c, f, data)
     return out
 
 

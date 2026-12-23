@@ -85,7 +85,7 @@ def test_my_leads_cards_decisions_and_contact_now(client, session_factory):
     with session_factory() as s:
         kinds = [j.kind for j in s.scalars(select(Job).order_by(Job.id))]
         assert s.get(Business, bob).decision == "contact"
-    assert kinds == ["outreach"]                                          # preview exists already -> only drafts
+    assert kinds == ["full_audit", "outreach"]                                          # preview exists already -> only drafts
 
 
 def test_lead_view_proof_strip_and_approve(client, simple_settings, session_factory):

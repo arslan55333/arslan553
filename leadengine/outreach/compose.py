@@ -46,7 +46,9 @@ def trade(category: str) -> str:
 
 
 def greeting(f: OutreachFacts) -> str:
-    return f"Hi {f.first_name}," if f.first_name else f"Hi {f.name} team,"
+    if f.first_name:
+        return f"Hi {f.first_name},"
+    return f"Hi {f.name}," if re.search(r"\b(team|group|crew)\W*$", f.name, re.I) else f"Hi {f.name} team,"
 
 
 def where(f: OutreachFacts) -> str:
@@ -190,13 +192,29 @@ def template_drafts(f: OutreachFacts, cfg: dict[str, Any], attach: bool = False,
 
     ask_mid = (f"{rating} - but {issue}." if rating else f"One thing stood out: {issue}.")
     ask_body = "\n\n".join([greeting(f), f"{intro} {ask_mid}", _ask_sentence(f, has_concept)])
+    ask_subject = f"Question about {f.name}"[:90]
+    if len(f.check_lines) >= 2 and f.check_total >= 12:        # the full check was made: that is the story
+        ask_body, ask_subject = check_email(f, 3, has_concept), f"{f.name}: what I found"[:90]
+        detailed = check_email(f, 5, has_concept, link=None if ask else preview)
     variants = [
         {"angle": "short", "subject": f"{f.name} {subject_topic}".strip(), "body": short},
         {"angle": "detailed", "subject": f"A few quick fixes for {f.name}", "body": detailed},
         {"angle": "competitor", "subject": comp_subject, "body": competitor},
-        {"angle": "ask", "subject": f"Question about {f.name}"[:90], "body": ask_body},
+        {"angle": "ask", "subject": ask_subject, "body": ask_body},
     ]
     return {"variants": variants, "followups": template_followups(f, cfg, attach, ask=ask)}
+
+
+def check_email(f: OutreachFacts, n: int, has_concept: bool, link: str | None = None) -> str:
+    """The first email after a full check: how much was looked at, the points that cost the most, what is ready to see."""
+    what = "your Google listing and the businesses that come up before you" if f.no_website else "your website and your Google listing"
+    count = {2: "two", 3: "three", 4: "four", 5: "five"}[min(n, len(f.check_lines), 5)]
+    lines = "\n".join(f"- {x[:1].upper() + x[1:]}" for x in f.check_lines[:n])
+    new = "a website for you" if f.no_website else "a new version of your website"
+    film = f"a {'short' if f.film_seconds <= 125 else round(f.film_seconds / 60)}{'' if f.film_seconds <= 125 else '-minute'} video where you see each point on the screen" if f.film_seconds else ""
+    ready = f"I recorded {film}, and I built {new}" if film and has_concept else f"I recorded {film}" if film else f"I built {new} so you can see what I mean" if has_concept else ""
+    end = (f"{ready}. " if ready else "") + (link or ("It costs nothing to look at. Want me to send you the link?" if ready else "Want me to send you the whole list, with how to fix each point? It costs nothing."))
+    return "\n\n".join([greeting(f), f"I went through {what}: {f.check_total} things in all, and {f'{f.check_fix} of them need' if f.check_fix < f.check_total else 'every one of them needs'} work. These {count} probably cost you calls:", lines, end])
 
 
 def template_followups(f: OutreachFacts, cfg: dict[str, Any], attach: bool = False, *,
@@ -213,6 +231,11 @@ def template_followups(f: OutreachFacts, cfg: dict[str, Any], attach: bool = Fal
         f"{greeting(f)}\n\nI'll stop reaching out after this one. If a refreshed website ever makes the list, "
         f"just reply and I'll pick it up.{link} All the best with {f.name}.",
     ]
+    if len(f.check_lines) >= 4 and f.check_total >= 12:            # one more point from the list instead of an empty "just bumping this"
+        more = f.check_lines[3]
+        bodies[0] = f"{greeting(f)}\n\nOne more from the list I made for {f.name}: {more}.\n\n" + ("Shall I send you the link? Just reply \"yes\"." if ask else f"The new version is here: {LINK}" if f.preview_url else "Shall I send you the whole list? Just reply \"yes\".")
+    if f.check_tip:
+        bodies[1] = f"{greeting(f)}\n\nOne thing you can do yourself today, even if we never work together: {f.check_tip}.\n\nIf you'd like a hand with the rest, just reply."
     out = []
     for i, day in enumerate(days[:3]):
         out.append({"day": int(day), "subject": "", "body": bodies[min(i, len(bodies) - 1)]})
