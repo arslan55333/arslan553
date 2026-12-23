@@ -17,7 +17,8 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 
 **His rules (always follow):**
 - Reply to him in short, simple Roman Urdu. Text inside the tool and in these docs is easy English.
-- Every new feature goes on its own test branch. It joins his live tool only after he tests it and says OK.
+- Every new feature goes on its own test branch. It joins his live tool only after he tests it and says OK
+  (exception: Phase 9, he asked on 22 Dec 2026 to put it into the live tool when it is finished and tested).
 - Never use a paid service or spend credits on something new without asking him first.
   (He allowed tests with his Firecrawl credits.)
 - API keys go only into the tool's Settings → Keys. Never write a key into the repo, a file, a commit or memory.
@@ -28,7 +29,8 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 
 | Branch | Built on | Notes |
 |---|---|---|
-| `claude/project-analysis-issues-fr1dyt` | — | His live tool (GitHub default branch). Never push here without his OK. |
+| `claude/project-analysis-issues-fr1dyt` | — | His live tool (GitHub default branch), the branch **update.bat** installs. Never push here without his OK. Since 23 Dec 2026 = Phase 9 |
+| `claude/live-backup-before-phase-9` | — | The live tool as it was before (commit 9652131) |
 | `claude/leadengine-10x` | live branch | Round 6 + 7 |
 | `claude/phase-0-firecrawl-v2` | 10x | Elite Phase 0 |
 | `claude/phase-1-area-picker` | phase-0 | Elite Phase 1 — done, waiting for his test |
@@ -37,15 +39,16 @@ downloads a branch as a ZIP from GitHub and runs `setup.bat` / `start.bat` on hi
 | `claude/phase-5-citations` | phase-3 | Elite Phase 5 — done (Engine v2 + Bank), waiting for his test |
 | `claude/phase-4-video-v2` | phase-5 | Elite Phase 4 — video v2 done (his own voice / intro clip plug in later). **The one he is testing now (21 Dec)** |
 | `claude/phase-7-global` | phase-4 | Phase 7 done (countries, personal page, night check, owner sources, backup). He tested it on 22 Dec |
-| `claude/phase-8-sites-video` | phase-7 | Phase 8 done (8 landing page designs, rivals' homepage study, video v3 with voice, lead page action bar, wrong-stars fix). **Newest branch, the one to test** |
+| `claude/phase-8-sites-video` | phase-7 | Phase 8 done (8 landing page designs, rivals' homepage study, video v3 with voice, lead page action bar, wrong-stars fix) |
+| `claude/phase-9-full-audit` | phase-8 | Phase 9: full check, whole websites, film, Citation Builder, update.bat, check of the whole tool. **Newest branch** |
 
 **Fresh sandbox setup:**
 ```
 git clone https://github.com/arslan55333/arslan553 && cd arslan553
-git checkout claude/phase-8-sites-video       # the newest branch in the table above
+git checkout claude/phase-9-full-audit       # the newest branch in the table above
 python3 -m venv ../venv && ../venv/bin/pip install -e ".[dev]" ruff
 ../venv/bin/python -m playwright install chromium
-../venv/bin/python -m pytest -q               # 374+ tests, about 4 minutes
+../venv/bin/python -m pytest -q               # 545+ tests, about 5 minutes
 ```
 Lint the files you change with `ruff check`; add no new issues compared with the parent branch.
 Push after every finished step and add a line to the Live log, so the next session can pick up from there.
@@ -65,7 +68,10 @@ Push after every finished step and add a line to the Live log, so the next sessi
 | `claude/phase-5-citations` | Elite Phase 5 (Citation Engine v2 + Citation Bank). Built on top of `claude/phase-3-rank-matrix`, so it has everything above | ✅ Done 21 Dec 2026 — included in Phase 4 |
 | `claude/phase-4-video-v2` | Elite Phase 4 (video audit v2 + website bot-check fix). Built on top of `claude/phase-5-citations`, so it has everything above | ✅ Done 21 Dec 2026 — the owner is testing this one now |
 | `claude/phase-7-global` | Elite Phase 7 (UK / CA / AU / DE, personal page, night check, owner sources, daily backup). Built on top of `claude/phase-4-video-v2` | ✅ Done 21 Dec 2026 — he tested it on 22 Dec (his notes became Phase 8) |
-| `claude/phase-8-sites-video` | Elite Phase 8 (8 landing page designs, study of the top businesses' homepages, video with voice, action bar on the lead page, wrong-stars repair). Built on top of `claude/phase-7-global` | ✅ Done 22 Dec 2026 — 517 tests pass, tried as a fresh ZIP; **waiting for his test** |
+| `claude/phase-8-sites-video` | Elite Phase 8 (8 landing page designs, study of the top businesses' homepages, video with voice, action bar on the lead page, wrong-stars repair). Built on top of `claude/phase-7-global` | ✅ Done 22 Dec 2026 — he tested it on 22 Dec (his notes became Phase 9) |
+| `claude/phase-9-full-audit` | Elite Phase 9 (full check with proof, 5 whole websites, the long and the short film, Citation Builder + Chrome form filler, update.bat, check of the whole tool). Built on top of `claude/phase-8-sites-video` | ✅ Done 23 Dec 2026 — also in the live tool; **waiting for his test** |
+
+**How he gets a new version (since Phase 9):** close the tool → double-click `update.bat` in its folder → `start.bat`.
 
 **Rule:** new work always goes on a test branch. It joins the live tool only after you test it and say OK.
 
@@ -129,8 +135,8 @@ Settings → Bring over (brings your keys and old leads from the old folder).
 
 | # | What | Why |
 |---|---|---|
-| 1 | Test the newest branch on your laptop: `claude/phase-8-sites-video` (it includes everything before it) | Real Google, real network |
-| 1c | Citation Builder (the tool fills listing forms, your team verifies): yes or no | Phase 5 second half; only with your OK |
+| 1 | Test Phase 9 on your laptop: full check, website, long and short video on 2 or 3 leads | Real Google, real network, Windows |
+| 1c | Test the Citation Builder on one client, with the Chrome form filler | He said he will test it (22 Dec) |
 | 1b | On **Find leads** type a ZIP, then press **Show neighborhoods** — send a screenshot | OpenStreetMap could not be reached from Claude's sandbox; it should work on your laptop |
 | 2 | PageSpeed key → Settings → Keys | Faster, complete website checks (25,000 free checks a day) |
 | 3 | Firecrawl key → Settings → Keys, then press **Test** | The tool needs its own key. The Firecrawl connector in Claude is only for Claude's own research; it does not give the key to the tool |
@@ -285,9 +291,7 @@ Style (New / Old), lead page GIF + “Email code”. Demo for A&E NYC Plumbing: 
     Yellow Pages; Katy TX plumbers — 22 local sources.
 - Not done yet: "is the listing page indexed" by a separate Google check (now: indexed = found in a search);
   competitor mining for the top 10 (now: the top 3 from the gap check + the bank grows with every check).
-- **Citation Builder** (semi-automatic form filling for paying clients) — waits for your OK: NAP pack → the tool
-  fills each site's form → your team does the email / phone / postcard verification and any captcha by hand →
-  tracker checks live / correct / indexed.
+- ✅ **Citation Builder** built in Phase 9 (23 Dec 2026): `leadengine/citations/`, `browser-filler/`, USER_GUIDE section 2f.
 
 ### Phase 6 — Optional paid Turbo (only with your OK)
 - DataForSEO for rank grids at scale and competitor business info (extra categories, review keywords, claim status). The free browser stays the default.
@@ -304,6 +308,32 @@ off unless he turns it on (`[preview] ai_text`); everything is free. Old saved s
 ("v2-old" = the silent one), an old `style = "pro"` in config.toml means "pick a new design" ("classic-pro" = the old page).
 Runtime data (`/data/`) is not part of the repo: never `git add` it (leads, keys, pages, videos live there).
 Ideas left: his own cloned voice (needs his recording), German texts for the pages and the video, more trade packs.
+
+### Phase 9 — Full check, whole websites, Citation Builder, check of the whole tool (✅ built 23 Dec 2026, branch `claude/phase-9-full-audit`)
+Owner's words (22 Dec, 14:07): the video must show many pinpoint problems so the owner feels that his whole website was checked, plus the SEO
+basics for everyone; a business with a very basic website must get something far better; look at experts and competitors and put their gap
+into our page; look at the whole tool again, tell him each thing, make it bug free; build the citation part better than the other tools; put it
+all into his real tool; then a new demo video.
+What was built and what was wrong: see PROGRESS.md (Phase 9 tables). How to use it: USER_GUIDE sections 0, 2f, 4, 4b.
+
+**How it works inside**
+- `leadengine/audit/`: `read.py` opens pages like a visitor (every fact with its place on the screen), `collect.py` reads the whole site and the
+  rivals, `rules.py` turns facts into points (good / weak / bad / unknown; weights follow Whitespark 2026), `lead.py` runs it for a lead and saves
+  `data/audits/<id>/audit.json` + pictures, `report.py` is the page under the film.
+- `leadengine/preview/`: `story.py` writes what is said (only from the points), `stage.py` is the filmed page, `screens.py` takes the Google pictures,
+  `video_v3.py` puts it together. Priorities (`prio`) decide what goes when the film gets too long.
+- `leadengine/sitebuild/site.py` + `templates/site`: the whole website. `LOOKS`: crew, daylight, ledger, nightline, word.
+- `leadengine/citations/`: `directories.py` (the checked list), `nap.py` (names, phones, streets in 5 countries), `finder.py` (search, open, compare),
+  `profile.py` (details + texts), `builder.py` (plan, re-check, score). The Chrome filler talks to `/api/filler` on this computer only.
+
+**Rules that must stay**
+- Nothing is claimed that was not measured. "Not found" only for a directory that was really searched.
+- Robot checks are never worked around: the tool stops and says so. The filler never sends a form.
+- Prices on previews: usual US ranges from HomeGuide with the source; other countries show none.
+- No blocking or flagging of emails by country (he had it removed on 21 Dec 2026).
+
+**Good next steps (only with his OK):** his own voice (needs the recording), German page and film texts, prices for UK / AU / CA from a source we can name,
+a monthly "what changed" film for paying clients, DataForSEO (paid).
 
 ## 7. Parked ideas (for later)
 
@@ -325,6 +355,9 @@ Ideas left: his own cloned voice (needs his recording), German texts for the pag
 | DataForSEO Maps: $0.0006 per search (standard), $0.002 (live) | [DataForSEO pricing](https://dataforseo.com/pricing/serp/google-maps-serp-api) |
 | Local Falcon: $0.05 per grid point (a 5×5 scan = $1.25) | Local Falcon pricing |
 | Whitespark Citation Finder $33–149 / month; BrightLocal Citation Builder $2–3.20 per site | Whitespark and BrightLocal pricing pages |
+| People who send video audits for a living advise 60 to 120 seconds with a few clear problems; reported replies 10–16 % against about 4 % for plain cold email (vendor numbers, not a study) | video prospecting guides, read 22 Dec 2026 |
+| Local ranking factors 2026 (47 experts): map pack = Google profile 32 %, reviews 20 %, on-page 15 %, citations 6 %; for AI answers citations 13 % | Whitespark Local Search Ranking Factors 2026 |
+| About 7 of 10 homeowners are more likely to call when they see prices, about 8 of 10 look at online booking | homeowner surveys 2025, read 22 Dec 2026 |
 
 ---
 

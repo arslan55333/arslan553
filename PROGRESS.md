@@ -2,7 +2,8 @@
 
 ## Current Status
 - Current phase: **all phases (0–10) + Rounds 2–5 built and self-tested**. Remaining: owner's live runs on a real PC/network (see "Next Steps").
-- Latest: Elite Phase 8 (22 Dec 2026, branch `claude/phase-8-sites-video`, built on Phase 7): detailed landing pages in 8 designs, study of the top businesses' homepages, video v3 with voice, action bar on the lead page, wrong-stars fix.
+- Latest: Elite Phase 9 (23 Dec 2026, branch `claude/phase-9-full-audit`, built on Phase 8): full check with proof, whole websites as previews, the film that walks through the check, Citation Builder with a Chrome form filler, update.bat, check of the whole tool.
+- Before: Elite Phase 8 (22 Dec 2026, branch `claude/phase-8-sites-video`, built on Phase 7): detailed landing pages in 8 designs, study of the top businesses' homepages, video v3 with voice, action bar on the lead page, wrong-stars fix.
 - Before: Elite Phase 7 (21 Dec 2026, branch `claude/phase-7-global`, built on Phase 4): UK / Canada / Australia / Germany, personal page per lead, night check, owner sources, daily backup.
 - Before: Elite Phase 4 (21 Dec 2026, branch `claude/phase-4-video-v2`, built on Phase 5): video audit v2 + website bot-check fix.
 - Before: Elite Phase 5 (21 Dec 2026, branch `claude/phase-5-citations`): Citation Engine v2 + Citation Bank — see PROJECT_STATUS.md.
@@ -57,6 +58,31 @@
 - [x] Phase 10 — Hardening & polish (self-tested; CI on Linux + Windows)
 
 ## Phase Log (newest first)
+### Elite Phase 9 — Full check, whole websites, Citation Builder, check of the whole tool (2026-12-23, branch `claude/phase-9-full-audit`)
+His words (22 Dec): the video names only one or two points, it must feel like a real audit of the whole website and the SEO basics; the landing page
+isn't good enough; look at the whole tool again and make it bug free; build the citation part and go beyond the other tools; update his real tool.
+
+| Part | Where | State |
+|---|---|---|
+| **Full check**: website (every page), SEO basics, Google listing, directories, phone, speed: 20 to 60 points, each with proof, reason and fix. A point that could not be measured is "unknown" and never claimed | `leadengine/audit/` (read, collect, rules, lead, report, trades) | ✅ |
+| **Film** built on the check: circles on the real page, Yelp / Facebook / BBB table, Google result with a better title, race against a competitor on a slow phone, table with the three above, the whole list, then the new website. Long (2 to 3 min) or short (90 s); chapters on the page under it | `preview/story.py`, `stage.py`, `video_v3.py` | ✅ |
+| **Whole websites**: 5 new looks, home + a page per service + a page per town, booking box, usual prices with source (US), ZIP check, "what's going on?" with first help, counted review topics, schema, own photos first | `sitebuild/site.py`, `templates/site`, `assets/site.js`, `prices.py`, `first_help.py`, `photos.py`, `stock.py` | ✅ |
+| Gap in the market counted on 50 real homepages (6 show a price, 1 lets you pick a time, 0 check the ZIP) | `docs/research-plumber-homepages.md` | ✅ |
+| **Citation Builder**: 92 checked directories for 5 countries, plan per client by country and trade, one precise finder (free Google in our own browser, stops at a robot check), a different text for every directory, weekly re-check, report + CSV | `leadengine/citations/`, `ui/citation_builder.py` | ✅ |
+| **Chrome form filler**: tried on 40 real sign-up pages in 5 countries (nothing sent): fills, marks, never presses a button, never touches passwords or robot checks | `browser-filler/` | ✅ |
+| **update.bat**: the tool updates itself in its own folder: backup, new files, old version back when something fails, `--undo` | `scripts/update.py`, Settings → Backups | ✅ |
+| **Check of the whole tool** on a copy: 80 page types opened at two screen sizes, 92 buttons pressed, one job of each of the 21 kinds run for real; stress test of the 5 websites (8 kinds of businesses, 6 widths, with and without photos) | see the bug list below | ✅ |
+
+**Found and fixed in the check of the whole tool**
+- One dead website held up a whole scan for minutes (it was asked again for every page and every step). Now it is left alone after two tries.
+- An empty box, an old link or a crash showed raw program text. Now a normal page with a way back.
+- Every time was shown in UTC (five hours off in Pakistan); a call-back reminder rang five hours late.
+- The quick citation check said "not on Yelp / Facebook" although the business was there, and once took a firm in another state. Replaced by the new finder everywhere.
+- "Price list" and "Word of mouth" designs crashed without prices or reviews; UK/AU times stuck out of the box; a wall of tools was shown for a pet groomer; "we're open" was shown without opening hours.
+- "2-10 Thorp Rd" and "10 Thorp Road" counted as two addresses; a supply shop was told to call itself a plumber; the film promised a price on pages without prices.
+- A search that was cut short by Google's robot check was kept as the truth for 30 days. Now for one day.
+- Tables and lists were wider than the screen on a phone (credits, rescue, keywords, areas, lead details); the client's citation report ran off the page with long links.
+
 ### Elite Phase 8 — Landing pages + human-like video (2026-12-22, branch `claude/phase-8-sites-video`)
 His test of Phase 7: preview too basic and always the same look; video 20 s with only a name and a phone; buttons too far down.
 | Part | Where | State |
