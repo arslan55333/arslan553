@@ -111,7 +111,7 @@ def rejudge(found: dict[str, Any], biz: dict[str, Any]) -> dict[str, Any]:
     for x in found.get("listings") or []:
         issues = [i for i in x.get("issues") or [] if "another address" not in i and "another phone" not in i]
         key, tel = nap.street_key(x.get("address")), nap.digits(x.get("phone"), biz["cc"])
-        ok = None if not key or not biz["street"] else key == biz["street"]
+        ok = None if not key or not biz["street"] else nap.same_key(key, biz["street"])
         same = None if not tel or not biz["phone"] else tel == biz["phone"]
         if same is False:
             issues.append(f"shows another phone number: {x['phone']}")

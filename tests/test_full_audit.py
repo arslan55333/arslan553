@@ -100,6 +100,11 @@ def test_google_and_the_ones_above():
     assert all(good[k].state == "good" for k in ("rank", "category", "extra_categories", "reviews_count", "claimed", "cover", "hours", "google_book", "google_about", "google_posts", "website"))
 
 
+def test_a_supply_shop_is_not_told_to_call_itself_a_plumber():
+    near = [{"name": n, "short": n, "categories": ["Plumber"], "reviews": 50} for n in ("Ace", "Best", "City")]
+    assert points(f(categories=["Plumbing supply store"]), {"near": near})["category"].state == "good" and points(f(categories=["Handyman"]), {"near": near})["category"].state == "bad"
+
+
 def test_without_a_website_the_ones_above_are_counted():
     flags = {k: "x" for k in ("online_booking", "reviews", "service_areas")}
     rivals = [{"short": n, "count": {"pages": p, "service": s, "town": t}, "flags": flags, "schema": True} for n, p, s, t in (("Ace", 60, 12, 5), ("Best", 400, 30, 40), ("City", 20, 4, 0))]

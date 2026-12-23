@@ -117,6 +117,9 @@ def test_the_new_website_is_offered_without_pushing():
     f = facts([pt("title", say="t")], site=HOME, new=new, prices=True, gaps={"time_slots": True}, rivals_n=5, new_services=6, new_towns=3, link=True)
     text = said(f)
     assert "take this as another idea" in text and "None of the five above you has that." in text and "None of the five above you shows a price" not in text and "6 of them, and 3 more for the towns around Katy" in text and "right under this video" in text
+    signs = {**new, "boxes": {**new["boxes"], "signs": {"x": 0, "y": 900, "w": 1200, "h": 500}}}
+    small = {**f, "new": signs, "gaps": {}}
+    assert "get a price, and what to do" in said({**small, "first_help": True}) and "get a price" not in said({**small, "prices": None, "first_help": True}) and "what to do until" not in said({**small, "prices": None})      # only what the page really has
     text = said({**f, "link": False})
     assert "right under this video" not in text.split("whole list")[-1]
     assert "reply to my email" in said(facts([pt("title", say="t")], site=HOME)) and "new website" not in said(facts([pt("title", say="t")], site=HOME))

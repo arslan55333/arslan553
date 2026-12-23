@@ -131,14 +131,34 @@ def street_key(address: str | None) -> str:
     return f"{m[2].replace(' ', '').lower()} {re.sub(r'(straße|strasse|str[.])$', 'str', m[1].lower())}" if m else ""
 
 
+def _numbers(num: str) -> tuple[int, int] | None:
+    m = re.match(r"(\d+)[a-z]?(?:-(\d+)[a-z]?)?$", num)
+    if not m:
+        return None
+    lo, hi = int(m[1]), int(m[2] or m[1])
+    return (lo, hi) if lo <= hi <= lo + 60 else None                      # "168-46" in Queens is one number, "2-10" is a range
+
+
+def same_key(a: str | None, b: str | None) -> bool:
+    """Two street keys for one place: "2-10 thorp" and "10 thorp", "12a high" and "12 high"."""
+    if not a or not b or a == b:
+        return bool(a) and a == b
+    (na, _, sa), (nb, _, sb) = a.partition(" "), b.partition(" ")
+    x, y = _numbers(na), _numbers(nb)
+    return sa == sb and x is not None and y is not None and x[0] <= y[1] and y[0] <= x[1]
+
+
 def zips(text: str, country: str | None = "US") -> list[str]:
     rx = ZIPS.get(cc_of(country), ZIPS["US"])
     return list(dict.fromkeys(" ".join(g for g in m.groups() if g).upper() for m in rx.finditer(text or "")))
 
 
 def nice_phone(phone: str | None, country: str | None = "US") -> str:
+    """The number the way people write it there: (281) 555-0100, 0161 203 6060."""
     d = digits(phone, country)
-    return f"({d[:3]}) {d[3:6]}-{d[6:]}" if cc_of(country) in ("US", "CA") and len(d) == 10 else str(phone or "")
+    if cc_of(country) in ("US", "CA"):
+        return f"({d[:3]}) {d[3:6]}-{d[6:]}" if len(d) == 10 else str(phone or "")
+    return next(iter(phone_searches(phone, country)), str(phone or "")) if len(d) >= 6 else str(phone or "")
 
 
 def search_name(name: str | None) -> str:

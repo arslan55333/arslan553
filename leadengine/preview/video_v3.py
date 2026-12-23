@@ -258,10 +258,10 @@ def web_table(w: dict[str, Any], f: dict[str, Any], name: str) -> dict[str, Any]
     rows = [{"id": "w_google", "name": "Google", "found": True, "address": (f.get("address") or "").split(",")[0] if nap.street_key(f.get("address")) else "", "phone": nap.nice_phone(f.get("phone"), cc), "me": True}]
     twice = {d["key"]: d for d in w.get("duplicates") or []}
     for x in sorted(w.get("listings") or [], key=lambda x: (not x["issues"] and x["key"] not in twice, not x["core"]))[:5]:
-        rows.append({"id": f"w_{x['key']}", "name": x["site"], "found": True, "address": x.get("address"), "phone": x.get("phone"), "bad_address": bool(x.get("address")) and nap.street_key(x["address"]) != main, "bad_phone": x.get("phone_ok") is False})
-        extra = [t for t in (twice.get(x["key"]) or {}).get("addresses") or [] if nap.street_key(t) != nap.street_key(x.get("address"))]
+        rows.append({"id": f"w_{x['key']}", "name": x["site"], "found": True, "address": x.get("address"), "phone": nap.nice_phone(x.get("phone"), cc) if x.get("phone") else "", "bad_address": bool(x.get("address")) and not nap.same_key(nap.street_key(x["address"]), main), "bad_phone": x.get("phone_ok") is False})
+        extra = [t for t in (twice.get(x["key"]) or {}).get("addresses") or [] if not nap.same_key(nap.street_key(t), nap.street_key(x.get("address")))]
         if x["key"] in twice and len(rows) < 7:
-            rows.append({"id": f"w_{x['key']}2", "name": f"{x['site']}, second page", "found": True, "address": extra[0] if extra else x.get("address"), "phone": "", "bad_address": bool(extra) and nap.street_key(extra[0]) != main})
+            rows.append({"id": f"w_{x['key']}2", "name": f"{x['site']}, second page", "found": True, "address": extra[0] if extra else x.get("address"), "phone": "", "bad_address": bool(extra) and not nap.same_key(nap.street_key(extra[0]), main)})
     rows += [{"id": f"w_no{i}", "name": n, "found": False} for i, n in enumerate((w.get("missing_core") or [])[: max(2, 8 - len(rows))])]
     return {"title": f"{name}: where else you are listed", "rows": rows[:9]}
 
@@ -277,7 +277,7 @@ async def make_film(browser, a: dict[str, Any], folder: Path, out: Path, f: dict
         say("    looking at the new website")
         f["new"] = await screens.new_page(browser, preview_url, out)
     p = preview or {}
-    f.update(prices=p.get("prices"), mentions_shown=bool(p.get("topics")), new_services=sum(1 for x in p.get("pages") or [] if x["kind"] == "service"), new_towns=sum(1 for x in p.get("pages") or [] if x["kind"] == "town"))
+    f.update(prices=p.get("prices"), first_help=bool(p.get("pages")), mentions_shown=bool(p.get("topics")), new_services=sum(1 for x in p.get("pages") or [] if x["kind"] == "service"), new_towns=sum(1 for x in p.get("pages") or [] if x["kind"] == "town"))
     material(a, folder, f, f.get("new"), out)
     lines = story.script(f, length)
     for x in lines:

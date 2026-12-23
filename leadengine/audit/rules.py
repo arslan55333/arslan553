@@ -19,6 +19,7 @@ from leadengine.normalize import normalize_phone
 
 GROUPS = {"google": "Your Google listing", "web": "Other places on the web", "search": "SEO basics", "site": "Your website", "phone": "On a phone", "speed": "Speed", "tech": "Under the hood"}
 GENERIC_H1 = re.compile(r"^(welcome( to)?( our (web)?site)?|home( ?page)?|about( us)?|hello|our services|services|contact( us)?|untitled)\b[\s!.,]*$", re.I)
+OTHER_KIND = re.compile(r"\b(stores?|shops?|merchants?|suppl(y|ies|ier|iers)|wholesal\w*|schools?|manufactur\w*|rental|association|warehouse|distribut\w*|showroom|dealer)\b", re.I)
 MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
 
 
@@ -125,6 +126,8 @@ def google_part(f, data, today, put) -> None:
     if cats and len(top) >= 3:
         common, n = Counter(x["categories"][0] for x in top).most_common(1)[0]
         same = cats[0].lower() == common.lower() or n < 2
+        if not same and OTHER_KIND.search(cats[0]) and not OTHER_KIND.search(common):        # a supply shop is no plumber: its category is right
+            same = True
         put("category", "google", same, "Main category on Google", f"Yours is “{cats[0]}”" + ("" if same else f", and {n} of the first 3 use “{common}”") + ".",
             why="The main category is the strongest thing you can set yourself on a Google listing.", fix=f"Change the main category to “{common}”.", weight=9, note="main category is off",
             say=f"Google has you down as {cats[0]}. {'All three' if n == 3 else 'Two of the first three'} at the top use {common}.", where="listing")
@@ -195,8 +198,8 @@ def web_part(f, data, put) -> None:
         first, second = (spots[0], spots[1]) if two else ({}, {})
         put("dir_address", "web", "bad" if two else "good", "The same address everywhere", f"{_join(first['sites'][:3])} {'say' if len(first['sites'][:3]) > 1 else 'says'} {first['t']}. {_join(second['sites'][:3])} {'say' if len(second['sites'][:3]) > 1 else 'says'} {second['t']}." if two else "Every place shows the same one.",
             why="When the address differs, Google is not sure which one is right and trusts both less.", fix="Decide which one is right and correct the others.", weight=8, note=f"{len(spots)} different addresses", where="web", extra={"one": [first["sites"][0], first["t"]], "two": [second["sites"][0], second["t"]]} if two else {},
-            say=f"And your address isn't the same everywhere. {first['sites'][0].replace(' page', '')} says {_street(first['t'])}, {second['sites'][0].replace(' page', '')} says {_street(second['t'])}. Google can't know which one is right." if two and first["sites"][0] != second["sites"][0] else
-                f"And {second['sites'][0].replace(' page', '')} has you twice, with two different addresses. {_street(first['t'])} and {_street(second['t'])}." if two else "")
+            say=f"And your address isn't the same everywhere. {first['sites'][0].replace(' page', '')} says {_spot(first['t'], second['t'])}, {second['sites'][0].replace(' page', '')} says {_spot(second['t'], first['t'])}. Google can't know which one is right." if two and first["sites"][0] != second["sites"][0] else
+                f"And {second['sites'][0].replace(' page', '')} has you twice, with two different addresses. {_spot(first['t'], second['t'])} and {_spot(second['t'], first['t'])}." if two else "")
     tel = [x for x in w.get("listings") or [] if x.get("phone_ok") is not None]
     if tel:
         bad = [x for x in tel if x["phone_ok"] is False]
@@ -206,6 +209,14 @@ def web_part(f, data, put) -> None:
     if seen or tel:
         put("dir_twice", "web", "weak" if twice else "good", "One page per directory", f"{_join([d['site'] for d in twice])} {'has' if len(twice) == 1 else 'have'} two pages for you." if twice else "No doubles found.", why="Reviews and trust get split over two pages.", fix=f"Report the old one on {_join([d['site'] for d in twice])} and keep the right one." if twice else "", weight=5,
             note=f"two pages on {twice[0]['site']}" if twice else "", where="web")
+
+
+def _spot(t: str, other: str) -> str:
+    """How to say an address next to another one: the street is enough, unless it is the same street."""
+    if _street(t).lower() != _street(other).lower():
+        return _street(t)
+    m = re.match(r"\s*([\d-]+[A-Za-z]?)", t)
+    return f"number {m[1]} {_street(t)}" if m else _street(t)
 
 
 def _street(t: str) -> str:

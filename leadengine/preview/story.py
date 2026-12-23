@@ -289,7 +289,8 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
         if nb.get("prices") and f.get("prices"):
             add(Line("Here's what jobs usually cost. Most people want to see that before they call." + (f" {none} shows a price." if gap.get("prices") else ""), "new", scroll=y("prices", 30), cursor=(700, 330), flicks=3, prio=690 if brief else 860))
         if nb.get("signs"):
-            add(Line("They click on what's wrong, and get a price, and what to do until you're there.", "new", scroll=y("signs", 30), cursor=(330, 330), flicks=3, prio=430))
+            what_they_get = "get a price, and what to do until you're there" if f.get("prices") and f.get("first_help") else "see what it usually is, and what to do until you're there" if f.get("first_help") else "see what it usually is"
+            add(Line(f"They click on what's wrong, and {what_they_get}.", "new", scroll=y("signs", 30), cursor=(330, 330), flicks=3, prio=430))
         if nb.get("reviews") and mine:
             add(Line("Your real Google reviews, and what people praise, counted." if f.get("mentions_shown") else "Your real Google reviews, word for word.", "new", scroll=y("reviews", 30), cursor=(700, 380), flicks=3, prio=700))
         elif nb.get("first") and not mine:

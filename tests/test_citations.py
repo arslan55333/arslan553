@@ -60,6 +60,13 @@ def test_parsers():
     assert phones_in("Call (718) 526-2623 or 718.555.0100") == {"7185262623", "7185550100"}
 
 
+def test_one_place_written_two_ways():
+    same = lambda a, b: nap.same_key(nap.street_key(a), nap.street_key(b))                                    # noqa: E731
+    assert same("2-10 Thorp Rd, Manchester", "10 Thorp Road") and same("12a High St", "12 High Street") and same("14-16 High Street", "15 High St")
+    assert not same("12 High St", "14 High St") and not same("168-46 Douglas Ave", "168-40 Douglas Ave") and not same("12 High St", "12 Low St") and not same("", "12 High St")
+    assert nap.nice_phone("+44 161 203 6060", "GB") == nap.nice_phone("+441612036060", "GB") == "0161 203 6060" and nap.nice_phone("2815550100") == "(281) 555-0100" and nap.nice_phone("+61 2 5550 1420", "AU") == "02 5550 1420"
+
+
 def test_names_addresses_and_phones_in_five_countries():
     assert [x["t"] for x in nap.streets("Updated December 2026 187-40 Hollis Ave, Jamaica")] == ["187-40 Hollis Ave"] and nap.streets("264 W 40th St")[0]["key"] == "264 40th"
     assert nap.core_name("Acme Plumbing, LLC - 24/7 Emergency") == "Acme Plumbing" and nap.search_name("True North Plumbing Company") == "True North Plumbing"

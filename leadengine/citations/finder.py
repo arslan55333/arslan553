@@ -232,7 +232,7 @@ def judge(row: dict[str, Any], biz: dict[str, Any], page: dict[str, Any] | None 
         issues.append(f"shows another phone number: {nap.nice_phone(other, cc)}")
     address_ok = None
     if street and biz["street"]:
-        address_ok = street["key"] == biz["street"]
+        address_ok = nap.same_key(street["key"], biz["street"])
         if not address_ok:
             issues.append(f"shows another address: {street['t']}")
     return {"title": title[:120], "phone": biz["shown"] if has_phone else nap.nice_phone(other, cc) if other else "", "address": street["t"] if street else "", "street_key": street["key"] if street else "", "phone_ok": phone_ok, "address_ok": address_ok, "issues": issues,
@@ -346,11 +346,11 @@ def report(done: list[dict[str, Any]], others: list[dict[str, Any]], answered: s
     base = biz["street"] or (keys.most_common(1)[0][0] if keys and keys.most_common(1)[0][1] >= 2 else "")
     listings, dupes = [], []
     for rows in per.values():
-        rows.sort(key=lambda r: (r["sure"] != "phone", r["street_key"] != base))
+        rows.sort(key=lambda r: (r["sure"] != "phone", not nap.same_key(r["street_key"], base)))
         d: Directory = rows[0]["d"]
         for r in rows:
             if not biz["street"] and base and r["street_key"]:
-                r["address_ok"] = r["street_key"] == base
+                r["address_ok"] = nap.same_key(r["street_key"], base)
         a = rows[0]
         bad = [i for i in a["issues"]] + ([f"shows another address: {a['address']}"] if a["address_ok"] is False and not any("address" in i for i in a["issues"]) else [])
         listings.append({"site": d.name, "key": d.key, "directory": True, "core": d.tier == 1, "kind": d.kind, "url": a["url"], "title": a["title"], "phone": a["phone"], "address": a["address"], "phone_ok": a["phone_ok"], "zip_ok": None, "street_ok": a["address_ok"], "issues": bad, "snippet": a["text"],
@@ -368,11 +368,13 @@ def report(done: list[dict[str, Any]], others: list[dict[str, Any]], answered: s
     for rows in per.values():
         for r in rows:
             if r["street_key"]:
-                places.setdefault(r["street_key"], {"t": r["address"], "sites": []})
-                if r["d"].name not in places[r["street_key"]]["sites"]:
-                    places[r["street_key"]]["sites"].append(r["d"].name)
+                k = next((k for k in places if nap.same_key(k, r["street_key"])), r["street_key"])
+                places.setdefault(k, {"t": r["address"], "sites": []})
+                if r["d"].name not in places[k]["sites"]:
+                    places[k]["sites"].append(r["d"].name)
     if biz["street"]:
-        places.setdefault(biz["street"], {"t": (biz["address"] or "").split(",")[0], "sites": []})["sites"].insert(0, "Google")
+        k = next((k for k in places if nap.same_key(k, biz["street"])), biz["street"])
+        places.setdefault(k, {"t": (biz["address"] or "").split(",")[0], "sites": []})["sites"].insert(0, "Google")
     wrong = [x for x in listings if x["issues"]]
     issues = [f"{x['site']} {x['issues'][0]}" for x in wrong[:6]] + [f"{d['site']} has {d['count']} pages for this business" for d in dupes[:3]]
     if core_missing:
