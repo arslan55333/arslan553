@@ -90,6 +90,16 @@ def test_the_worst_points_of_the_website_always_stay_in():
     assert got.marks and got.found == "template text left in" and got.scroll > 300                    # circled in its place, the page scrolled there
 
 
+def test_the_points_of_the_first_email_are_always_in_the_film():
+    many = [pt(f"x{i}", weight=10, where="home", box={"x": 100, "y": 300 * i, "w": 200, "h": 40}, say=f"This is point {i}, and it takes quite a while to explain what is wrong with it and why.") for i in range(9)]
+    claim = pt("claimed", group="google", weight=9, say="It also still says Claim this business.", mail="your Google listing still says so")
+    lst = {**LISTING, "claim": {"x": 80, "y": 500, "w": 408, "h": 40}}
+    f = facts([*many, claim, pt("https", weight=10, say="Up here it says Not secure.", mail="browsers show it"), pt("fits", group="phone", weight=10, say="On a phone it is shrunk down.", mail="on a phone it is shrunk")], site={**HOME, "phone": {"shot": "phone.jpg"}}, maps=maps(rank=14), listing=lst)
+    for length in ("full", "short"):
+        text = said(f, length=length)
+        assert "Claim this business" in text and "Not secure" in text and "shrunk down" in text, length
+
+
 def test_small_points_are_read_over_the_list():
     checks = [pt("prices", "weak"), pt("booking", "weak"), pt("faq", "weak", weight=4), pt("licence", "weak", weight=5), *[pt(f"g{i}", "good") for i in range(14)]]
     f = facts(checks, site=HOME, rows=[("Your website", checks)])
@@ -117,6 +127,9 @@ def test_the_new_website_is_offered_without_pushing():
     f = facts([pt("title", say="t")], site=HOME, new=new, prices=True, gaps={"time_slots": True}, rivals_n=5, new_services=6, new_towns=3, link=True)
     text = said(f)
     assert "take this as another idea" in text and "None of the five above you has that." in text and "None of the five above you shows a price" not in text and "6 of them, and 3 more for the towns around Katy" in text and "right under this video" in text
+    for k, words in ((5, "All five above you have online booking. Now you have it too."), (3, "Three of the five above you let people book online. Now you do too."), (1, "Only one of the five above you lets people book online.")):
+        text = said({**f, "rivals_book": k})                                                                                        # never against the table in the same film
+        assert words in text and "has that" not in text
     signs = {**new, "boxes": {**new["boxes"], "signs": {"x": 0, "y": 900, "w": 1200, "h": 500}}}
     small = {**f, "new": signs, "gaps": {}}
     assert "get a price, and what to do" in said({**small, "first_help": True}) and "get a price" not in said({**small, "prices": None, "first_help": True}) and "what to do until" not in said({**small, "prices": None})      # only what the page really has
@@ -239,6 +252,30 @@ def test_a_listing_without_reviews_clears_an_old_wrong_number():
 def test_same_place_ignores_the_rest_of_the_link():
     a = "https://www.google.com/maps/place/X/data=!4m7!3m6!1s0x8641216617e2982f:0x62773e4719c4f2a8!8m2"
     assert screens.same_place(a, "https://maps.google.com/?x=0x8641216617E2982F:0x62773e4719c4f2a8") and not screens.same_place(a, "https://x/0x1:0x2") and not screens.same_place(None, a)
+
+
+def test_an_empty_map_is_seen_and_the_film_then_stays_on_the_list():
+    import io
+
+    from PIL import Image, ImageDraw
+
+    def png(im):
+        out = io.BytesIO()
+        im.save(out, "PNG")
+        return out.getvalue()
+    paper = Image.new("RGB", (660, 560), (242, 239, 232))                       # Google's empty map: beige square paper
+    lines = ImageDraw.Draw(paper)
+    for i in range(0, 660, 8):
+        lines.line((i, 0, i, 560), fill=(248, 245, 238))
+    town = Image.new("RGB", (660, 560), (247, 247, 247))                        # land, water and a road
+    ImageDraw.Draw(town).rectangle((0, 300, 660, 560), fill=(143, 218, 237))
+    half = town.copy()
+    half.paste(paper.crop((0, 0, 330, 560)), (0, 0))                            # half of the squares still missing
+    assert screens._missing(png(paper)) > 0.95 and screens._missing(png(town)) == 0 and 0.4 < screens._missing(png(half)) < 0.6
+    lots = [pt(f"x{i}") for i in range(8)]
+    first = story.script(facts(lots, maps=maps(rank=14)))[0]
+    close = story.script(facts(lots, maps=maps(rank=14) | {"drawn": False}))[0]
+    assert first.win == close.win == "maps" and first.zoom == 1.0 and close.zoom > 1.5
 
 
 def test_a_circle_follows_a_box_or_a_piece_of_the_page():

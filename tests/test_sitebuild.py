@@ -133,6 +133,20 @@ def test_what_a_homepage_shows():
     assert not {"team", "process", "years", "trust_badges"} & {k for k, v in sections.detect(loose).items() if v["has"]}
 
 
+def test_book_online_is_a_booking_service_or_a_button_not_a_phrase():
+    has = lambda **kw: sections.detect({"text": "We fix leaks. " * 40, **kw})["online_booking"]["has"]                       # noqa: E731
+    assert not has(text="Call today to schedule your appointment. Schedule service by phone. " * 9)
+    assert not has(scripts=["https://static.servicetitan.com/marketing/dni.js", "https://cdn.jobber.com/yr/js/rum.js"]) and not has(links=[{"t": "Schedule now", "h": "tel:+12815550100"}, {"t": "Schedule a call", "h": "/contact"}])
+    assert has(scripts=["https://embed.scheduler.servicetitan.com/scheduler-v1.js"]) and has(scripts=["https://online-booking.housecallpro.com/script.js"]) and has(links=[{"t": "Schedule Service", "h": "/contact"}])
+    assert has(buttons=[{"t": "BOOK NOW"}]) and has(text="You can schedule your visit online at any hour. " * 12) and has(links=[{"t": "Termin vereinbaren", "h": "/termin"}])
+
+
+def test_prices_are_seen_in_every_currency():
+    has = lambda t: sections.detect({"text": "We fix leaks and drains every day. " * 14 + t})["prices"]["has"]                  # noqa: E731
+    assert has("Drain cleaning from $99.") and has("Call out from £85 plus VAT.") and has("Rohrreinigung ab 89 € inkl. Anfahrt.") and has("Festpreis: 1.200 € komplett.")
+    assert not has("$50 off your first repair.") and not has("Insured up to £5,000,000 million.") and not has("20 € Rabatt auf die erste Reparatur.") and not has("We came out 24 times.")
+
+
 def test_compare_counts_and_missing():
     r = study.compare(["A", "B", "C", "D"], "plumber", [{"financing": "x", "reviews": "x"}] * 3 + [{"reviews": "x"}], {"reviews": "x"})
     top = {x["key"]: x for x in r["top"]}

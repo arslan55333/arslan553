@@ -160,6 +160,7 @@ def face_frames(src: Path | None, out: Path) -> int:
 
 def material(a: dict[str, Any], folder: Path, f: dict[str, Any], new: dict[str, Any] | None, out: Path) -> dict[str, Any]:
     """Everything the stage shows, from the check (``a``, pictures in ``folder``) and the new website (``new``, in ``out``)."""
+    from leadengine.audit.report import rival_pages, rival_reviews
     from leadengine.audit.rules import GROUPS
 
     pic = lambda n: stage.uri(folder, n)                          # noqa: E731
@@ -213,12 +214,12 @@ def material(a: dict[str, Any], folder: Path, f: dict[str, Any], new: dict[str, 
     f["places"] = web_table(a.get("web") or {}, f, short_name)
     if rivals:
         top = rivals[:3]
-        seen = {x["short"]: x.get("reviews") for x in a.get("near") or []}
+        seen = rival_reviews(a, top)
         num = lambda v: "-" if v is None else "400+" if v == 400 else f"{v:,}" if isinstance(v, int) else str(v)            # noqa: E731
         c, best = (site or {}).get("count") or {}, lambda k: max(r["count"][k] for r in top)
         rows = [{"id": "s_pages", "cells": ["Pages Google can find", num(c.get("pages", 0)), *(num(r["count"]["pages"]) for r in top)], "bad": c.get("pages", 0) < .6 * best("pages")},
-                {"id": "s_service", "cells": ["Pages about a service", num(c.get("service", 0)), *(num(r["count"]["service"]) for r in top)], "bad": c.get("service", 0) < best("service") - 2},
-                {"id": "s_town", "cells": ["Pages about a town", num(c.get("town", 0)), *(num(r["count"]["town"]) for r in top)], "bad": c.get("town", 0) < best("town") - 1}]
+                {"id": "s_service", "cells": ["Pages about a service", num(c.get("service", 0)), *(num(rival_pages(r, "service")) for r in top)], "bad": c.get("service", 0) < best("service") - 2},
+                {"id": "s_town", "cells": ["Pages about a town", num(c.get("town", 0)), *(num(rival_pages(r, "town")) for r in top)], "bad": c.get("town", 0) < best("town") - 1}]
         free = []
         if sum(1 for r in top if seen.get(r["short"]) is not None) >= 1:
             rows.append({"id": "s_rev", "cells": ["Google reviews", num(f.get("reviews") or 0), *(num(seen.get(r["short"])) for r in top)], "bad": (f.get("reviews") or 0) < .5 * max((seen.get(r["short"]) or 0 for r in top), default=0)})
@@ -242,7 +243,7 @@ def material(a: dict[str, Any], folder: Path, f: dict[str, Any], new: dict[str, 
     n = len(rivals)
     if n >= 3 and study.get("v") == 2:
         have = {c["key"]: c["count"] for c in study.get("counts") or []}
-        f["gaps"], f["rivals_n"] = {k: True for k in ("prices", "time_slots", "zip_check") if not have.get(k)}, n
+        f["gaps"], f["rivals_n"], f["rivals_book"] = {k: True for k in ("prices", "time_slots", "zip_check") if not have.get(k)}, n, have.get("online_booking") or 0
     return f
 
 

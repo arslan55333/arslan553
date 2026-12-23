@@ -294,11 +294,14 @@ def search_part(f, data, site, today, put) -> None:
         why="People search with their town's name. No page for the town, no place in that search.", fix=f"Start with {_join(f['towns'][1:4]) or 'the three towns you work in most'}: one honest page each, with jobs you did there.", weight=8, note="no town pages" if not mine_t else f"only {mine_t} town {'page' if mine_t == 1 else 'pages'}",
         say=(f"And there's no page for {_join(f['towns'][1:3], 'or')}." if len(f["towns"]) >= 3 and not mine_t else ""), where="sheet")
     if rivals:
-        avg = statistics.mean(r["count"]["pages"] for r in rivals[:3])
-        n = site["count"]["pages"]
-        put("pages", "search", "good" if n >= .6 * avg else "weak" if n >= .3 * avg else "bad", "Size of the website", f"I found {n} {'page' if n == 1 else 'pages'} on yours, and {_join([_n(r['count']['pages']) for r in rivals[:3]])} on the {'three' if len(rivals) >= 3 else len(rivals)} above you.",
-            why="Every good page is one more search you can be found for.", fix="Services first, then towns, then the questions customers ask you.", weight=7, note=f"{n} {'page' if n == 1 else 'pages'} against {round(avg)}",
-            say=f"I counted the pages Google can find. You have {n}. {'They have' if len(rivals) > 1 else 'The first one has'} {_join([_n(r['count']['pages']) for r in rivals[:3]])}." if n < .6 * avg else "", where="sheet")
+        theirs = [r["count"]["pages"] for r in rivals[:3]]
+        usual = statistics.median(theirs)                       # the middle one: a single huge website does not make everybody else small
+        n, k = site["count"]["pages"], len(theirs)
+        more = [x for x in theirs if x > n]                     # the film names the ones that really have more
+        they = "The first one has" if k == 1 else "They have" if len(more) == k else f"{'Two' if len(more) == 2 else 'One'} of the {'three' if k == 3 else 'two'} above you {'have' if len(more) == 2 else 'has'}"
+        put("pages", "search", "good" if n >= .6 * usual else "weak" if n >= .3 * usual else "bad", "Size of the website", f"I found {n} {'page' if n == 1 else 'pages'} on yours, and {_join([_n(x) for x in theirs])} on the {'three' if k == 3 else k} above you.",
+            why="Every good page is one more search you can be found for.", fix="Services first, then towns, then the questions customers ask you.", weight=7, note=f"{n} {'page' if n == 1 else 'pages'} against {_n(round(usual))}",
+            say=f"I counted the pages Google can find. You have {n}. {they} {_join([_n(x) for x in more])}." if n < .6 * usual else "", where="sheet")
     # who, where, how to call: does the site say the same as Google?
     ld = h.get("biz_ld") or next((p["biz_ld"] for p in site["pages"] if p.get("biz_ld")), None)
     micro = any(re.search(r"business|plumber|electric|contractor|store", m, re.I) for m in h.get("micro") or [])
@@ -445,7 +448,7 @@ def site_part(f, data, site, put) -> None:
         real = "reviews" in flags or "review_widget" in flags or any(p["kind"] == "reviews" for p in site["pages"])
         put("site_reviews", "site", "good" if real else "bad", "Your reviews on the site", "They are there." if real else f"You have {mine:,} on Google, and none of them are here.", why="People look for proof before they call.", fix="Show three to five real Google reviews, word for word, with a link to the rest.", weight=8, note="reviews not on the site",
             say=f"You have {mine:,} Google reviews, and not one of them is on your website.", where="home")
-    price = re.search(r"\$\s?\d{2,5}|£\s?\d{2,5}|€\s?\d{2,5}|\bfrom \$|\bstarting at\b|\bprice (list|guide)\b", every)
+    price = re.search(r"[$£€]\s?\d{2,5}|\b\d{2,5}(?:,\d\d)?\s?(?:€|euro\b)|\bfrom [$£€]|\bstarting at\b|\bprice (list|guide)\b|\bpreisliste\b|\bfestpreis", every, re.I)
     put("prices", "site", "good" if price else "weak", "Any idea of the price", "There is." if price else "There is none.", why="In a 2025 survey 7 of 10 homeowners said they are more likely to call when they see prices, and few contractors show any.", fix="Show honest ranges, like “drain cleaning from $…”.", weight=6, note="no prices at all",
         say="", where="home")
     for key, k, title, why, fix, w, note in (

@@ -94,6 +94,49 @@ def test_recover_stale_jobs(session_factory):
         assert s.get(Job, j).status == "queued"
 
 
+def test_a_job_that_was_cut_off_goes_on_and_a_living_one_is_left_alone(session_factory, monkeypatch):
+    def cut_off(jid, ago, attempts=1):
+        with session_factory() as s:
+            job = s.get(Job, jid)
+            job.status, job.heartbeat_at, job.attempts, job.done_steps = "running", utcnow() - timedelta(seconds=ago), attempts, ["a"]
+            s.commit()
+
+    def status(jid):
+        with session_factory() as s:
+            return s.get(Job, jid).status
+    j = jobs.enqueue(session_factory, "video", {"ids": [7]})
+    cut_off(j, 30)                                                              # a sign of life half a minute ago: it is being worked on
+    assert jobs.recover_stale(session_factory) == [] and jobs.enqueue(session_factory, "video", {"ids": [7]}) == j and status(j) == "running"
+    cut_off(j, 200)                                                             # the window was closed: the same button starts the same job again
+    assert jobs.enqueue(session_factory, "video", {"ids": [7]}) == j and status(j) == "queued"
+    cut_off(j, 7200)
+    monkeypatch.setattr(jobs, "ALIVE", {j})                                     # the laptop slept for two hours in the middle of it
+    assert jobs.recover_stale(session_factory) == [] and jobs.requeue(session_factory, j) == "running" and status(j) == "running"
+    monkeypatch.setattr(jobs, "ALIVE", set())
+    cut_off(j, 200, attempts=5)                                                 # it takes the program down every time: not again by itself
+    assert jobs.recover_stale(session_factory) == [] and status(j) == "failed"
+    assert jobs.requeue(session_factory, j) == "failed" and status(j) == "queued"
+    with session_factory() as s:
+        assert s.get(Job, j).done_steps == ["a"] and s.get(Job, j).error is None
+
+
+def test_a_long_silent_step_gives_signs_of_life(session_factory, monkeypatch):
+    monkeypatch.setattr(jobs, "BEAT", 0.05)
+    seen = []
+
+    async def slow(ctx):
+        with session_factory() as s:
+            s.get(Job, ctx.job_id).heartbeat_at = utcnow() - timedelta(hours=1)
+            s.commit()
+        await asyncio.sleep(0.5)
+        with session_factory() as s:
+            seen.append(utcnow() - s.get(Job, ctx.job_id).heartbeat_at < timedelta(seconds=30))
+        seen.append(ctx.job_id in jobs.ALIVE)
+    j = jobs.enqueue(session_factory, "slow", {})
+    run(jobs.JobRunner(session_factory, {"slow": slow}).run_once(j))
+    assert seen == [True, True] and j not in jobs.ALIVE
+
+
 # ── web dashboard ────────────────────────────────────────────────────
 @pytest.fixture
 def client(settings, session_factory):
@@ -103,6 +146,19 @@ def client(settings, session_factory):
     with TestClient(app) as c:
         c.sf = app.state.sf
         yield c
+
+
+def test_a_stopped_job_can_be_run_again_from_its_page(client):
+    j = jobs.enqueue(client.sf, "scan", {"zips": ["77493"]})
+    with client.sf() as s:
+        job = s.get(Job, j)
+        job.status, job.error, job.done_steps = "failed", "no internet", ["77493"]
+        s.commit()
+    assert "Run again" in client.get(f"/jobs/{j}").text
+    assert client.post(f"/jobs/{j}/again", follow_redirects=False).status_code == 303 and "Run again" not in client.get(f"/jobs/{j}").text
+    with client.sf() as s:
+        assert s.get(Job, j).status == "queued" and s.get(Job, j).done_steps == ["77493"]
+    assert client.post("/jobs/999999/again").status_code == 404
 
 
 def seed(sf):

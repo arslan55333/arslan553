@@ -69,25 +69,43 @@ async def _calm(page, secs: float = 9) -> None:
     await page.wait_for_timeout(1600)
 
 
-def _blank_share(png: bytes) -> float:
-    """How much of a picture is one single color (an empty map is nearly all one beige)."""
+# Google's own little advert bubbles on the map ("Check out ... on Google Maps - goo.gle/..."), and the satellite button
+# in the corner, which is often just a black square
+NO_ADS_JS = r"""() => { for (const e of document.querySelectorAll('a,label,span,div')) if (!e.childElementCount && /goo\.gle\//.test(e.textContent || '')) { let x = e;
+  for (let i = 0; i < 8 && x.parentElement; i++) { const r = x.parentElement.getBoundingClientRect(); if (r.width > 260 || r.height > 110) break; x = x.parentElement; } x.style.setProperty('visibility', 'hidden', 'important'); }
+  const at = document.elementFromPoint(555, innerHeight - 60), b = at && at.closest('button'); if (b) { const r = b.getBoundingClientRect(); if (r.width > 55 && r.width < 100 && Math.abs(r.width - r.height) < 12) b.parentElement.style.setProperty('visibility', 'hidden', 'important'); } }"""
+
+
+async def _snap(page, to: Path) -> None:
+    await page.evaluate(NO_ADS_JS)
+    await page.screenshot(path=str(to), type="jpeg", quality=86)
+
+
+def _missing(png: bytes) -> float:
+    """How much of the map is still Google's empty beige square paper (a drawn map has hardly any of this color)."""
     import io
 
     with Image.open(io.BytesIO(png)) as im:
-        q = im.convert("RGB").resize((96, 80)).quantize(24)
-        return max(n for n, _ in q.getcolors()) / (96 * 80)
+        raw = im.convert("RGB").resize((132, 112), Image.Resampling.NEAREST).tobytes()
+    n = sum(1 for r, g, b in zip(raw[::3], raw[1::3], raw[2::3], strict=True) if 238 <= r <= 251 and 1 <= r - g <= 5 and 7 <= r - b <= 13)
+    return n / (132 * 112)
 
 
-async def _tiles(page, secs: float = 9) -> bool:
-    """Wait until the map next to the list is really drawn (tiles come one by one)."""
+async def _tiles(page, secs: float = 14, *, ok: float = 0.03, answers: list[int] | None = None) -> bool:
+    """Wait until the map next to the list is really drawn (its squares come one by one, and some are asked for twice)."""
     clip, last = {"x": 560, "y": 60, "width": 660, "height": 560}, b""
-    for _ in range(int(secs / 0.8)):
+    for k in range(int(secs / 0.8)):
+        await page.evaluate(NO_ADS_JS)
         shot = await page.screenshot(clip=clip)
-        if shot == last and await asyncio.to_thread(_blank_share, shot) < 0.55:
-            return True
+        if shot == last:
+            missing = await asyncio.to_thread(_missing, shot)
+            if missing < ok:
+                return True
+            if k > 5 and missing > 0.9 and answers and len(answers) >= 10 and sum(1 for x in answers if x == 403) > 0.85 * len(answers):
+                return False                             # refused for this visit: waiting longer does not help
         last = shot
         await page.wait_for_timeout(800)
-    return False
+    return await asyncio.to_thread(_missing, last) < ok
 
 
 async def _context(provider):
@@ -95,6 +113,39 @@ async def _context(provider):
     ctx = await provider._new_context(None, None)
     await ctx.unroute_all()
     return ctx
+
+
+async def _open_map(provider, url: str, ready) -> tuple[Any, Any, bool]:
+    """Open a Google Maps page and wait for its map: (context, page, is the map drawn). Now and then Google refuses the
+    map squares for a whole visit; a new visit then usually gets them, so up to three are made."""
+    kept: tuple[Any, Any] | None = None
+    for turn in range(3):
+        ctx = await _context(provider)
+        try:
+            page = await ctx.new_page()
+            answers: list[int] = []
+            page.on("response", lambda r, seen=answers: seen.append(r.status) if "/maps/vt" in r.url else None)
+            await page.set_viewport_size(VIEW)
+            await page.goto(url, wait_until="domcontentloaded")
+            await provider._check_blocked(page)
+            await provider._accept_consent(page)
+            await ready(page)
+            await _calm(page)
+            drawn = await _tiles(page, 14 + 3 * turn, answers=answers)
+        except BaseException as exc:
+            await ctx.close()
+            if kept is None or not isinstance(exc, Exception):
+                if kept is not None:
+                    await kept[0].close()
+                raise
+            return *kept, False                          # the visit before was fine, only without streets
+        if kept is not None:
+            await kept[0].close()
+        if drawn or turn == 2:
+            return ctx, page, drawn
+        kept = (ctx, page)
+        await asyncio.sleep(2 + 4 * turn)
+    raise RuntimeError("not reached")
 
 
 def same_place(a: str | None, b: str | None) -> bool:
@@ -107,21 +158,11 @@ async def maps_list(provider, b, keyword: str, out: Path, *, most: int = 45) -> 
     picture, and where each business is on it."""
     where = ", ".join(x for x in (b.city, b.state) if x)
     query = f"{keyword} in {where}" if where else keyword
-    ctx = await _context(provider)
+    ctx = None
     try:
-        page = await ctx.new_page()
-        await page.set_viewport_size(VIEW)
-        await page.goto(f"{provider.base_url}/maps/search/{quote(query)}?hl=en&gl={(b.country or 'us').lower()}", wait_until="domcontentloaded")
-        await provider._check_blocked(page)
-        await provider._accept_consent(page)
-        await page.wait_for_selector('div[role="feed"] a[href*="/maps/place/"]', timeout=20000)
-        await _calm(page)
-        if not await _tiles(page):                       # the map stayed empty (slow line): once more from the start
-            await page.reload(wait_until="domcontentloaded")
-            await page.wait_for_selector('div[role="feed"] a[href*="/maps/place/"]', timeout=20000)
-            await _calm(page)
-            await _tiles(page, 16)
-        await page.screenshot(path=str(out / "maps.jpg"), type="jpeg", quality=86)
+        ctx, page, drawn = await _open_map(provider, f"{provider.base_url}/maps/search/{quote(query)}?hl=en&gl={(b.country or 'us').lower()}",
+                                           lambda p: p.wait_for_selector('div[role="feed"] a[href*="/maps/place/"]', timeout=20000))
+        await _snap(page, out / "maps.jpg")
         found, data = None, None
         for _ in range(16):
             data = await page.evaluate(CARDS_JS)
@@ -160,38 +201,29 @@ async def maps_list(provider, b, keyword: str, out: Path, *, most: int = 45) -> 
             m = re.search(r"([\d.]+)\s*stars?\s*([\d,]+)?", r["stars"] or "", re.I)
             return {"rank": i + 1, "name": r["name"], "cat": r.get("cat"), "href": r["href"], "url": r["url"], "box": r["box"], "stars_box": r["starBox"], "site_box": r["siteBox"], "side": r["side"],
                     "site": r["site"], "book": bool(r.get("book")), "rating": float(m.group(1)) if m else None, "reviews": int((m.group(2) or "0").replace(",", "")) if m else None}
-        others = [{"name": r["name"], "url": r["url"], "rank": i + 1} for i, r in enumerate(real[:14]) if i != found and r["url"]]
-        return {"query": query, "keyword": keyword, "others": others, "where": where, "feed": feed, "search": data["search"], "height": sheet.height, "seen": len(real),
+        others = [{"name": r["name"], "url": r["url"], "rank": i + 1, "reviews": card(i)["reviews"]} for i, r in enumerate(real[:14]) if i != found and r["url"]]
+        return {"query": query, "keyword": keyword, "others": others, "where": where, "drawn": drawn, "feed": feed, "search": data["search"], "height": sheet.height, "seen": len(real),
                 "rank": found + 1 if found is not None else None, "lead": card(found) if found is not None else None,
                 "top": [card(i) for i in range(min(3, len(real))) if i != found], "first": [card(i) for i in range(min(5, len(real))) if i != found][:4], "sites": sum(1 for r in real[:10] if r["site"]), "of": min(10, len(real))}
     except Exception as exc:                       # noqa: BLE001 - the video goes on without this scene
         log.warning("maps screen failed", extra={"data": {"name": b.name, "error": str(exc)[:200]}})
         return None
     finally:
-        await ctx.close()
+        if ctx is not None:
+            await ctx.close()
 
 
 async def listing(provider, b, out: Path) -> dict[str, Any] | None:
     """The lead's own Google listing, as a customer sees it."""
     if not b.google_maps_url:
         return None
-    ctx = await _context(provider)
+    ctx = None
     try:
-        page = await ctx.new_page()
-        await page.set_viewport_size(VIEW)
-        await page.goto(b.google_maps_url + ("&" if "?" in b.google_maps_url else "?") + "hl=en", wait_until="domcontentloaded")
-        await provider._check_blocked(page)
-        await provider._accept_consent(page)
-        await page.wait_for_function("() => [...document.querySelectorAll('h1')].some(h => (h.innerText || '').trim().length > 1)", timeout=12000)
-        await _calm(page)
-        if not await _tiles(page):
-            await page.reload(wait_until="domcontentloaded")
-            await page.wait_for_function("() => [...document.querySelectorAll('h1')].some(h => (h.innerText || '').trim().length > 1)", timeout=12000)
-            await _calm(page)
-            await _tiles(page, 16)
+        ctx, page, _ = await _open_map(provider, b.google_maps_url + ("&" if "?" in b.google_maps_url else "?") + "hl=en",
+                                       lambda p: p.wait_for_function("() => [...document.querySelectorAll('h1')].some(h => (h.innerText || '').trim().length > 1)", timeout=12000))
         info = await page.evaluate(LISTING_JS)
         info["no_reviews"] = bool(info["tabs"]) and not info["stars"] and not any(t.lower().startswith("review") for t in info["tabs"])
-        await page.screenshot(path=str(out / "listing.jpg"), type="jpeg", quality=86)
+        await _snap(page, out / "listing.jpg")
         # the claim link and the website row can sit below the first screen: a second picture, scrolled
         main = "document.querySelector('div[role=\"main\"]')"
         if info["claim"] and info["claim"]["y"] > VIEW["height"] - 40:
@@ -201,13 +233,13 @@ async def listing(provider, b, out: Path) -> dict[str, Any] | None:
             if dy > 5:
                 info["low"] = await page.evaluate(LISTING_JS)
                 info["dy"] = dy
-                await page.screenshot(path=str(out / "listing2.jpg"), type="jpeg", quality=86)
+                await _snap(page, out / "listing2.jpg")
         if any(t.lower().startswith("review") for t in info["tabs"]):       # what people mention, with Google's own count
             try:
                 await page.get_by_role("tab", name=re.compile(r"^Reviews", re.I)).first.click(timeout=5000)
                 await page.wait_for_timeout(1800)
                 info["chips"] = await page.evaluate(CHIPS_JS)
-                await page.screenshot(path=str(out / "reviews.jpg"), type="jpeg", quality=86)
+                await _snap(page, out / "reviews.jpg")
             except Exception as exc:               # noqa: BLE001 - some listings have no such tab
                 log.debug("reviews tab not opened", extra={"data": {"error": str(exc)[:100]}})
         if any(t.lower().startswith("about") for t in info["tabs"]):        # the details the owner has filled in
@@ -222,7 +254,8 @@ async def listing(provider, b, out: Path) -> dict[str, Any] | None:
         log.warning("listing screen failed", extra={"data": {"name": b.name, "error": str(exc)[:200]}})
         return None
     finally:
-        await ctx.close()
+        if ctx is not None:
+            await ctx.close()
 
 
 NEW_PAGE_JS = r"""() => { const o = {}; const add = (k, s) => { const e = document.querySelector(s); if (!e) return; const r = e.getBoundingClientRect(); if (r.height > 4) o[k] = {x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height}; };

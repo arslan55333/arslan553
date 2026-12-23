@@ -10,6 +10,7 @@ import random
 import re
 from typing import Any
 
+from leadengine.audit.mail import best_points
 from leadengine.preview.stage import BAR, CH, CW, Line, circle, underline
 
 TARGET = {"full": 178.0, "short": 94.0}               # seconds; the least important lines go first
@@ -76,8 +77,11 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
         if not c or key in said or not t:
             return False
         said.add(key)
-        add(Line(t, win, found=c.get("note") or c["title"].lower(), prio=max(prio or 0, keep.get(key, 0)) or 100 + 40 * sev(c), **kw))
+        add(Line(t, win, found=c.get("note") or c["title"].lower(), prio=max(prio or 0, keep.get(key, 0), promised.get(key, 0)) or 100 + 40 * sev(c), **kw))
         return True
+
+    # the first email names three points and says the film shows them, so they are the last ones to be dropped
+    promised = {c["key"]: 960.0 for c in best_points(a["checks"])}
 
     # the walk through the website is the heart of it: its three or four worst points always stay in
     own = sorted((c for c in open_.values() if c["key"] not in ("main_part", "psi") and (str(c.get("where", "")) in ("home", "phone") or re.match(r"(p|broken)\d", str(c.get("where", "")))) and c.get("say")), key=lambda c: -sev(c))
@@ -93,7 +97,8 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
     if maps:
         fx, fy = maps["feed"]["x"], maps["feed"]["y"]
         sb = maps["search"] or {"x": 113, "y": 28, "w": 260, "h": 24}
-        add(Line(hook, "maps", scroll=0, typed=maps["query"], cursor=(sb["x"] + 190, sb["y"] + 40), chapter="Google Maps"))
+        near = {} if maps.get("drawn", True) else {"zoom": 1.8, "at": (260, 160)}         # Google sent no streets for the map: stay close to the list
+        add(Line(hook, "maps", scroll=0, typed=maps["query"], cursor=(sb["x"] + 190, sb["y"] + 40), chapter="Google Maps", **near))
         me = maps.get("lead")
         if me and me["rank"] > 3:
             add(Line(one(f"This is what a customer sees for {noun} in {city}. You're here, at number {me['rank']}.", f"First, Google Maps. For {noun} in {city} you come up at number {me['rank']}."),
@@ -190,7 +195,7 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
                 sc = scr(x["box"])
                 c = open_["broken"]
                 said.add("broken")
-                p = max(keep.get("broken", 0), 100 + 40 * sev(c) + 60)
+                p = max(keep.get("broken", 0), promised.get("broken", 0), 100 + 40 * sev(c) + 60)
                 add(Line(f"Now I click {dot(short(x['link'], 26))}", "site", scroll=sc, zoom=1.15, at=(x["box"]["x"] + x["box"]["w"] / 2, x["box"]["y"] - sc), cursor=(x["box"]["x"] + x["box"]["w"] / 2, x["box"]["y"] + x["box"]["h"] / 2 - sc), pause=.2, flicks=2, prio=p, group="click"))
                 add(Line("And I get an error page. A customer who sees that goes back to Google.", x["shot"].split(".")[0], click=True, cursor=(x["box"]["x"] + x["box"]["w"] / 2, x["box"]["y"] + x["box"]["h"] / 2 - sc), found=c.get("note", ""), prio=p, group="click"))
             else:
@@ -260,13 +265,13 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
         if not f["has_site"]:
             add(Line("Most of that comes from one thing. There's no website yet.", "list", cursor=(700, 420), prio=590))
             open_ = {}                                          # the rest of the list is the same point again
-        more = sorted((c for k, c in open_.items() if k in QUICK and k not in said and c["group"] in ("site", "phone")), key=lambda c: -sev(c))[:4]
-        more += sorted((c for k, c in open_.items() if k in QUICK and k not in said and c not in more), key=lambda c: -sev(c))[: max(0, 3 - len(more))]
+        more = sorted((c for k, c in open_.items() if k in QUICK and k not in said and c["group"] in ("site", "phone")), key=lambda c: (c["key"] not in promised, -sev(c)))[:4]
+        more += sorted((c for k, c in open_.items() if k in QUICK and k not in said and c not in more), key=lambda c: (c["key"] not in promised, -sev(c)))[: max(0, 3 - len(more))]
         if len(more) >= 2:
             order = [k for _, rows in f.get("checks") or [] for r in rows for k in [r.get("key")]]
             more.sort(key=lambda c: order.index(c["key"]) if c["key"] in order else 99)
             add(Line(f"{one('And the ones I skipped', 'And a few I went past')}: {join([QUICK[c['key']] for c in more])}.", "list", zoom=1.5, at=f"#c-{more[len(more) // 2]['key']}", cursor=f"#c-{more[-1]['key']}",
-                     marks=[underline(f"#c-{c['key']} b", 5 + k, round(.12 + .74 * k / len(more), 2), dy=1) for k, c in enumerate(more)], prio=590))
+                     marks=[underline(f"#c-{c['key']} b", 5 + k, round(.12 + .74 * k / len(more), 2), dy=1) for k, c in enumerate(more)], prio=955 if any(c["key"] in promised for c in more) else 590))
     # ── the new website ──
     new = f.get("new")
     brief = length == "short"                                   # the short one keeps more problems and shows less of the new website
@@ -282,12 +287,12 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
             b = nb["book"]
             sc = max(0.0, min(nh - CH, b["y"] - 40)) if b["y"] + b["h"] > CH else 0.0
             c1 = nb.get("time") or b
-            add(Line("People see your number right away. Or they pick a day and a time, also at eleven at night." + (f" {none} has that." if gap.get("time_slots") else ""), "new", scroll=sc, zoom=1.0, cursor=(c1["x"] + c1["w"] / 2, c1["y"] + c1["h"] / 2 - sc), marks=[circle(b, 12, (8, 8), .3)] if b["w"] < 700 else [], flicks=1, prio=742 if brief else 890))
+            add(Line("People see your number right away. Or they pick a day and a time, also at eleven at night." + others_book(f, none), "new", scroll=sc, zoom=1.0, cursor=(c1["x"] + c1["w"] / 2, c1["y"] + c1["h"] / 2 - sc), marks=[circle(b, 12, (8, 8), .3)] if b["w"] < 700 else [], flicks=1, prio=742 if brief else 890))
             if new.get("picked"):
                 nx = nb.get("next") or b
                 add(Line("One click, and you get the request on your phone.", "new2", scroll=sc, click=True, cursor=(nx["x"] + nx["w"] / 2, nx["y"] + nx["h"] / 2 - sc), prio=420))
         if nb.get("prices") and f.get("prices"):
-            add(Line("Here's what jobs usually cost. Most people want to see that before they call." + (f" {none} shows a price." if gap.get("prices") else ""), "new", scroll=y("prices", 30), cursor=(700, 330), flicks=3, prio=690 if brief else 860))
+            add(Line("Here's what jobs usually cost. Most people want to see that before they call." + (f" {none} shows a price on the homepage." if gap.get("prices") else ""), "new", scroll=y("prices", 30), cursor=(700, 330), flicks=3, prio=690 if brief else 860))
         if nb.get("signs"):
             what_they_get = "get a price, and what to do until you're there" if f.get("prices") and f.get("first_help") else "see what it usually is, and what to do until you're there" if f.get("first_help") else "see what it usually is"
             add(Line(f"They click on what's wrong, and {what_they_get}.", "new", scroll=y("signs", 30), cursor=(330, 330), flicks=3, prio=430))
@@ -309,6 +314,21 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
            one("That's it. It's free to look at, no strings. If you want it, just reply to my email.", "That's all I wanted to show you. If you like it, reply to my email and I'll send you the link."))
     add(Line(end, "bye", pause=1.5))
     return fit(lines, TARGET.get(length, TARGET["full"]))
+
+
+def others_book(f: dict[str, Any], none: str) -> str:
+    """What the ones above do about booking, exactly as counted on their websites (the table in the same film shows it too)."""
+    n, k = f.get("rivals_n") or 0, f.get("rivals_book") or 0
+    num = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five"}
+    if n not in num or n < 3:
+        return ""
+    if not k:
+        return f" {none} has that." if (f.get("gaps") or {}).get("time_slots") else ""
+    if k >= n:
+        return f" All {num[n]} above you have online booking. Now you have it too."
+    if k > n / 2:
+        return f" {num[k].capitalize()} of the {num[n]} above you let people book online. Now you do too."
+    return f" Only {num[k]} of the {num[n]} above you {'lets' if k == 1 else 'let'} people book online."
 
 
 def short(t: str, n: int) -> str:

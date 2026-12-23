@@ -51,16 +51,29 @@ def top_points(checks: list[dict[str, Any]], n: int = 5) -> list[dict[str, Any]]
     return out
 
 
+def rival_reviews(a: dict[str, Any], rivals: list[dict[str, Any]]) -> dict[str, int]:
+    """Google reviews of the ones above: from their listing, else as the results list showed them."""
+    listed = {x["rank"]: x.get("reviews") for x in (a.get("maps") or {}).get("others") or []}
+    out = {r["short"]: listed[r["rank"]] for r in rivals if listed.get(r.get("rank")) is not None}
+    return {**out, **{x["short"]: x["reviews"] for x in a.get("near") or [] if x.get("reviews") is not None}}
+
+
+def rival_pages(r: dict[str, Any], kind: str) -> int | None:
+    """How many pages of this kind; unknown when a huge website was only read in part."""
+    n = r["count"][kind]
+    return None if not n and kind != "pages" and r["count"]["pages"] >= 400 else n
+
+
 def table(a: dict[str, Any]) -> str:
     rivals = (a.get("rivals") or [])[:3]
     if not rivals:
         return ""
     site = a["site"] if a["site"].get("ok") else {}
-    seen = {x["short"]: x.get("reviews") for x in a.get("near") or []}
+    seen = rival_reviews(a, rivals)
     mine, own = site.get("count") or {}, a.get("own_flags") or {}
     num = lambda v: "-" if v is None else "over 400" if v == 400 else f"{v:,}" if isinstance(v, int) else str(v)            # noqa: E731
     rows: list[tuple[str, Any, list[Any]]] = [("Google reviews", a["facts"].get("reviews") or 0, [seen.get(r["short"]) for r in rivals]), ("Pages Google can find", mine.get("pages", 0), [r["count"]["pages"] for r in rivals]),
-                                              ("Pages about a service", mine.get("service", 0), [r["count"]["service"] for r in rivals]), ("Pages about a town", mine.get("town", 0), [r["count"]["town"] for r in rivals])]
+                                              ("Pages about a service", mine.get("service", 0), [rival_pages(r, "service") for r in rivals]), ("Pages about a town", mine.get("town", 0), [rival_pages(r, "town") for r in rivals])]
     out = []
     for name, me, them in rows:
         if any(x is not None for x in them):

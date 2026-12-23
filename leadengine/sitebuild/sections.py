@@ -102,20 +102,24 @@ RARE: dict[str, re.Pattern[str]] = {
     "estimate_tool": R(r"\b(cost|price|quote|estimate) calculator\b|\binstant (quote|estimate|price)\b"),
     "before_after": R(r"\bbefore (and|&) after\b"),
 }
-PRICE = R(r"\$\s?\d{2,5}(?![\d,]*\s*(off|dollars off|discount|savings?|rebate|credit|value))")
-NO_PRICE = R(r"\boff\b|\bsav(e|ing)|discount|coupon|rebate|financ|per month|/mo|gift|insur|bond|million|warranty")
+PRICE = R(r"(?:[$£€]\s?\d{2,5}|\b\d{2,5}(?:,\d\d)?\s?(?:€|euro\b))(?![\d,.]*\s*(off|dollars off|discount|savings?|rebate|credit|value|rabatt))")
+NO_PRICE = R(r"\boff\b|\bsav(e|ing)|discount|coupon|rebate|financ|per month|/mo|gift|insur|bond|million|warranty|rabatt|gutschein|versicher|\bmio\b|pro monat")
 IN_MENU = {"reviews", "faq", "financing", "coupons", "service_areas", "guarantee", "membership", "careers", "about", "gallery"}
 WIDGETS = {
     "reviews": R(r"birdeye|podium|elfsight|trustindex|nicejob|reviewsonmywebsite|grade\.us|embedsocial|"
                  r"reviewability|trustmary|sociablekit|widget\.reviews|google.*review"),
-    "online_booking": R(r"servicetitan|housecallpro|housecall\.pro|getjobber|jobber\.com|calendly|setmore|"
-                        r"scheduleengine|schedulicity|fieldedge|workiz|service\.fusion|book\.housecall"),
+    # the part of these services that takes a booking (their phone tracking and statistics scripts are on many more sites)
+    "online_booking": R(r"scheduler\.servicetitan|servicetitan\.com/(webscheduler|scheduler)|(online-booking|book)\.housecallpro|housecallpro\.com/book|"
+                        r"jobber\.com/\S*book|workiz\.com/\S*book|fieldedge\S*book|servicefusion\S*book|calendly\.com|setmore\.com|scheduleengine|"
+                        r"schedulicity|acuityscheduling|squarespacescheduling|squareup\.com/appointments|zenbooker|bookingkoala|appointy|youcanbook|"
+                        r"simplybook|vagaro|fresha\.com|booksy|treatwell|gettimely"),
     "chat": R(r"podium|livechat|tawk\.to|intercom|drift\.com|hs-scripts|hubspot|zendesk|olark|crisp\.chat|smith\.ai|"
               r"ngage|apexchat|birdeye.*chat|webchat|leadconnector|tidio|gorgias"),
     "video": R(r"youtube\.com/embed|youtube-nocookie|player\.vimeo|wistia|vidyard"),
     "map_embed": R(r"google\.[a-z.]+/maps|maps\.google|maps/embed"),
 }
-BOOK_WORDS = R(r"\b(book|schedule)\s+(online|now|service|an? appointment|today|your|a visit)\b|\bonline (booking|scheduling)\b")
+BOOK_BUTTON = R(r"\b(book|schedule|reserve)\b(?!\s+(a\s+)?(call|phone))|\btermin (buchen|vereinbaren|anfragen)\b|\bjetzt buchen\b")          # on a button or link, not "call us to schedule" in a text
+BOOK_ONLINE = R(r"\b(book|schedule)( \w+){0,2} online\b|\bonline (booking|scheduling|scheduler|appointments?)\b|\bonline (buchen|termin)")
 CTA_WORDS = R(r"\b(free (estimate|quote)|get (a|your) (free )?(quote|estimate)|request (service|a quote|an estimate|"
               r"appointment)|book|schedule|call (now|us|today)|contact us)\b")
 SOCIAL = R(r"facebook\.com|instagram\.com|youtube\.com/(c|channel|@|user)|tiktok\.com|linkedin\.com|x\.com/|twitter\.com|nextdoor\.com")
@@ -219,7 +223,8 @@ def detect(page: dict[str, Any] | None, trade: str = "plumber") -> dict[str, dic
     put("video", "video" if page.get("videos") else _first(WIDGETS["video"], srcs))
     put("contact_form", f"form with {max(page.get('forms') or [0])} fields" if any(n >= 2 for n in page.get("forms") or [])
         else _first(R(r"jotform|typeform|hsforms|wufoo|gravityforms|formstack|cognitoforms|webforms"), srcs))
-    put("online_booking", _first(WIDGETS["online_booking"], srcs + " " + link_text) or _first(BOOK_WORDS, text))
+    book = next((t for x in [*(page.get("buttons") or []), *links] if 3 < len(t := str(x.get("t") or "").strip()) < 40 and BOOK_BUTTON.search(t) and not re.match(r"tel:|sms:|mailto:", str(x.get("h") or ""), re.I)), None)
+    put("online_booking", _first(WIDGETS["online_booking"], srcs + " " + link_text) or (f"button “{book}”" if book else None) or _first(BOOK_ONLINE, text))
     put("chat", _first(WIDGETS["chat"], srcs) or _first(R(r"\b(chat with us|live chat|text us)\b"), text))
     put("map_embed", _first(WIDGETS["map_embed"], " ".join(page.get("iframes") or [])))
     put("social", _first(SOCIAL, " ".join(x.get("h", "") for x in links)))

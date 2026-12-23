@@ -74,6 +74,10 @@ def test_a_weak_page_is_read_and_every_point_has_its_proof():
     assert not {"rank", "category", "reviews_count", "claimed", "pages", "main_part", "psi", "robots", "https_dead", "dir_found"} & set(state)       # not looked at, so not there
     t = rules.totals(list(c.values()))
     assert t["checked"] == t["good"] + t["fix"] and 0 < rules.score(list(c.values())) < 50
+    many = lambda *n: points(f(), {"site": site(home), "rivals": [{"short": "Ace", "count": {"pages": x, "service": 0, "town": 0}, "flags": {}} for x in n]})["pages"]        # noqa: E731
+    p = many(70, 51, 1)                                                                                                     # this page has 3
+    assert p.state == "bad" and "70, 51 and 1" in p.detail and p.say.endswith("You have 3. Two of the three above you have 70 and 51.")       # said: only the ones that have more
+    assert many(70, 51, 40).say.endswith("They have 70, 51 and 40.") and many(400, 4, 3).state == "good" and many(9).say.endswith("The first one has 9.") and many(90, 2).say.endswith("One of the two above you has 90.")
 
 
 def test_a_good_page_is_called_good():
@@ -140,6 +144,14 @@ def test_the_doors_of_a_site(make_http):
     d, known = asyncio.run(go())
     assert d["twin"] == "dead" and d["other"] == "www.bob.com" and d["missing"] == 404 and d["google_blocked"] is False and "ChatGPT" in d["ai_blocked"] and d["sitemap"]
     assert {u.rstrip("/") for u in known} == {"https://bob.com", "https://bob.com/drain-cleaning", "https://bob.com/about"}
+
+
+def test_numbers_of_the_others_are_real_or_open():
+    from leadengine.audit import report
+    r = [{"short": "Huge", "rank": 4, "count": {"pages": 400, "service": 0, "town": 0}}, {"short": "Small", "rank": 5, "count": {"pages": 9, "service": 0, "town": 2}}, {"short": "Ace", "rank": 1, "count": {"pages": 30, "service": 4, "town": 0}}]
+    assert [report.rival_pages(x, "service") for x in r] == [None, 0, 4] and report.rival_pages(r[0], "pages") == 400                 # read in part: no "0" about it
+    a = {"near": [{"short": "Ace", "reviews": 45}, {"short": "Huge", "reviews": None}], "maps": {"others": [{"rank": 4, "reviews": 1819}, {"rank": 1, "reviews": 44}, {"rank": 5, "reviews": None}]}}
+    assert report.rival_reviews(a, r) == {"Ace": 45, "Huge": 1819}
 
 
 def test_the_report_under_the_video_shows_every_point():

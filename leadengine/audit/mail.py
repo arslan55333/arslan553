@@ -23,7 +23,7 @@ def phrase(c: Any, f: dict[str, Any], data: dict[str, Any]) -> str:
     """``c``: one point (rules.Check) that needs work."""
     x, k = c.extra or {}, c.key
     site, maps, listing = data.get("site") or {}, data.get("maps") or {}, data.get("listing") or {}
-    home, phone = site.get("home") or {}, site.get("phone") or {}
+    home = site.get("home") or {}
     n, city = f.get("reviews") or 0, f.get("city") or "your town"
     if k == "rank" and maps.get("query"):
         return f"you're number {maps['rank']} on Google Maps for “{maps['query']}”" if maps.get("rank") else f"you're not in the first {maps['seen']} results on Google Maps for “{maps['query']}”" if (maps.get("seen") or 0) >= 20 else ""
@@ -74,7 +74,7 @@ def phrase(c: Any, f: dict[str, Any], data: dict[str, Any]) -> str:
     if k == "year" and home.get("copy"):
         return f"the bottom of your website still says {home['copy']['year']}"
     if k == "fits":
-        return "on a phone, your page slides from side to side" if (phone.get("width") or 0) <= 600 else "on a phone, people get your whole desktop page, shrunk down"
+        return "on a phone, people get your whole desktop page, shrunk down" if "shrunk" in c.detail else "on a phone, your page slides from side to side"
     if k == "tap":
         return "on a phone, people can't tap your number to call" if "isn't a button" in c.detail else "on a phone, there's no call button on the first screen"
     if k == "main_part" and (m := re.match(r"([\d.]+)", c.detail)) and float(m[1]) > 5:
@@ -101,14 +101,19 @@ PERSONAL = {"website": 9, "mentions": 7, "buttons": 6, "dir_address": 5, "dir_ph
 
 
 def best(checks: list[dict[str, Any]], n: int = 3) -> list[str]:
-    """The points for an email: heavy ones and personal ones first, not all from one corner."""
+    """The points for an email, as half sentences."""
+    return [c["mail"] for c in best_points(checks, n)]
+
+
+def best_points(checks: list[dict[str, Any]], n: int = 3) -> list[dict[str, Any]]:
+    """The points an email names (the film then always shows them): heavy ones and personal ones first, not all from one corner."""
     rows = sorted((c for c in checks if c.get("mail") and c["state"] in ("bad", "weak")), key=lambda c: -(c.get("weight", 5) * (1.0 if c["state"] == "bad" else .55) + PERSONAL.get(c["key"], 0)))
     out: list[dict[str, Any]] = []
     for most in (1, 2, 9):                                   # first one per group, then fill up
         for c in rows:
             if len(out) < n and c not in out and sum(o["group"] == c["group"] for o in out) < most:
                 out.append(c)
-    return [c["mail"] for c in sorted(out, key=rows.index)]
+    return sorted(out, key=rows.index)
 
 
 def tip(checks: list[dict[str, Any]]) -> str:

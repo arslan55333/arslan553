@@ -6,4 +6,4 @@
  <p class="small muted">You can close this page - the search keeps running. Results appear in <a href="/my-leads">My leads</a>.</p>
 {% elif job.status == 'done' %}<h2>✓ Done!</h2><p><b>{{ found }}</b> businesses checked{% if keyword %} · <b>{{ good }}</b> good leads for “{{ keyword }}”{% endif %}.</p>
  <a class="btn bigbtn" href="/my-leads{% if keyword %}?keyword={{ keyword|urlencode }}{% endif %}">See my leads →</a>
-{% else %}<h2>✗ The search stopped</h2><p class="error">{{ job.error or job.status }}</p><p class="small">Try again, or open <a href="/jobs/{{ job.id }}">the technical log</a>.</p>{% endif %}{% endif %}
+{% else %}<h2>✗ The search stopped</h2><p class="error">{{ job.error or job.status }}</p><form method="post" action="/jobs/{{ job.id }}/again"><button class="btn">Run again</button> <span class="small">It goes on where it stopped. <a href="/jobs/{{ job.id }}">Technical log</a></span></form>{% endif %}{% endif %}

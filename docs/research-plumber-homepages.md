@@ -26,7 +26,7 @@ law. A section counts when the homepage shows it or links to it in its menu. The
 | Guarantee / warranty | 48% | 47% |
 | Family / locally owned | 44% | 40% |
 | License number shown | 44% | 53% |
-| Online booking | 44% | 47% |
+| Online booking (a booking service, or a “Book” / “Schedule” button; counted again on 23 Dec 2026) | 36% | 40% |
 | Gallery / our work | 40% | 33% |
 | Coupons / special offers | 34% | 40% |
 | Free estimates | 30% | 33% |

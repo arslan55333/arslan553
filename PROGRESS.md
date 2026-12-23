@@ -83,6 +83,11 @@ isn't good enough; look at the whole tool again and make it bug free; build the 
 - "2-10 Thorp Rd" and "10 Thorp Road" counted as two addresses; a supply shop was told to call itself a plumber; the film promised a price on pages without prices.
 - A search that was cut short by Google's robot check was kept as the truth for 30 days. Now for one day.
 - Tables and lists were wider than the screen on a phone (credits, rescue, keywords, areas, lead details); the client's citation report ran off the page with long links.
+- The map in the first scene of the film was often empty (Google refuses its map squares for a whole visit now and then). The tool sees that now, makes a new visit (up to three), and stays close to the list when no map comes.
+- "Schedule your appointment by phone" on a competitor's page counted as online booking, and the film then said "none of them has that" next to a table with "yes". Now only a booking service or a button counts, and the film says exactly what was counted.
+- Prices in pounds and euros were not seen on websites abroad.
+- One huge competitor website made everybody else look small ("they have 70, 51 and 1"). Now the middle one counts, and only those with more pages are named.
+- The Windows files (setup, start, update, schedule) speak simple English.
 
 ### Elite Phase 8 — Landing pages + human-like video (2026-12-22, branch `claude/phase-8-sites-video`)
 His test of Phase 7: preview too basic and always the same look; video 20 s with only a name and a phone; buttons too far down.

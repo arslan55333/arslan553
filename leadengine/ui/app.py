@@ -806,6 +806,13 @@ def create_app(settings: Settings | None = None, *, start_runner: bool = True, h
         jobs.cancel(sf, job_id)
         return RedirectResponse(f"/jobs/{job_id}", status_code=303)
 
+    @app.post("/jobs/{job_id}/again")
+    def job_again(job_id: int):
+        """A job that failed or was cancelled goes on where it stopped (finished steps are kept)."""
+        if jobs.requeue(sf, job_id) is None:
+            raise HTTPException(404)
+        return RedirectResponse(f"/jobs/{job_id}", status_code=303)
+
     @app.get("/leads", response_class=HTMLResponse)
     def leads_page(request: Request):
         q = dict(request.query_params)
