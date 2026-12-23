@@ -1,0 +1,38 @@
+name: real-run
+
+on:
+  push:
+    branches: ["ci/windows-real-run"]
+
+jobs:
+  film:
+    # One time: check + website + film for a real business on a real Windows machine, installed with setup.bat
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Run setup.bat
+        shell: cmd
+        env:
+          LEADENGINE_NO_PAUSE: "1"
+        run: call setup.bat
+      - name: Check, website and film
+        shell: cmd
+        run: |
+          .venv\Scripts\python .github\real_run.py > real_run.log 2>&1
+          type real_run.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result
+          retention-days: 1
+          path: |
+            real_run.log
+            data/videos/**/audit.mp4
+            data/videos/**/index.html
+            data/audits/**/*.jpg
+            data/audits/**/audit.json
+            logs/*
