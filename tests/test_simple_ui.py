@@ -142,7 +142,7 @@ def test_mailboxes_page_add_test_remove(client, simple_settings):
     assert "Saved ali@aunseo.com" in r.text
     box = next(b for b in all_mailboxes(simple_settings) if b.key == "ali@aunseo.com")
     assert (box.smtp_host, box.imap_host, box.daily_cap, box.password) == ("smtp.gmail.com", "imap.gmail.com", 40, "app-pass-1")
-    assert "app-pass-1" not in r.text and "MAILBOX_ALI_AUNSEO_COM_PASSWORD" in (simple_settings.root / ".env").read_text()
+    assert "app-pass-1" not in r.text and "MAILBOX_ALI_AUNSEO_COM_PASSWORD" in (simple_settings.root / ".env").read_text("utf-8")
 
     class FakeConn:
         def __init__(self, ok=True):
@@ -164,7 +164,7 @@ def test_mailboxes_page_add_test_remove(client, simple_settings):
     assert "sending works" in page and "reading replies failed: 535 bad credentials" in page
     client.post("/settings/mailboxes/remove", data={"email": "ali@aunseo.com"})
     assert all(b.key != "ali@aunseo.com" for b in all_mailboxes(simple_settings))
-    assert "MAILBOX_ALI_AUNSEO_COM_PASSWORD" not in (simple_settings.root / ".env").read_text()
+    assert "MAILBOX_ALI_AUNSEO_COM_PASSWORD" not in (simple_settings.root / ".env").read_text("utf-8")
 
 
 def test_sending_switch_and_plain_problems(client, simple_settings):

@@ -144,7 +144,7 @@ def test_video_job_makes_v2_video_with_gif(settings, session_factory, tmp_path):
     public = st.root / "data" / "public_site" / f"bob-plumbing-new-york-{bid}" / "video"
     for f in ("audit.mp4", "thumb.gif", "poster.jpg", "index.html"):
         assert (public / f).stat().st_size > 500, f
-    assert "audit.mp4" in (public / "index.html").read_text()
+    assert "audit.mp4" in (public / "index.html").read_text("utf-8")
     probe = shutil.which("ffprobe")
     if probe:
         size = subprocess.run([probe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",

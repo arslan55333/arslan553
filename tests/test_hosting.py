@@ -33,11 +33,11 @@ def test_stage_builds_one_site_with_tracking_and_path_urls(settings, tmp_path):
     host.stage(page(tmp_path), "bobs-septic-dallas-12")
     host.stage(page(tmp_path, "rep"), "bobs-septic-dallas-12", sub="audit", kind="audit")
     root = tmp_path / "public"
-    html = (root / "bobs-septic-dallas-12" / "index.html").read_text()
+    html = (root / "bobs-septic-dallas-12" / "index.html").read_text("utf-8")
     assert "n8n.acme.com/webhook/view" in html and "s=bobs-septic-dallas-12&k=preview" in html
     assert "visibilityState" in html and "4000" in html                     # counted only after 4s visible
     assert (root / "bobs-septic-dallas-12" / "audit" / "index.html").exists()
-    assert (root / "robots.txt").read_text().startswith("User-agent: *\nDisallow: /")
+    assert (root / "robots.txt").read_text("utf-8").startswith("User-agent: *\nDisallow: /")
     assert host.url_for("bobs-septic-dallas-12") == "https://previews.acme.com/bobs-septic-dallas-12/"
     assert host.url_for("bobs-septic-dallas-12", "audit") == "https://previews.acme.com/bobs-septic-dallas-12/audit/"
     host.stage(page(tmp_path, "v2"), "bobs-septic-dallas-12")                 # rebuild keeps the audit folder

@@ -16,6 +16,7 @@ python-multipart>=0.0.9
 openpyxl>=3.1
 pillow>=10.3   # brand color from the logo (preview pages)
 imageio-ffmpeg>=0.5   # video audit: MP4, voice-over, intro clip
+numpy>=1.26           # the sound track of the videos
 # Optional: legacy Selenium provider
 selenium>=4.20
 # Tests

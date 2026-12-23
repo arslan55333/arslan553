@@ -196,7 +196,7 @@ async def record_video(browser, out_dir: Path, *, site_url: str | None, preview_
 def _has_audio(path: Path) -> bool:
     import subprocess
 
-    out = subprocess.run([ffmpeg_exe(), "-i", str(path)], capture_output=True, text=True,
+    out = subprocess.run([ffmpeg_exe(), "-i", str(path)], capture_output=True, encoding="utf-8", errors="replace",
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stderr
     return "Audio:" in out
 

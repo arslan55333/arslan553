@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import compileall
+import errno
 import json
 import os
 import shutil
@@ -29,6 +30,7 @@ from pathlib import Path
 REPO = "arslan55333/arslan553"
 BRANCH = "claude/project-analysis-issues-fr1dyt"
 ZIP = f"https://codeload.github.com/{REPO}/zip/refs/heads/"
+PAUSE = 0.7                                                       # seconds; grows with every try
 KEEP = {"data", "logs", ".env", ".venv", "venv", ".git", "leadhunter_settings.json"}      # never touched
 # what people typed into config.toml themselves: carried over when the new file has it empty
 MINE = {"preview": ("brand_name", "brand_url", "brand_email", "public_url", "track_url", "base_domain", "deploy"),
@@ -109,6 +111,22 @@ def own_words(old: Path, new: Path, settings: Path) -> list[str]:
     return moved
 
 
+def move(a: Path, b: Path) -> None:
+    """Rename, all or nothing. On Windows a virus scanner or an open window can hold a folder for a moment, so it is
+    tried a few times. (shutil.move would copy and then delete file by file: half of a program could be left.)"""
+    for turn in range(6):
+        try:
+            os.rename(a, b)
+            return
+        except OSError as exc:
+            if exc.errno == errno.EXDEV:                            # the data folder is on another disk
+                shutil.move(str(a), str(b))
+                return
+            if turn == 5:
+                raise
+            time.sleep(PAUSE * (turn + 1))
+
+
 def swap(root: Path, new: Path, safe: Path) -> list[str]:
     """Old program files -> ``safe``, new ones -> here. Returns what was replaced; undoes itself when a file is stuck."""
     done: list[str] = []
@@ -119,7 +137,7 @@ def swap(root: Path, new: Path, safe: Path) -> list[str]:
                 continue
             here = root / item.name
             if here.exists():
-                shutil.move(str(here), str(safe / item.name))
+                move(here, safe / item.name)
             done.append(item.name)
             if item.is_dir():
                 shutil.copytree(item, here, ignore=shutil.ignore_patterns("__pycache__"))
@@ -140,8 +158,10 @@ def back(root: Path, safe: Path, names: list[str]) -> None:
             shutil.rmtree(here, ignore_errors=True)
         elif here.exists():
             here.unlink()
-        if old.exists():
-            shutil.move(str(old), str(here))
+        if old.is_dir() and here.exists():                         # something in it is still held: the old files go over it
+            shutil.copytree(old, here, dirs_exist_ok=True)
+        elif old.exists():
+            move(old, here)
 
 
 def python(root: Path) -> str:
@@ -178,7 +198,7 @@ def update(root: Path, zip_file: Path | None, branch: str, *, packages: bool = T
     if tool_is_open(port):
         raise Stop("LeadEngine is still open. Close its black window first, then run update.bat again.")
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    with tempfile.TemporaryDirectory(prefix="leadengine-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="leadengine-", ignore_cleanup_errors=True) as tmp:
         folder = Path(tmp)
         if zip_file is None:
             say("[1/5] Downloading the new version...")

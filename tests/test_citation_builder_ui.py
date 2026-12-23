@@ -74,11 +74,11 @@ def test_a_client_that_is_not_in_the_tool(web):
 
 
 def test_extension_files_fit_together():
-    m = json.loads((FILLER / "manifest.json").read_text())
+    m = json.loads((FILLER / "manifest.json").read_text("utf-8"))
     assert m["manifest_version"] == 3 and set(m["permissions"]) == {"activeTab", "scripting", "storage"} and all("127.0.0.1" in h or "localhost" in h for h in m["host_permissions"])      # it can only talk to this computer
     for f in [m["action"]["default_popup"], *m["icons"].values(), "fill.js", "popup.js"]:
         assert (FILLER / f).is_file()
-    html, js = (FILLER / "popup.html").read_text(), (FILLER / "popup.js").read_text()
+    html, js = (FILLER / "popup.html").read_text("utf-8"), (FILLER / "popup.js").read_text("utf-8")
     assert set(re.findall(r"\$\('(\w+)'\)", js)) <= set(re.findall(r'id="(\w+)"', html))
 
 
@@ -98,7 +98,7 @@ def test_filler_in_a_real_browser():
         page = br.new_page()
         page.set_content(form)
         page.evaluate("() => { window.sent = 0; document.querySelectorAll('form').forEach(f => f.addEventListener('submit', e => { e.preventDefault(); window.sent++; })); }")
-        page.add_script_tag(content=(FILLER / "fill.js").read_text())
+        page.add_script_tag(content=(FILLER / "fill.js").read_text("utf-8"))
         r = page.evaluate("p => globalThis.__leFill(p)", profile.filler(p, "yelp"))
         v = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('input,select,textarea')].map(e => [e.name, e.value]))")
         sent = page.evaluate("() => window.sent")

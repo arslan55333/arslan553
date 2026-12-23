@@ -56,7 +56,7 @@ def test_monthly_report_shows_progress(settings, session_factory):
         rep = Repository(s).latest_enrichment(bid, "client_report", fresh_only=False).payload
         b = s.get(Business, bid)
         assert (b.rating, b.review_count) == (4.6, 47)
-    page = open(rep["path"]).read()
+    page = open(rep["path"], encoding="utf-8").read()
     assert "Bob Plumbing" in page and "Aun SEO" in page and "4.6★" in page
     assert "▲ 16" in page                                    # reviews 31 -> 47 since last month
     assert "#2.0" in page and "▼ 4" in page                  # map rank 6 -> 2 (lower is better, shown green)

@@ -147,7 +147,7 @@ def test_logo_and_listing_photo_in_the_preview(settings, tmp_path):
     out = asyncio.run(pb.build(b, {"hero_photo": "https://lh3.googleusercontent.com/p/AF1Qip=w1600-h1000-k-no"},
                                style="neighbor", deploy=False,
                                extras={"website": {"html": {"logo": "https://bobplumbing.com/img/bob-logo.png"}}}))
-    page = Path(out["path"]).read_text()
+    page = Path(out["path"]).read_text("utf-8")
     site = Path(out["path"]).parent
     assert (site / "logo.png").exists() and (site / "photo1.jpg").exists()
     assert '<img src="logo.png"' in page and 'src="photo1.jpg"' in page

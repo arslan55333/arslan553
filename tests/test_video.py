@@ -47,6 +47,6 @@ def test_build_video_records_site_then_preview(settings, session_factory, tmp_pa
     assert v["url"] == f"https://previews.aunseo.com/bob-plumbing-dallas-{bid}/video/" and "pending_publish" not in v
     public = st.root / "data" / "public_site" / f"bob-plumbing-dallas-{bid}" / "video"
     assert (public / "audit.webm").stat().st_size > 5000 and (public / "poster.jpg").exists()
-    assert "audit.webm" in (public / "index.html").read_text() and any(c.startswith("Here's a free new design") for c in v["captions"])
+    assert "audit.webm" in (public / "index.html").read_text("utf-8") and any(c.startswith("Here's a free new design") for c in v["captions"])
     body = answer_text("interested", Business(name="Bob Plumbing"), "Bob", "https://p/x", {}, video_url=v["url"])
     assert "short video" in body and v["url"] in body

@@ -682,7 +682,7 @@ def register(app, ctx: dict[str, Any]) -> None:
             guard = deliverability.guard_problems(s, settings)
         health_file = settings.root / "data" / "deliverability.json"
         try:
-            health = _json.loads(health_file.read_text()) if health_file.exists() else None
+            health = _json.loads(health_file.read_text("utf-8")) if health_file.exists() else None
         except ValueError:
             health = None
         mw = bool(settings.env("MAILWIZZ_API_URL") and settings.env("MAILWIZZ_API_KEY"))

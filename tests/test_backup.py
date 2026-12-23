@@ -107,16 +107,44 @@ def test_update_keeps_data_and_brings_the_old_version_back_when_it_fails(tmp_pat
     good = [True]
     monkeypatch.setattr(up, "run", lambda root, *a, **k: good[0] or a[0] != "-m" or a[1] != "leadengine")
     moved = up.update(here, new, "x", packages=False, port=1)
-    assert (here / "leadengine" / "__init__.py").read_text() == "VERSION = 2\n" and (here / "leadengine" / "fresh.py").exists() and not (here / "leadengine" / "gone.py").exists()
-    assert (here / "data" / "lead.txt").read_text() == "mine" and (here / ".env").read_text() == "KEY=1" and (here / "start.bat").read_text() == "new"
-    assert moved == ["outreach.agency"] and json.loads((here / "data" / "settings.json").read_text()) == {"outreach": {"agency": "Aun SEO"}}      # typed into the old config.toml
+    assert (here / "leadengine" / "__init__.py").read_text("utf-8") == "VERSION = 2\n" and (here / "leadengine" / "fresh.py").exists() and not (here / "leadengine" / "gone.py").exists()
+    assert (here / "data" / "lead.txt").read_text("utf-8") == "mine" and (here / ".env").read_text("utf-8") == "KEY=1" and (here / "start.bat").read_text("utf-8") == "new"
+    assert moved == ["outreach.agency"] and json.loads((here / "data" / "settings.json").read_text("utf-8")) == {"outreach": {"agency": "Aun SEO"}}      # typed into the old config.toml
     up.undo(here)
-    assert (here / "leadengine" / "__init__.py").read_text() == "VERSION = 1\n" and (here / "leadengine" / "gone.py").exists() and (here / "start.bat").read_text() == "old"
+    assert (here / "leadengine" / "__init__.py").read_text("utf-8") == "VERSION = 1\n" and (here / "leadengine" / "gone.py").exists() and (here / "start.bat").read_text("utf-8") == "old"
     # the new version does not start: everything as it was
     good[0] = False
     with pytest.raises(up.Stop, match="Your old version is back"):
         up.update(here, new, "x", packages=False, port=1)
-    assert (here / "leadengine" / "__init__.py").read_text() == "VERSION = 1\n" and (here / "leadengine" / "gone.py").exists() and up.last_code(here) is None
+    assert (here / "leadengine" / "__init__.py").read_text("utf-8") == "VERSION = 1\n" and (here / "leadengine" / "gone.py").exists() and up.last_code(here) is None
+
+
+def test_update_with_a_held_folder_changes_nothing(tmp_path, monkeypatch):
+    """Windows: a file of the program is open somewhere, so its folder can't be renamed."""
+    import os
+
+    import pytest
+
+    up = _updater()
+    monkeypatch.setattr(up, "PAUSE", 0)
+    monkeypatch.setattr(up, "run", lambda *a, **k: True)
+    here = _tool(tmp_path / "tool", extra={"leadengine/a.py": "x = 1\n", "leadengine/b.py": "x = 2\n", "docs/x.md": "old"})
+    new = _zip(_tool(tmp_path / "new", "VERSION = 2\n", extra={"docs/x.md": "new"}), tmp_path / "new.zip")
+    real, tries = os.rename, []
+
+    def held(a, b, *rest, **kw):
+        if str(a).endswith("leadengine") and (len(tries) < 99):
+            tries.append(1)
+            raise PermissionError(13, "in use", str(a))
+        return real(a, b, *rest, **kw)
+    monkeypatch.setattr(os, "rename", held)
+    with pytest.raises(up.Stop, match="in use"):
+        up.update(here, new, "x", packages=False, port=1)
+    assert {f.name for f in (here / "leadengine").glob("*.py")} == {"__init__.py", "a.py", "b.py"} and (here / "leadengine" / "__init__.py").read_text("utf-8") == "VERSION = 1\n" and len(tries) == 6
+    assert (here / "docs" / "x.md").read_text("utf-8") == "old" and (here / "config.toml").read_text("utf-8").count("VERSION = 1") == 1      # what was already moved is back
+    tries += [1] * 91                                                          # held only for a moment: it works at the next try
+    up.update(here, new, "x", packages=False, port=1)
+    assert (here / "leadengine" / "__init__.py").read_text("utf-8") == "VERSION = 2\n" and not (here / "leadengine" / "a.py").exists()
 
 
 def test_update_refuses_what_is_not_leadengine(tmp_path):
@@ -139,4 +167,4 @@ def test_update_refuses_what_is_not_leadengine(tmp_path):
         s.listen(1)
         with pytest.raises(up.Stop, match="still open"):
             up.update(here, None, "x", port=s.getsockname()[1])
-    assert (here / "leadengine" / "__init__.py").read_text() == "VERSION = 1\n"
+    assert (here / "leadengine" / "__init__.py").read_text("utf-8") == "VERSION = 1\n"

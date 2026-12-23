@@ -11,7 +11,7 @@ from leadengine.config import Settings
 def test_write_env_keeps_other_lines(tmp_path):
     (tmp_path / ".env").write_text("# my keys\nSERPAPI_API_KEY=old\nLOG_LEVEL=INFO\n", encoding="utf-8")
     ss.write_env(tmp_path, {"SERPAPI_API_KEY": "new123", "FIRECRAWL_API_KEY": "fc-1", "LOG_LEVEL": None})
-    text = (tmp_path / ".env").read_text()
+    text = (tmp_path / ".env").read_text("utf-8")
     assert text.startswith("# my keys\nSERPAPI_API_KEY=new123\n") and "FIRECRAWL_API_KEY=fc-1" in text
     assert "LOG_LEVEL" not in text
     ss.write_env(tmp_path, {"PROXIES": "1.2.3.4:80:u:p w,5.6.7.8:80"})
@@ -45,7 +45,7 @@ def test_settings_page_saves_and_reloads(settings):
                                           "ads.paid_fallback_max": "4"})
         assert settings.section("preview")["brand_name"] == "Arslan Web Studio"
         assert settings.section("ads")["serp_provider"] == "serpapi" and settings.section("ads")["paid_fallback_max"] == 4
-        assert json.loads((settings.root / "data" / "settings.json").read_text())["ads"]["paid_fallback_max"] == 4
+        assert json.loads((settings.root / "data" / "settings.json").read_text("utf-8"))["ads"]["paid_fallback_max"] == 4
         c.post("/settings/proxies", data={"proxies": "1.2.3.4:8080\n5.6.7.8:3128:user:pw"})
         assert settings.proxy_list == "1.2.3.4:8080,5.6.7.8:3128:user:pw"
         run = c.get("/run").text

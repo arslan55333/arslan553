@@ -56,7 +56,7 @@ def test_bring_over_keys_settings_and_leads(settings, session_factory, tmp_path)
         assert "Brought over" in r.text and "1 lead(s)" in r.text
         lead_page = c.get("/my-leads/1")
         assert lead_page.status_code == 200
-    env = (settings.root / ".env").read_text()
+    env = (settings.root / ".env").read_text("utf-8")
     assert "SERPAPI_API_KEY=serp-old" in env and "PAGESPEED_API_KEY=psi-new" in env      # nothing overwritten
     assert settings.section("preview").get("brand_name") == "Aun SEO"
     with session_factory() as s:

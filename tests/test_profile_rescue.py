@@ -12,7 +12,7 @@ from leadengine.enrich.profile import parse_serp_place, profile_audit, rescue_sc
 from leadengine.models import BusinessRecord
 from leadengine.service import LeadService
 
-ROYAL = json.loads((Path(__file__).parent / "data" / "serp_place_royal.json").read_text())
+ROYAL = json.loads((Path(__file__).parent / "data" / "serp_place_royal.json").read_text("utf-8"))
 
 
 def test_parse_real_serpapi_place():

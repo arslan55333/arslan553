@@ -46,7 +46,7 @@ def duration(path: Path) -> float:
     exe = ffmpeg_exe()
     if not exe:
         return 0.0
-    out = subprocess.run([exe, "-i", str(path)], capture_output=True, text=True,
+    out = subprocess.run([exe, "-i", str(path)], capture_output=True, encoding="utf-8", errors="replace",
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stderr
     m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", out)
     return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
