@@ -398,7 +398,7 @@ max_leads = 50
 enabled = false           # true = everyone logs in (admin + members), give out leads, call list
 
 [app]
-version = "claude/phase-7-global"   # this branch's name (Settings -> Backups shows newer ones on GitHub)
+version = "9.0 (23 Dec 2026)"   # Settings -> Backups compares it with the newest one on GitHub; update.bat installs it
 
 [backup]
 daily = true              # one zip a day (database + keys + settings) in data/backups while the tool is open

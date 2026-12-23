@@ -23,8 +23,12 @@ Lead finding (Round 5):
 - **New-business radar** from state registries.
 - **Citation gap** vs the top 3.
 
+For one lead (Phase 9): **full check** (website, SEO basics, Google listing, directories: 20 to 60 points with proof) → a
+**whole website** as a preview (5 looks, service and town pages, booking, prices, ZIP check) → a **video with a voice** that walks
+through all of it → **Citation Builder** (plan per client for US / UK / CA / AU / DE, Chrome form filler, re-check, client report).
+
 Windows, no typing: install Python, download the ZIP, double-click **`setup.bat`** once, then
-**`start.bat`** every day (see USER_GUIDE.md).
+**`start.bat`** every day (see USER_GUIDE.md). A newer version later: close the tool and double-click **`update.bat`**.
 
 ## Quick start (Windows / macOS / Linux, Python 3.11+)
 

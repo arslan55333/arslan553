@@ -42,7 +42,11 @@ def test_backup_page(settings, monkeypatch, tmp_path):
         return [{"branch": "claude/phase-7-global", "date": "2026-12-21T15:00:00Z", "current": True,
                  "zip": "https://github.com/arslan55333/arslan553/archive/refs/heads/claude/phase-7-global.zip"}]
 
+    async def fake_live(http):
+        return "99.0 (1 Jan 2027)"
+
     monkeypatch.setattr(backup, "newer_versions", fake_versions)
+    monkeypatch.setattr(backup, "live_version", fake_live)
     st = replace(settings, root=tmp_path)
     c = TestClient(create_app(st, start_runner=False))
     r = c.post("/settings/backup", follow_redirects=False)
@@ -50,3 +54,89 @@ def test_backup_page(settings, monkeypatch, tmp_path):
     page = c.get("/settings/backup").text
     assert "Backups &amp; newer versions" in page or "Backups & newer versions" in page
     assert "leadengine-backup-" in page and "claude/phase-7-global" in page and "download ZIP" in page
+    assert "A newer version is ready: 99.0" in page and "update.bat" in page
+    current = str(settings.section("app").get("version"))
+
+    async def same(http):
+        return current
+
+    monkeypatch.setattr(backup, "live_version", same)
+    assert "You have the newest version" in c.get("/settings/backup").text
+
+
+# ── update.bat ───────────────────────────────────────────────────────
+def _updater():
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location("le_update", Path(__file__).resolve().parents[1] / "scripts" / "update.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _tool(folder, code="VERSION = 1\n", agency="", extra=None):
+    """A tiny program with the same shape as ours."""
+    (folder / "leadengine").mkdir(parents=True)
+    (folder / "leadengine" / "__init__.py").write_text(code)
+    (folder / "pyproject.toml").write_text("[project]\nname='x'\n")
+    (folder / "requirements.txt").write_text("")
+    (folder / "config.toml").write_text(f'[outreach]\nagency = "{agency}"\n[app]\nversion = "{code.strip()}"\n')
+    for name, text in (extra or {}).items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text)
+    return folder
+
+
+def _zip(folder, out):
+    with zipfile.ZipFile(out, "w") as z:
+        for f in folder.rglob("*"):
+            if f.is_file():
+                z.write(f, "arslan553-main/" + f.relative_to(folder).as_posix())
+    return out
+
+
+def test_update_keeps_data_and_brings_the_old_version_back_when_it_fails(tmp_path, monkeypatch):
+    import json
+
+    import pytest
+
+    up = _updater()
+    here = _tool(tmp_path / "tool", agency="Aun SEO", extra={"leadengine/gone.py": "x = 1\n", "data/lead.txt": "mine", ".env": "KEY=1", "start.bat": "old"})
+    new = _zip(_tool(tmp_path / "new", "VERSION = 2\n", extra={"leadengine/fresh.py": "y = 2\n", "data/lead.txt": "theirs", ".env": "KEY=theirs", "start.bat": "new"}), tmp_path / "new.zip")
+    good = [True]
+    monkeypatch.setattr(up, "run", lambda root, *a, **k: good[0] or a[0] != "-m" or a[1] != "leadengine")
+    moved = up.update(here, new, "x", packages=False, port=1)
+    assert (here / "leadengine" / "__init__.py").read_text() == "VERSION = 2\n" and (here / "leadengine" / "fresh.py").exists() and not (here / "leadengine" / "gone.py").exists()
+    assert (here / "data" / "lead.txt").read_text() == "mine" and (here / ".env").read_text() == "KEY=1" and (here / "start.bat").read_text() == "new"
+    assert moved == ["outreach.agency"] and json.loads((here / "data" / "settings.json").read_text()) == {"outreach": {"agency": "Aun SEO"}}      # typed into the old config.toml
+    up.undo(here)
+    assert (here / "leadengine" / "__init__.py").read_text() == "VERSION = 1\n" and (here / "leadengine" / "gone.py").exists() and (here / "start.bat").read_text() == "old"
+    # the new version does not start: everything as it was
+    good[0] = False
+    with pytest.raises(up.Stop, match="Your old version is back"):
+        up.update(here, new, "x", packages=False, port=1)
+    assert (here / "leadengine" / "__init__.py").read_text() == "VERSION = 1\n" and (here / "leadengine" / "gone.py").exists() and up.last_code(here) is None
+
+
+def test_update_refuses_what_is_not_leadengine(tmp_path):
+    import socket
+
+    import pytest
+
+    up = _updater()
+    here = _tool(tmp_path / "tool")
+    (tmp_path / "other").mkdir()
+    (tmp_path / "other" / "a.txt").write_text("hi")
+    with pytest.raises(up.Stop, match="not a LeadEngine ZIP"):
+        up.update(here, _zip(tmp_path / "other", tmp_path / "o.zip"), "x", packages=False, port=1)
+    with pytest.raises(up.Stop, match="does not fit this Python"):
+        up.update(here, _zip(_tool(tmp_path / "bad", "def broken(:\n"), tmp_path / "b.zip"), "x", packages=False, port=1)
+    with pytest.raises(up.Stop, match="Put update.bat into"):
+        up.update(tmp_path / "other", None, "x")
+    with socket.socket() as s:                                            # the tool is still open
+        s.bind(("127.0.0.1", 0))
+        s.listen(1)
+        with pytest.raises(up.Stop, match="still open"):
+            up.update(here, None, "x", port=s.getsockname()[1])
+    assert (here / "leadengine" / "__init__.py").read_text() == "VERSION = 1\n"

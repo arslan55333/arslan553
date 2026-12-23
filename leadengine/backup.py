@@ -1,7 +1,7 @@
 """Phase 7: daily backup - the database (SQLite online backup, safe while the tool runs), your keys (.env) and
 settings (data/settings.json) in one zip under data/backups/. The newest ``keep`` zips are kept.
 
-Also: "is there a newer version?" - reads the public GitHub branch list (read-only, nothing is installed).
+Also: "is there a newer version?" - reads the version in the live branch on GitHub. update.bat installs it.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from typing import Any
 from leadengine.config import Settings
 
 REPO = "arslan55333/arslan553"
+LIVE = "claude/project-analysis-issues-fr1dyt"
 
 
 def backup_dir(settings: Settings) -> Path:
@@ -66,6 +67,16 @@ def backup_due(settings: Settings, now: datetime | None = None) -> bool:
     if last is None:
         return True
     return ((now or datetime.now()).timestamp() - last.stat().st_mtime) > 23.5 * 3600
+
+
+async def live_version(http) -> str:
+    """The version number of the live branch (the one update.bat installs)."""
+    import tomllib
+
+    r = await http.request("GET", f"https://raw.githubusercontent.com/{REPO}/refs/heads/{LIVE}/config.toml", timeout=12, retries=1)
+    if r.status_code != 200:
+        raise RuntimeError(f"GitHub answered HTTP {r.status_code}")
+    return str((tomllib.loads(r.text).get("app") or {}).get("version") or "")
 
 
 async def newer_versions(http, current: str = "", limit: int = 3) -> list[dict[str, Any]]:

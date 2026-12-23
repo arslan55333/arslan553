@@ -20,6 +20,7 @@ Har step ke neeche Roman Urdu mein short explanation bhi hai.
 | 9 | Citation Builder → the client | **Report for the client** | A clean page (print it as PDF) and a CSV |
 
 > **Urdu:** Pehle ek hi lead par sab try karein (full check, website, video), phir Citation Builder ek client par.
+> Naya version aaye to sirf `update.bat` par double-click karein.
 
 ---
 
@@ -107,9 +108,13 @@ python -m leadengine doctor
 python -m leadengine ui
 ```
 
-**Updating to a new version later:** download the new ZIP into a *new* folder, then copy these from the
-old folder into the new one: the **`data`** folder (all your leads), **`.env`** and **`config.toml`**.
-Then run `setup.bat` once in the new folder.
+**A new version later:** close LeadEngine (the black window) → open its folder → double-click **update.bat** → start it again.
+It saves a backup, downloads the newest version and keeps your leads, keys and settings. If something goes wrong, the old
+version comes back by itself. To go back later: `update.bat --undo` in a terminal. **Settings → Backups & newer versions** tells you when there is a newer one.
+
+> **Urdu:** Ab har dafa naya ZIP aur naya folder banane ki zaroorat nahi. Tool band karein, `update.bat` par double-click, phir `start.bat`.
+
+*(The old way still works: new ZIP into a new folder → `setup.bat` → Settings → **Bring over**.)*
 
 ### Keys and options: the ⚙ Settings page (no file editing)
 Nothing is required to start: the scraper is free. When you need a key, open the dashboard and click

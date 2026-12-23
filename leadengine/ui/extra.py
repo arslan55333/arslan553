@@ -30,7 +30,7 @@ def register(app: FastAPI, ctx: dict[str, Any]) -> None:
     async def backup_page(request: Request, ok: str = "", error: str = ""):
         from html import escape
 
-        from leadengine.backup import backup_dir, newer_versions
+        from leadengine.backup import backup_dir, live_version, newer_versions
         from leadengine.http import HttpClient
 
         files = sorted(backup_dir(settings).glob("leadengine-backup-*.zip"), reverse=True)
@@ -38,24 +38,27 @@ def register(app: FastAPI, ctx: dict[str, Any]) -> None:
                        f"<span class='muted'>({f.stat().st_size // 1024} KB)</span></li>" for f in files) or \
             "<li class='muted'>No backup yet</li>"
         current = str(settings.section("app").get("version", ""))
-        try:
-            async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
-                vers = await newer_versions(http, current)
-            ver = "".join(f"<li><b>{escape(v['branch'])}</b>{' (yours)' if v['current'] else ''} · "
-                          f"{escape((v['date'] or '')[:10])} · <a href='{escape(v['zip'])}'>download ZIP</a></li>"
-                          for v in vers)
-        except Exception as exc:  # noqa: BLE001
-            ver = f"<li class='muted'>{escape(str(exc)[:160])}</li>"
+        async with HttpClient(settings.http, user_agent=settings.user_agent) as http:
+            try:
+                live = await live_version(http)
+                news = (f"<p class='ok'>✓ You have the newest version: <b>{escape(current)}</b></p>" if live == current else
+                        f"<p><b>A newer version is ready: {escape(live)}.</b> You have {escape(current or 'an old one')}.</p><ol class='small'><li>Close LeadEngine (the black window).</li>"
+                        "<li>Open the LeadEngine folder and double-click <b>update.bat</b>.</li><li>Start it again with start.bat.</li></ol>"
+                        "<p class='small muted'>Your leads, keys and settings stay where they are. The old version is kept: if you want it back, run <code>update.bat --undo</code>.</p>")
+            except Exception as exc:  # noqa: BLE001
+                news = f"<p class='muted'>Could not look on GitHub: {escape(str(exc)[:140])}</p>"
+            try:
+                tests = "".join(f"<li><b>{escape(v['branch'])}</b> · {escape((v['date'] or '')[:10])} · <a href='{escape(v['zip'])}'>download ZIP</a></li>" for v in await newer_versions(http, current))
+            except Exception as exc:  # noqa: BLE001
+                tests = f"<li class='muted'>{escape(str(exc)[:160])}</li>"
         body = (f"<h1>💾 Backups & newer versions</h1>{'<p class=ok>✓ ' + escape(ok) + '</p>' if ok else ''}"
                 f"{'<p class=error>' + escape(error) + '</p>' if error else ''}"
-                "<div class='card'><h2>Backups</h2><p class='small'>One a day while the tool is open: your leads "
+                f"<div class='card'><h2>Newer version</h2>{news}<details class='small'><summary>Test versions</summary><p>Unzip into a NEW folder, run setup.bat, then Settings → Bring over.</p><ul class='clean'>{tests}</ul></details></div>"
+                "<div class='card' style='margin-top:16px'><h2>Backups</h2><p class='small'>One a day while the tool is open: your leads "
                 "(database), keys and settings. The newest 7 are kept in <code>data/backups</code>. To restore, "
                 "unzip one into the tool folder (tool closed).</p>"
                 f"<ul class='clean small'>{rows}</ul><form method='post' action='/settings/backup'>"
-                "<button class='btn small'>Back up now</button></form></div>"
-                f"<div class='card'><h2>Newer versions</h2><p class='small'>You have: <b>{escape(current or '?')}</b>. "
-                "Newest test versions on GitHub (unzip into a NEW folder, run setup.bat, then Settings → "
-                f"Bring over):</p><ul class='clean small'>{ver}</ul></div>")
+                "<button class='btn small'>Back up now</button></form></div>")
         return ctx["render"](request, "backup.html", body=body)
 
     @app.post("/settings/backup")
