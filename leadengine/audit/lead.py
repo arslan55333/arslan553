@@ -84,7 +84,7 @@ async def _places(settings, sf, maps, bid: int, f: dict[str, Any]) -> dict[str, 
             return None
         got["at"] = rules.now_iso()
         with sf() as s:
-            Repository(s).set_enrichment(bid, "citations", got, source="browser", ttl_days=30)
+            Repository(s).set_enrichment(bid, "citations", got, source="browser", ttl_days=1 if got.get("blocked") else 30)
             s.commit()
         return got
     except Exception as exc:                        # noqa: BLE001 - the check goes on without this part

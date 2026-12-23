@@ -238,7 +238,7 @@ async def build_plan(settings, sf, provider, bid: int, *, say: Callable[[str], N
             from leadengine.enrich.citation_bank import record
 
             repo = Repository(s)
-            repo.set_enrichment(bid, "citations", {**found, "at": now_iso()}, source=found["source"], ttl_days=30)
+            repo.set_enrichment(bid, "citations", {**found, "at": now_iso()}, source=found["source"], ttl_days=1 if found.get("blocked") else 30)
             b.citation_score = found["score"]
             record(s, found["listings"], business_id=bid, city=b.city, state=b.state, niche=next(iter(repo.keywords_for(bid)), None))
         got = make_plan(s, b, found, extra)

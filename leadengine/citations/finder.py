@@ -302,7 +302,7 @@ async def find(engine: Any, biz: dict[str, Any], *, deep: bool = False, say: Cal
         d = directories.at(h, biz["cc"])
         first = judge(r, biz)
         if d is None:
-            if first and h not in others:                             # not a known directory: any page that shows them (a chamber, a magazine)
+            if first and h not in others and (not first.get("maybe") or nap.search_name(biz["name"]).lower() in r["text"].lower()):                             # not a known directory: any page that shows them (a chamber, a magazine)
                 others[h] = {"url": r["url"], "site": h, "snippet": r["text"][:200], "row": r}
             continue
         fits = first is not None or nap.name_fits(biz["name"], r["title"]) and not nap.other_name(biz["name"], r["title"])

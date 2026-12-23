@@ -1,4 +1,4 @@
-"""Phase 8: the walk-through video says only what was looked up, and the listing reader never borrows a neighbour's stars."""
+"""The walk-through video says only what the full check measured, and the listing reader never borrows a neighbour's stars."""
 
 from __future__ import annotations
 
@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
+from leadengine.audit import rules
 from leadengine.db.models import Business
 from leadengine.media import kokoro
 from leadengine.media.ffmpeg import duration, ffmpeg_exe
-from leadengine.preview import screens, video_v3
+from leadengine.preview import screens, stage, story, video_v3
 from leadengine.preview.video import video_style
-from leadengine.preview.video_v2 import Issue
 
 FEED = {"x": 80, "y": 80, "w": 408, "h": 531}
 
@@ -29,87 +29,104 @@ def maps(rank=None, seen=30, top=(45, 900, 300)):
             "sites": 9, "of": 10, "others": []}
 
 
-def facts(**kw):
-    return {"seed": 1, "name": "Bob Plumbing LLC", "spoken": "Bob Plumbing", "greeting": "Hi Bob", "sender": "", "agency": "Aun SEO", "noun": "plumber", "niche": "plumber", "city": "Katy",
-            "keyword": "plumber", "rating": 4.9, "reviews": 120, "has_site": True, "site_url": None, "domain": "bob.com", "claimed": True, "symptoms": ["no hot water", "low water pressure"],
-            "issues": [], **kw}
+def pt(key, state="bad", group="site", weight=6, **kw):
+    return {"key": key, "group": group, "state": state, "title": key.replace("_", " ").capitalize(), "detail": f"about {key}", "weight": weight, **kw}
 
 
-def said(f):
-    return " ".join(x.text for x in video_v3.script(f))
+LISTING = {"stars": {"x": 100, "y": 300, "w": 130, "h": 20}, "name": {"x": 100, "y": 262, "w": 200, "h": 26}, "tabs": ["Overview", "Reviews"], "cover": {"x": 80, "y": 8, "w": 408, "h": 240}, "actions": {"x": 80, "y": 365, "w": 408, "h": 104}}
+HOME = {"ok": True, "url": "https://bob.com", "home": {"shot": "home.jpg", "shot_h": 3000, "title": "Home", "desc": "", "icon": False}, "pages": [], "broken": [], "count": {"pages": 4, "service": 1, "town": 0}}
+
+
+def facts(checks=(), site=None, rows=None, **kw):
+    checks = list(checks)
+    a = {"checks": checks, "totals": rules.totals(checks), "maps": kw.pop("maps", None), "listing": kw.pop("listing", None), "site": site or {"ok": False}}
+    return {"seed": 1, "a": a, "name": "Bob Plumbing LLC", "spoken": "Bob Plumbing", "greeting": "Hi Bob", "sender": "", "agency": "Aun SEO", "noun": "plumber", "niche": "plumber", "city": "Katy", "keyword": "plumber", "rating": 4.9,
+            "reviews": 120, "has_site": bool(site), "country": "US", "checks": rows, **kw}
+
+
+def said(f, **kw):
+    return " ".join(x.text for x in story.script(f, **kw))
 
 
 def test_the_story_follows_what_the_search_shows():
-    text = said(facts(maps=maps(rank=14)))
-    assert "number 14" in text and "Hi Bob" in text and "plumber" in text
+    lots = [pt(f"x{i}") for i in range(8)]
+    text = said(facts(lots, maps=maps(rank=14)))
+    assert "number 14" in text and "Hi Bob" in text and "8 of them need work" in text
     assert "45 reviews. You have 120" in text and "it isn't the reviews" in text                    # fewer reviews and still above: said with the real numbers
-    text = said(facts(maps=maps(rank=None, seen=47, top=(3000, 900, 300))))
+    text = said(facts(lots, maps=maps(rank=None, seen=47, top=(3000, 900, 300))))
     assert "47" in text and "number 14" not in text and "3,000 reviews. You have 120" in text and "it isn't the reviews" not in text
-    text = said(facts(maps=maps(rank=2)))
-    assert "number 2" in text and "good spot" in text
+    text = said(facts([pt("title"), *[pt(f"g{i}", "good") for i in range(9)]], maps=maps(rank=2)))
+    assert "number 2" in text and "good spot" in text and "Most of it is good" in text and "10 small things" in text
 
 
 def test_nothing_is_said_without_a_check():
-    text = said(facts())                                                                            # no screens at all
-    assert "Google Maps" not in text and "reviews" not in text and "website" not in text.lower().replace("new page", "")
-    # no website: the missing button is shown, never "this is your website"
-    info = {"stars": None, "tabs": ["Overview", "About"], "no_reviews": True, "claim": {"x": 80, "y": 500, "w": 408, "h": 40}, "has_site": False, "street": True,
-            "cover": {"x": 80, "y": 8, "w": 408, "h": 240}, "actions": {"x": 80, "y": 365, "w": 408, "h": 104}}
-    f = facts(maps=maps(seen=47), listing=info, has_site=False, claimed=False)
+    text = said(facts())                                                                            # no search, no listing, no website, no point
+    assert "0 small things" in text and not any(w in text for w in ("reviews", "Google Maps", "your website.", "whole list"))
+    # an unknown point is never claimed, a good one isn't called a problem
+    text = said(facts([pt("claimed", "unknown", "google", say="It isn't claimed."), pt("cover", "good", "google", say="Only a street picture.")], listing=LISTING))
+    assert "claimed" not in text and "street picture" not in text and "120 reviews and 4.9 stars" in text.replace("4.9 stars from 120 people", "120 reviews and 4.9 stars")
+
+
+def test_a_business_without_a_website_and_without_reviews():
+    checks = [pt("website", group="google", weight=10), pt("cover", group="google", say="The picture is just the street."), pt("claimed", group="google", say="It still says Claim this business."), pt("booking", "weak"), *[pt(f"g{i}", "good", "google") for i in range(12)]]
+    info = {**LISTING, "stars": None, "no_reviews": True, "claim": {"x": 80, "y": 500, "w": 408, "h": 40}}
+    text = said(facts(checks, listing=info, maps=maps(seen=47), rating=None, reviews=0))
+    assert "no stars under your name" in text and "where the Website button should be, there's nothing" in text and "9 of the first 10 have one" in text and "You don't have any yet" in text
+    assert "just the street" in text and "Claim this business" in text and "There's no website yet" in text and "this is your website" not in text.lower()
+    assert "And the ones I skipped" not in text and "And a few I went past" not in text              # the missing website covers them
+
+
+def test_the_worst_points_of_the_website_always_stay_in():
+    box = {"x": 100, "y": 900, "w": 200, "h": 40}
+    checks = [pt("leftover", weight=9, say="This text is still from the template.", where="home", box=box, note="template text left in"), pt("buttons", group="tech", weight=10, say="This button does nothing.", where="home", box={**box, "y": 1500}),
+              pt("year", "weak", weight=4, say="Down here it still says 2019.", where="home", box={**box, "y": 2900}), *[pt(f"w{i}", "weak", weight=2, say="A small thing that nobody misses in a film about the big ones, really. " * 3, where="home") for i in range(9)]]
+    f = facts(checks, site=HOME, maps=maps(rank=14), listing=LISTING)
+    for length in ("full", "short"):
+        lines = story.script(f, length)
+        text = " ".join(x.text for x in lines)
+        assert "still from the template" in text and "button does nothing" in text
+        assert sum(story.secs(x.text) + x.pause for x in lines) <= story.TARGET[length]
+    got = next(x for x in story.script(f) if "template" in x.text)
+    assert got.marks and got.found == "template text left in" and got.scroll > 300                    # circled in its place, the page scrolled there
+
+
+def test_small_points_are_read_over_the_list():
+    checks = [pt("prices", "weak"), pt("booking", "weak"), pt("faq", "weak", weight=4), pt("licence", "weak", weight=5), *[pt(f"g{i}", "good") for i in range(14)]]
+    f = facts(checks, site=HOME, rows=[("Your website", checks)])
+    line = next(x for x in story.script(f) if "no price anywhere" in x.text)
+    assert "no way to book online" in line.text and line.win == "list" and len(line.marks) == 4 and "14 are fine, 4 need work" in said(f)
+
+
+def test_directories_and_the_table_are_shown_with_their_numbers():
+    web = {"asked": 4, "listings": [{"key": "yelp", "site": "Yelp", "core": True, "address": "9 Old Rd", "phone": "(281) 555-0100", "phone_ok": True, "issues": ["x"]}, {"key": "bbb", "site": "BBB", "core": True, "address": "123 Main St", "phone": "", "phone_ok": None, "issues": []}],
+           "missing_core": ["Yellow Pages", "Angi"], "found_core": ["Yelp", "BBB"], "addresses": [{"t": "123 Main St", "sites": ["Google", "BBB"]}, {"t": "9 Old Rd", "sites": ["Yelp"]}], "duplicates": []}
+    f = facts(address="123 Main St, Katy, TX", phone="(281) 555-0100")
+    table = video_v3.web_table(web, f, "Bob Plumbing")
+    assert [r["name"] for r in table["rows"]] == ["Google", "Yelp", "BBB", "Yellow Pages", "Angi"] and [r.get("bad_address") for r in table["rows"][1:3]] == [True, False]
+    out: list[rules.Check] = []
+    rules.web_part(f, {"places_web": web}, lambda key, group, state, title, detail="", **kw: out.append(rules.Check(key, group, state if isinstance(state, str) else "good" if state else "bad", title, detail, **kw)))
+    c = {x.key: x for x in out}
+    assert c["dir_address"].state == "bad" and "Main Street" in c["dir_address"].say and "Old Road" in c["dir_address"].say and c["dir_phone"].state == "good" and c["dir_found"].state == "weak"
+    text = said(facts([x.as_dict() for x in out], places=table, maps=maps(rank=9)))
+    assert "Yellow Pages" in text and "Google says Main Street, Yelp says Old Road" in text
+    assert video_v3.web_table({}, f, "Bob") is None                                                  # not looked up: no table
+
+
+def test_the_new_website_is_offered_without_pushing():
+    new = {"boxes": {"book": {"x": 700, "y": 100, "w": 400, "h": 420}, "prices": {"x": 0, "y": 1500, "w": 1200, "h": 500}, "reviews": {"x": 0, "y": 2400, "w": 1200, "h": 500}}, "height": 6000, "svc": True, "phone_height": 3000, "bar": True}
+    f = facts([pt("title", say="t")], site=HOME, new=new, prices=True, gaps={"time_slots": True}, rivals_n=5, new_services=6, new_towns=3, link=True)
     text = said(f)
-    assert "Website button" in text and "Claim this business" in text and "just the street" in text and "this is your website" not in text.lower()
-    assert "no stars under your name" in text and "120" not in text and f["reviews"] == 0             # the listing wins over an old number
-    # a claimed listing with a real photo and a website gets none of that
-    text = said(facts(maps=maps(rank=9), listing={**info, "stars": {"x": 100, "y": 300, "w": 130, "h": 20}, "no_reviews": False, "street": False, "has_site": True}))
-    assert "Claim this business" not in text and "street" not in text and "nothing" not in text and "4.9 stars" in text
+    assert "take this as another idea" in text and "None of the five above you has that." in text and "None of the five above you shows a price" not in text and "6 of them, and 3 more for the towns around Katy" in text and "right under this video" in text
+    text = said({**f, "link": False})
+    assert "right under this video" not in text.split("whole list")[-1]
+    assert "reply to my email" in said(facts([pt("title", say="t")], site=HOME)) and "new website" not in said(facts([pt("title", say="t")], site=HOME))
 
 
-def test_rivals_are_counted_exactly():
-    rows = [{"key": k, "count": c, "label": k} for k, c in (("reviews", 5), ("online_booking", 5), ("financing", 3), ("chat", 1), ("coupons", 2))]
-    f = facts(study={"n": 5, "counts": rows}, rivals=[{"short": n, "domain": "x.com", "img": "r.jpg"} for n in ("Ace Co.", "Best", "City")])
-    lines = video_v3.script(f)
-    text = " ".join(x.text for x in lines)
-    assert "All five show their reviews and let people book online." in text and "Three of the five offer financing." in text
-    assert "chat" not in text and "offer on the front page" not in text and "This is Ace Co. " in text + " " and "Co.." not in text
-    assert "financing: 3 of 5" in [n for x in lines for n in x.notes]
-
-
-def test_missing_parts_are_named_only_when_most_of_the_others_have_them():
-    row = lambda k, c: {"key": k, "count": c, "label": k, "mine": False}                             # noqa: E731
-    f = facts(study={"n": 4, "counts": [], "missing": [row("faq", 3), row("reviews", 4), row("emergency_247", 4), row("coupons", 2), row("schema", 4)]},
-              site={"desktop": "d.jpg", "desktop_h": 3000, "boxes": {}}, issues=[Issue("reviews", "None of your reviews are there.", "none", "120 reviews")])
-    text = " ".join(x.text for x in video_v3.script(f))
-    assert "I also couldn't see whether you come out at night or answers to the common questions on your homepage. Most of the others show that." in text
-    assert "special offer" not in text                                                               # 2 of 4 isn't "most", and the reviews were already said
-    assert "couldn't see" not in said(facts(study={"n": 4, "counts": [], "missing": []}, site={"desktop": "d.jpg", "desktop_h": 3000, "boxes": {}}))
-
-
-def test_the_listing_is_described_with_its_own_numbers():
-    info = {"stars": {"x": 100, "y": 300, "w": 130, "h": 20}, "tabs": ["Overview", "Reviews"], "no_reviews": False, "has_site": True}
-    text = lambda **kw: said(facts(maps=maps(rank=9), listing={**info, **kw.pop("listing", {})}, **kw))      # noqa: E731
-    assert "5.0 stars, but only 3 reviews so far" in text(rating=5.0, reviews=3) and "only 1 review so far" in text(rating=5.0, reviews=1)
-    assert "3.9 stars from 42 people. The first three up there all have 4.8 or more." in text(rating=3.9, reviews=42)
-    assert "no stars under your name" in text(rating=None, reviews=0, listing={"stars": None, "tabs": []})      # a small listing without tabs
-    assert "All of the first 10 have one" in said(facts(maps={**maps(seen=47), "sites": 10}, has_site=False))
-
-
-def test_a_good_website_is_called_good_and_the_lead_page_knows_what_is_named():
-    site = {"desktop": "d.jpg", "desktop_h": 3000, "boxes": {}}
-    f = facts(maps=maps(rank=2), site=site, new={"boxes": {}, "height": 4000}, study={"n": 4, "counts": [], "missing": []})
-    text = said(f)
-    assert "didn't find anything broken" in text and "take this as another idea" in text and "what I mean" not in text and f["problems"] == []
-    f = facts(maps=maps(rank=14), site=site, new={"boxes": {}, "height": 4000}, issues=[Issue("freshness", "The footer still says © 2017.", "footer")])
-    text = said(f)
-    assert "anything broken" not in text and "another idea" not in text and f["problems"] == ["number 14 in the search", "old year in the footer"]
-
-
-def test_website_problems_are_spoken_not_read_out():
-    say = lambda k, s, b=None: video_v3.talk(k, s, facts(), b)                                       # noqa: E731
-    assert "31 out of 100" in say("speed", "Google's own speed test gives it 31 out of 100 on phones and takes 9.4 seconds to show.") and "9.4 seconds" in say(
-        "speed", "Google's own speed test gives it 31 out of 100 on phones and takes 9.4 seconds to show.")
-    assert "2017" in say("freshness", "The footer still says © 2017 - to a new customer that can look like nobody's home.")
-    assert "120" in say("reviews", "You have 120 Google reviews at 4.9★ - but none of them are on your website.")
-    assert "★" not in say("reviews", "x") and video_v3.plural("HVAC company") == "HVAC companies" and video_v3.plural("plumber") == "plumbers"
+def test_chapters_lead_to_the_points():
+    lines = story.script(facts([pt(f"x{i}") for i in range(6)], maps=maps(rank=14), listing=LISTING))
+    video_v3.set_times(lines, [2.0] * len(lines))
+    ch = story.chapters(lines, 3.0)
+    assert ch[0]["title"] == "Google Maps" and ch[0]["head"] and any(c["title"] == "number 14 on Maps" for c in ch) and ch[0]["t"] >= 3.0
 
 
 def test_written_words_become_spoken_words():
@@ -124,16 +141,20 @@ def test_old_saved_style_gets_the_new_video():
 
 
 def test_film_end_to_end(tmp_path):
-    """Without Google (no provider): their site, the new page, a voice and a face picture -> a real MP4 with sound."""
+    """Their site read for real, the new page, a voice and a face picture -> a real MP4 with sound."""
     from PIL import Image
     from playwright.async_api import async_playwright
 
+    from leadengine.audit import read
+
     site = tmp_path / "site.html"
-    site.write_text("<html><body style='margin:0;height:2400px'><header style='padding:30px'>Call (281) 555-0100</header><h1>Bob</h1><footer style='margin-top:1900px'>© 2016 Bob Plumbing</footer></body></html>")
+    site.write_text("<html><head><title>Home</title></head><body style='margin:0;height:2400px'><header style='padding:30px'>Call (281) 555-0100</header><h1>Welcome</h1><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p><footer style='margin-top:1900px'>© 2016 Bob Plumbing</footer></body></html>")
     page = tmp_path / "new.html"
     page.write_text("<html><body style='margin:0'><main><section class='hero' style='height:600px'><h1>A plumber in Katy</h1><a class='btn' style='display:inline-block;width:200px;height:50px'>Call</a></section>"
                     "<section id='signs' style='height:700px'></section><section id='services' style='height:900px'></section><section id='areas' style='height:900px'></section></main></body></html>")
     Image.new("RGB", (300, 400), (60, 90, 120)).save(tmp_path / "me.jpg")
+    src = tmp_path / "audit"
+    src.mkdir()
     heard = []
 
     def voice(text, path):
@@ -146,17 +167,22 @@ def test_film_end_to_end(tmp_path):
         pw = await async_playwright().start()
         br = await pw.chromium.launch()
         try:
-            b = Business(id=9, name="Bob Plumbing", city="Katy", review_count=120, rating=4.9)
-            f = facts(site_url=site.as_uri())
-            web = {"reasons": ["Copyright 2016 (10 years without updates)", "No click-to-call link"]}
-            return await video_v3.make_film(br, None, b, tmp_path / "out", f, website=web, preview_url=page.as_uri(), voice=voice, fps=5, face=tmp_path / "me.jpg")
+            home = await read.look(br, site.as_uri(), src / "home.jpg")
+            f = facts()
+            data = {"site": {"ok": True, "url": "https://bob.com", "home": {**home, "url": "https://bob.com"}, "pages": [], "broken": [], "known": [], "crawl": {}, "doors": {}, "count": {"pages": 1, "service": 0, "town": 0}, "phone": None}}
+            checks = [c.as_dict() for c in rules.run({**f, "site_url": "https://bob.com", "places": ["katy"], "towns": ["Katy"], "phone": "(281) 555-0100", "address": "", "categories": ["Plumber"]}, data)]
+            a = {"v": 1, "facts": {k: v for k, v in f.items() if k != "a"}, "checks": checks, "totals": rules.totals(checks), **data}
+            return checks, await video_v3.make_film(br, a, src, tmp_path / "out", {"domain": "bob.com", "has_site": True}, preview={"url": "https://x/p"}, preview_url=page.as_uri(), voice=voice, fps=5, face=tmp_path / "me.jpg")
         finally:
             await br.close()
             await pw.stop()
 
-    res = asyncio.run(go())
-    assert res["style"] == "v3" and res["voice"] and res["face"] and {"site", "new", "newphone", "bye"} <= set(res["scenes"])
-    assert "2016" in " ".join(heard) and "isn't a button" in " ".join(heard) and "maps" not in res["scenes"]
+    checks, res = asyncio.run(go())
+    state = {c["key"]: c["state"] for c in checks}
+    assert state["leftover"] == "bad" and state["h1"] == "bad" and state["title"] == "bad" and state["year"] == "weak" and state["phone_top"] == "good" and "psi" not in state and "rank" not in state      # what was not measured is not there
+    assert res["style"] == "v3" and res["voice"] and res["face"] and {"site", "new", "bye"} <= set(res["scenes"]) and "maps" not in res["scenes"] and res["to_fix"] == rules.totals(checks)["fix"]
+    words = " ".join(heard)
+    assert "template" in words and "2016" in words and "Not what you do, and not where" in words
     assert abs(duration(Path(res["mp4"])) - res["seconds"]) < 0.8 and Path(res["poster"]).exists() and Path(res["gif"]).exists()
     info = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", res["mp4"]], capture_output=True, text=True).stderr
     assert "1280x720" in info and "Audio: aac" in info
@@ -164,7 +190,7 @@ def test_film_end_to_end(tmp_path):
     assert "Bob Plumbing" in html and "face000.jpg" in html
 
 
-LISTING = """<html><body><div role="main"><h1>RIVON Service Team</h1><div>Plumber</div><div>{own}</div>
+PLACE_PAGE = """<html><body><div role="main"><h1>RIVON Service Team</h1><div>Plumber</div><div>{own}</div>
 <button role="tab">Overview</button>{tab}<button role="tab">About</button><div style="height:900px"></div><button aria-label="Write a review">Write a review</button>
 <h2>People also search for</h2><div aria-label="Texas Strong Plumbing LLC, 4.9 stars, 309 reviews"><img src="https://lh3.googleusercontent.com/p/OTHER=w300-h200" width="200" height="100">
 <span role="img" aria-label="4.9 stars 309 Reviews">stars</span></div></div></body></html>"""
@@ -189,7 +215,7 @@ def test_stars_come_from_the_business_itself(own, tab, want):
         br = await pw.chromium.launch()
         try:
             page = await br.new_page()
-            await page.set_content(LISTING.format(own=own, tab=tab))
+            await page.set_content(PLACE_PAGE.format(own=own, tab=tab))
             return await page.evaluate(PLACE_JS)
         finally:
             await br.close()
@@ -212,9 +238,9 @@ def test_same_place_ignores_the_rest_of_the_link():
     assert screens.same_place(a, "https://maps.google.com/?x=0x8641216617E2982F:0x62773e4719c4f2a8") and not screens.same_place(a, "https://x/0x1:0x2") and not screens.same_place(None, a)
 
 
-def test_a_circle_needs_a_place():
-    m = video_v3.circle({"x": 10, "y": 10, "w": 100, "h": 20}, 3)
-    assert m["len"] > 200 and m["d"].startswith("M") and Issue("x", "y", "z").badge is None
+def test_a_circle_follows_a_box_or_a_piece_of_the_page():
+    box = {"x": 10, "y": 10, "w": 100, "h": 20}
+    assert stage.circle(box, 3)["box"] is box and stage.circle("#c-prices b", 3)["box"] == "#c-prices b" and stage.underline(box)["k"] == "u"
 
 
 def test_video_job_makes_the_page_first_and_stars_job_runs(settings, session_factory, monkeypatch, tmp_path):
@@ -230,6 +256,10 @@ def test_video_job_makes_the_page_first_and_stars_job_runs(settings, session_fac
         bid = b.id
     done = []
 
+    async def audits(self, ids, **kw):
+        done.append(("check", ids))
+        return {"done": len(ids)}
+
     async def previews(self, ids, **kw):
         done.append(("page", ids))
         return []
@@ -241,6 +271,7 @@ def test_video_job_makes_the_page_first_and_stars_job_runs(settings, session_fac
     async def details(self, url, **kw):
         return {"no_reviews": True, "rating": None, "review_count": 0}
 
+    monkeypatch.setattr(service.LeadService, "full_audits", audits)
     monkeypatch.setattr(service.LeadService, "build_previews", previews)
     monkeypatch.setattr(video, "build_videos", videos)
     monkeypatch.setattr(playwright_maps.PlaywrightMapsProvider, "place_details", details)
@@ -252,7 +283,7 @@ def test_video_job_makes_the_page_first_and_stars_job_runs(settings, session_fac
             self.said.append(m)
 
     jobs = workers_extra.make_extra_handlers(settings, session_factory)
-    assert asyncio.run(jobs["video"](Ctx())) == {"made": 1} and done == [("page", [bid]), ("video", [bid])]
+    assert asyncio.run(jobs["video"](Ctx())) == {"made": 1} and done == [("check", [bid]), ("page", [bid]), ("video", [bid])]
     assert asyncio.run(jobs["stars_check"](Ctx())) == {"checked": 1, "corrected": 1}
     with session_factory() as s:
         assert s.get(Business, bid).review_count == 0 and any("309 reviews was wrong" in m for m in Ctx.said)

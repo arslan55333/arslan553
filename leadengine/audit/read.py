@@ -173,10 +173,17 @@ STATE_JS = """() => [location.href, Math.round(scrollY / 40), document.body.clas
   return s.position === 'fixed' || e.getAttribute('role') === 'dialog' || e.tagName === 'DIALOG'; }).length, document.documentElement.scrollHeight >> 5, (document.activeElement || {}).tagName].join('|')"""
 
 
+def _only_up(before: str, after: str) -> bool:
+    """The page jumped back to the top (a link to "#") and nothing else changed."""
+    a, b = before.split("|"), after.split("|")
+    return len(a) == len(b) == 6 and b[1] == "0" and a[0].split("#")[0] == b[0].split("#")[0] and b[0].partition("#")[2] == "" and a[2:5] == b[2:5]
+
+
 async def dead_buttons(ctx, page, facts: dict[str, Any]) -> list[dict[str, Any]]:
     """Buttons like "Get a quote" that lead nowhere. Each one is really pressed, twice, and only counts when nothing
     at all happens (no new page, no scroll, no window, no form)."""
-    dead = []
+    dead, jump = [], False
+    no_form = not any((x.get("box") or {}).get("y", 0) < 900 for x in facts.get("forms") or [] if x["n"] >= 2 and not x.get("search")) and not any((x.get("box") or {}).get("y", 0) < 900 for x in facts.get("frames") or [])      # a jump up to a form is what it should do
     todo = [c for c in facts.get("ctas") or [] if not c["form"] and ((c["tag"] == "A" and (c["href"] or "").strip() in ("", "#", "javascript:void(0)", "javascript:;")) or c["tag"] == "BUTTON")]
     opened: list[Any] = []
     ctx.on("page", lambda p: opened.append(p))
@@ -189,11 +196,12 @@ async def dead_buttons(ctx, page, facts: dict[str, Any]) -> list[dict[str, Any]]
                 before, n = await page.evaluate(STATE_JS), len(opened)
                 await page.click(f'[data-le="{c["i"]}"]', timeout=2500, no_wait_after=True)
                 await page.wait_for_timeout(1100)
-                if len(opened) > n or await page.evaluate(STATE_JS) != before:
+                after = await page.evaluate(STATE_JS)
+                if len(opened) > n or not (after == before or (no_form and _only_up(before, after))):
                     break
-                quiet += 1
+                quiet, jump = quiet + 1, after != before
             if quiet == 2:
-                dead.append(c)
+                dead.append({**c, "jump": jump})
             elif page.url.split("#")[0] != facts["url"].split("#")[0]:
                 break                                          # we left the page; enough tested
         except Exception:                                      # noqa: BLE001 - covered by something, or gone: not provable

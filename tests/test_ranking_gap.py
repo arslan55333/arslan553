@@ -51,18 +51,18 @@ def test_citation_gap_against_competitors(settings, session_factory, make_http):
 
     def handler(request):
         q = request.url.params.get("q", "")
+        i = next((i for i in range(3) if f"Rival {i}" in q or f"01{i}9" in q), None)
         res = []
-        if "Rival" in q or any(f"71855501{i}9"[6:] in q for i in range(3)):
-            res = [{"link": "https://www.thumbtack.com/ny/rival", "title": q.strip('"') + " | Thumbtack",
-                    "snippet": "Rival Haul (718) 555-0109"},
-                   {"link": "https://m.yelp.com/biz/rival", "title": q.strip('"') + " - Yelp", "snippet": ""}]
-        elif "Flat Rate" in q or "555-0100" in q:
-            res = [{"link": "https://m.yelp.com/biz/flat-rate", "title": "Flat Rate Junk - Yelp", "snippet": "(718) 555-0100"}]
+        if i is not None:
+            res = [{"link": f"https://www.thumbtack.com/ny/queens/junk/rival-{i}-haul/service/12345{i}", "title": f"Rival {i} Haul | Thumbtack", "snippet": f"Rival {i} Haul (718) 555-01{i}9"},
+                   {"link": f"https://m.yelp.com/biz/rival-{i}-haul", "title": f"Rival {i} Haul - Yelp", "snippet": f"(718) 555-01{i}9"}]
+        elif "Flat Rate" in q or "0100" in q:
+            res = [{"link": "https://m.yelp.com/biz/flat-rate-junk", "title": "Flat Rate Junk - Yelp", "snippet": "(718) 555-0100"}]
         return httpx.Response(200, json={"organic_results": res})
 
     async def go():
         async with make_http(handler) as http:
-            svc = LeadService(replace(settings, sections={**settings.sections, "firecrawl": {"mode": "off"}}),
+            svc = LeadService(replace(settings, sections={**settings.sections, "firecrawl": {"mode": "off"}, "citations": {**settings.section("citations"), "free_search": False}}),
                               session_factory, http)
             return await svc.citation_audits([mid])
     out = asyncio.run(go())[0]

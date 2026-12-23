@@ -1690,7 +1690,7 @@ class LeadService:
                 out["gap"] = await self._citation_gap(bid, out, n_comp, say)
             with self._sf() as session:
                 repo = Repository(session)
-                repo.set_enrichment(bid, "citations", out, ttl_days=30, source=out["source"])
+                repo.set_enrichment(bid, "citations", out, ttl_days=1 if out.get("blocked") else 30, source=out["source"])
                 repo.get_business(bid).citation_score = out["score"]
                 from leadengine.enrich.citation_bank import record
                 niche = next(iter(repo.keywords_for(bid)), None)
@@ -1774,7 +1774,7 @@ class LeadService:
                 if payload is None:
                     continue
                 with self._sf() as session:
-                    Repository(session).set_enrichment(item.id, "citations", payload, ttl_days=30, source=payload["source"])
+                    Repository(session).set_enrichment(item.id, "citations", payload, ttl_days=1 if payload.get("blocked") else 30, source=payload["source"])
                     session.commit()
             with self._sf() as session:      # Citation Bank: what the competitors in this area + niche use
                 record(session, payload.get("listings") or [], business_id=item.id, city=item.city, state=item.state,
