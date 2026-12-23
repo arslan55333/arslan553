@@ -18,6 +18,7 @@ log = get_logger("http")
 
 RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
 REST = 180.0                       # seconds a silent website is left alone
+CONNECT = 8.0                      # seconds until a website has to pick up
 
 
 class HttpClient:
@@ -38,7 +39,7 @@ class HttpClient:
         self._sleep = sleep
         self._sem = asyncio.Semaphore(settings.concurrency)
         self._client = httpx.AsyncClient(
-            timeout=httpx.Timeout(settings.timeout_seconds, connect=min(9.0, settings.timeout_seconds)),
+            timeout=httpx.Timeout(settings.timeout_seconds, connect=min(CONNECT, settings.timeout_seconds)),
             transport=transport,
             follow_redirects=True,
             headers={"User-Agent": user_agent, "Accept-Language": "en-US,en;q=0.9"},
@@ -76,6 +77,10 @@ class HttpClient:
         host, door = at.host, f"{at.scheme}://{at.host}"            # a site can be shut on https and open on http
         if self._silent.get(door, 0) > time.monotonic():
             raise NetworkError(f"{method} {host} skipped: it did not answer a moment ago")
+        if any(until > time.monotonic() for d, until in self._silent.items() if d.partition("://")[2].removeprefix("www.") == host.removeprefix("www.")):
+            retries = 0                                               # its other addresses are silent too: one look is enough
+        if isinstance(kwargs.get("timeout"), (int, float)):
+            kwargs["timeout"] = httpx.Timeout(kwargs["timeout"], connect=min(CONNECT, kwargs["timeout"]))
         for attempt in range(retries + 1):
             response: httpx.Response | None = None
             try:

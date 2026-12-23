@@ -240,7 +240,7 @@ def test_a_silent_website_is_left_alone_for_a_while(make_http):
                 await http.request("GET", "https://dead.com/again")
     asyncio.run(go())
     assert [u for u in asked if u.startswith("https://dead.com")] == ["https://dead.com/", "https://dead.com/", "https://dead.com/again"]
-    assert sum(u.startswith("http://dead.com") for u in asked) == 2
+    assert sum(u.startswith("http://dead.com") for u in asked) == 1                          # one look is enough there
 
 
 def test_no_internet_marks_no_website_as_silent(make_http):
