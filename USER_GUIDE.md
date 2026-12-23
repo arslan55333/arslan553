@@ -799,6 +799,13 @@ test versions on GitHub with a download link.
 
 ## 5. Email drafts (sirf drafts, kuch send nahi hota)
 
+**The first email tells what the full check found (new, 23 Dec 2026).** When a lead has a full check, the email says how many
+things were looked at, names the three points that hurt the most ("15 of your Google reviews mention water heaters, but
+there's no page about it on your website"), and offers the video and the new website, without a link. The first follow-up
+brings a fourth point, the second one a tip the owner can use the same day. **Contact now** runs the full check, the website and
+the email one after the other. Make the short video too: the email then mentions it.
+
+
 On the lead page click **Write email drafts**, or run:
 ```bash
 python -m leadengine draft --label hot --show

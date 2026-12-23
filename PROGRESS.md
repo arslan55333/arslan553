@@ -70,6 +70,7 @@ isn't good enough; look at the whole tool again and make it bug free; build the 
 | Gap in the market counted on 50 real homepages (6 show a price, 1 lets you pick a time, 0 check the ZIP) | `docs/research-plumber-homepages.md` | ✅ |
 | **Citation Builder**: 92 checked directories for 5 countries, plan per client by country and trade, one precise finder (free Google in our own browser, stops at a robot check), a different text for every directory, weekly re-check, report + CSV | `leadengine/citations/`, `ui/citation_builder.py` | ✅ |
 | **Chrome form filler**: tried on 40 real sign-up pages in 5 countries (nothing sent): fills, marks, never presses a button, never touches passwords or robot checks | `browser-filler/` | ✅ |
+| **Emails from the check**: the first email names three real points, the follow-ups a fourth one and a tip; Contact now runs the full check first | `audit/mail.py`, `outreach/compose.py` | ✅ |
 | **update.bat**: the tool updates itself in its own folder: backup, new files, old version back when something fails, `--undo` | `scripts/update.py`, Settings → Backups | ✅ |
 | **Check of the whole tool** on a copy: 80 page types opened at two screen sizes, 92 buttons pressed, one job of each of the 21 kinds run for real; stress test of the 5 websites (8 kinds of businesses, 6 widths, with and without photos) | see the bug list below | ✅ |
 
