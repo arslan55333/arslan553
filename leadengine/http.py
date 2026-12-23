@@ -1,9 +1,11 @@
-"""Shared async HTTP client: timeouts, retries with exponential backoff, concurrency limit."""
+"""Shared async HTTP client: timeouts, retries with exponential backoff, concurrency limit. A website that does not
+answer at all is left alone for three minutes, so one dead site can't hold up a whole scan."""
 
 from __future__ import annotations
 
 import asyncio
 import random
+import time
 from typing import Any, Awaitable, Callable
 
 import httpx
@@ -15,6 +17,7 @@ from leadengine.log import get_logger
 log = get_logger("http")
 
 RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
+REST = 180.0                       # seconds a silent website is left alone
 
 
 class HttpClient:
@@ -35,11 +38,15 @@ class HttpClient:
         self._sleep = sleep
         self._sem = asyncio.Semaphore(settings.concurrency)
         self._client = httpx.AsyncClient(
-            timeout=settings.timeout_seconds,
+            timeout=httpx.Timeout(settings.timeout_seconds, connect=min(9.0, settings.timeout_seconds)),
             transport=transport,
             follow_redirects=True,
             headers={"User-Agent": user_agent, "Accept-Language": "en-US,en;q=0.9"},
         )
+
+        self._silent: dict[str, float] = {}      # host -> until when it is left alone
+        self._misses: dict[str, int] = {}        # host -> timeouts in a row
+        self._last_answer = 0.0                  # when any website answered (is the internet working at all?)
 
     async def __aenter__(self) -> "HttpClient":
         return self
@@ -65,7 +72,10 @@ class HttpClient:
         Raises :class:`NetworkError` only when no response could be obtained at all.
         """
         retries = self.settings.max_retries if retries is None else retries
-        host = httpx.URL(url).host
+        at = httpx.URL(url)
+        host, door = at.host, f"{at.scheme}://{at.host}"            # a site can be shut on https and open on http
+        if self._silent.get(door, 0) > time.monotonic():
+            raise NetworkError(f"{method} {host} skipped: it did not answer a moment ago")
         for attempt in range(retries + 1):
             response: httpx.Response | None = None
             try:
@@ -74,10 +84,19 @@ class HttpClient:
                     if self.settings.delay_seconds:
                         await self._sleep(self.settings.delay_seconds)
             except (httpx.TimeoutException, httpx.TransportError) as exc:
-                if attempt >= retries or "CERTIFICATE_VERIFY_FAILED" in str(exc):  # retrying won't fix a bad cert
+                bad_cert = "CERTIFICATE_VERIFY_FAILED" in str(exc)                          # retrying won't fix it
+                shut = isinstance(exc, (httpx.ConnectTimeout, httpx.ConnectError)) and not bad_cert      # nobody there: a second try is enough
+                if shut or (isinstance(exc, httpx.TimeoutException) and "timeout" not in kwargs):        # slow services (PageSpeed) bring their own patience
+                    self._misses[door] = self._misses.get(door, 0) + 1
+                    if self._misses[door] >= (2 if shut else 3) and time.monotonic() - self._last_answer < 60:      # others answer, so it is not our internet
+                        self._silent[door] = time.monotonic() + REST
+                if attempt >= retries or bad_cert or (shut and attempt >= 1) or self._silent.get(door, 0) > time.monotonic():
                     raise NetworkError(f"{method} {host} failed after {attempt + 1} tries: {type(exc).__name__}") from exc
                 log.warning("network error, retrying", extra={"data": {"host": host, "attempt": attempt + 1, "error": type(exc).__name__}})
             else:
+                self._last_answer = time.monotonic()
+                self._misses.pop(door, None)
+                self._silent.pop(door, None)
                 if response.status_code not in RETRY_STATUS or attempt >= retries:
                     return response
                 log.warning("retryable status", extra={"data": {"host": host, "status": response.status_code, "attempt": attempt + 1}})

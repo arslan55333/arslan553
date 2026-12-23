@@ -214,3 +214,44 @@ def test_bad_geocode_response_does_not_crash(settings, session_factory, make_htt
 
     outcome = run(go())  # provider still runs, just without coordinates
     assert len(outcome.results) == 2
+
+
+def test_a_silent_website_is_left_alone_for_a_while(make_http):
+    """Live, 23 Dec 2026: one dead site was asked again for every page and held up a scan for minutes."""
+    asked = []
+
+    def handler(request):
+        asked.append(str(request.url))
+        if request.url.host == "dead.com":
+            raise httpx.ConnectTimeout("nobody there")
+        return httpx.Response(200, text="ok")
+
+    async def go():
+        async with make_http(handler) as http:
+            assert (await http.request("GET", "https://alive.com/")).status_code == 200
+            for path in ("/", "/contact", "/about", "/impressum"):
+                with pytest.raises(NetworkError):
+                    await http.request("GET", "https://dead.com" + path)
+            with pytest.raises(NetworkError):
+                await http.request("GET", "http://dead.com/")                   # the other door is tried on its own
+            assert (await http.request("GET", "https://alive.com/2")).status_code == 200
+            http._silent = {k: 0.0 for k in http._silent}                          # three minutes later
+            with pytest.raises(NetworkError):
+                await http.request("GET", "https://dead.com/again")
+    asyncio.run(go())
+    assert [u for u in asked if u.startswith("https://dead.com")] == ["https://dead.com/", "https://dead.com/", "https://dead.com/again"]
+    assert sum(u.startswith("http://dead.com") for u in asked) == 2
+
+
+def test_no_internet_marks_no_website_as_silent(make_http):
+    def handler(request):
+        raise httpx.ConnectError("no route")
+
+    async def go():
+        async with make_http(handler) as http:
+            for host in ("a.com", "b.com"):
+                for _ in range(3):
+                    with pytest.raises(NetworkError):
+                        await http.request("GET", f"https://{host}/")
+            assert not http._silent
+    asyncio.run(go())
