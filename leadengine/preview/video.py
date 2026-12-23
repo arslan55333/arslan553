@@ -350,7 +350,7 @@ def video_style(cfg: dict[str, Any]) -> str:
 
 
 async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[int], *,
-                       say: Callable[[str], None] = lambda m: None, browser=None, voice=None, maps=None) -> dict[str, Any]:
+                       say: Callable[[str], None] = lambda m: None, browser=None, voice=None, maps=None, length: str | None = None) -> dict[str, Any]:
     """``maps``: a Google Maps provider for the walk-through (made here when it isn't given)."""
     from leadengine.preview.hosting import PublicSite, hosting_mode
 
@@ -439,7 +439,7 @@ async def build_videos(settings: Settings, sf: sessionmaker[Session], ids: list[
                             a = await asyncio.wait_for(audit_lead.full_audit(settings, sf, bid, browser=browser, http=http, maps=maps, say=say), timeout=600)
                     say(f"  {name}: making the video (about 4-6 minutes)")
                     res = await asyncio.wait_for(video_v3.make_film(
-                        browser, a, audit_lead.folder(settings, bid), out_root / slug, v3, preview=prev, preview_url=preview_url, voice=voice, length=str(cfg.get("length", "full")), fps=int(cfg.get("fps", 20)),
+                        browser, a, audit_lead.folder(settings, bid), out_root / slug, v3, preview=prev, preview_url=preview_url, voice=voice, length=length or str(cfg.get("length", "full")), fps=int(cfg.get("fps", 20)),
                         face=face_path(settings), intro_clip=intro, say=say), timeout=1800)
                 else:
                     if v2 is not None:

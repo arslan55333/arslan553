@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 from leadengine.audit import trades
 from leadengine.normalize import normalize_phone
 
-GROUPS = {"google": "Your Google listing", "search": "SEO basics", "site": "Your website", "phone": "On a phone", "speed": "Speed", "tech": "Under the hood"}
+GROUPS = {"google": "Your Google listing", "web": "Other places on the web", "search": "SEO basics", "site": "Your website", "phone": "On a phone", "speed": "Speed", "tech": "Under the hood"}
 GENERIC_H1 = re.compile(r"^(welcome( to)?( our (web)?site)?|home( ?page)?|about( us)?|hello|our services|services|contact( us)?|untitled)\b[\s!.,]*$", re.I)
 MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
 
@@ -98,6 +98,7 @@ def run(f: dict[str, Any], data: dict[str, Any], today: date | None = None) -> l
         out.append(Check(key, group, st, title, detail, **kw))
 
     google_part(f, data, today, put)
+    web_part(f, data, put)
     site = data.get("site") or {}
     if site.get("ok"):
         search_part(f, data, site, today, put)
@@ -105,6 +106,8 @@ def run(f: dict[str, Any], data: dict[str, Any], today: date | None = None) -> l
         phone_part(f, data, site, put)
         speed_part(f, data, site, put)
         tech_part(f, data, site, today, put)
+    elif not f.get("site_url"):
+        no_site_part(f, data, put)
     return out
 
 
@@ -157,9 +160,60 @@ def google_part(f, data, today, put) -> None:
     if f.get("claimed") is not None:
         put("claimed", "google", bool(f["claimed"]), "Listing claimed", "Someone looks after it." if f["claimed"] else "It still says “Claim this business”.", why="Until it's claimed you can't answer reviews, add photos or fix mistakes.", fix="Click “Claim this business” on the listing. It is free.",
             weight=9, note="listing not claimed", where="listing", say="" if f["claimed"] else "It also still says Claim this business. That means Google doesn't know who looks after it.")
+    if info:
+        book = [x for x in near[:3] if x.get("book")]
+        if info.get("book") or book:
+            put("google_book", "google", bool(info.get("book")) or "weak", "Booking button on Google", "It is there." if info.get("book") else f"{_join([x['short'] for x in book])} {'has' if len(book) == 1 else 'have'} one, you don't.", why="People can ask for a time without calling, also at night.",
+                fix="Add your booking link in the Google profile, under Bookings.", weight=5, note="no booking button on Google", where="listing")
+        put("google_posts", "google", bool(info.get("posts")) or "weak", "News on the listing", "You post there." if info.get("posts") else "There are no posts from you.", why="A short post every week or two shows people, and Google, that someone is there.", fix="Post one photo of a real job with two sentences, every week or two.", weight=3, note="no posts on Google", where="listing")
+        if info.get("about") is not None:
+            n = len(info["about"])
+            put("google_about", "google", "good" if n >= 4 else "weak", "Details on the listing", f"{n} details are filled in." if n >= 4 else f"Only one line is filled in: {info['about'][0]}." if n == 1 else f"Only {n} details are filled in." if n else "Nothing is filled in.",
+                why="Google shows these lines to people who look for exactly that.", fix="Tick everything that is true: online estimates, on-site service, ways to pay, languages.", weight=4, note="listing details are empty" if not n else f"only {n} {'detail' if n == 1 else 'details'} filled in", where="listing")
     has = bool(f.get("site_url"))
     put("website", "google", has, "Website on the listing", urlsplit(f["site_url"]).netloc.removeprefix("www.") if has else "There is no website button.", why="People who want to know more have nowhere to go, and Google has nothing to read about you.",
         fix="Put a website behind the button.", weight=10, note="no website", where="listing")
+
+
+# ── other places on the web (Yelp, BBB, Facebook ...) ───────────────
+def web_part(f, data, put) -> None:
+    w = data.get("places_web") or {}
+    if not w.get("asked"):
+        return
+    have, gone = w.get("found_core") or [], w.get("missing_core") or []
+    n = len(have) + len(gone)
+    if n >= 3:
+        clean = [x.replace(" page", "") for x in gone]
+        put("dir_found", "web", "good" if len(have) >= .7 * n else "weak" if len(have) >= .4 * n else "bad", "Listed on the big directories", (f"Found on {_join([x.replace(' page', '') for x in have])}. " if have else "Found on none of them. ") + (f"Not on {_join(clean, 'or')}." if gone else ""),
+            why="Google compares these places with your listing. Siri, ChatGPT and a lot of people look there too.", fix=f"Add the business there: {_join(clean)}. Same name, address and phone as on Google. Most of them are free." if gone else "", weight=7,
+            note=f"not on {_join(clean[:2])}" if len(clean) <= 2 else f"missing on {len(clean)} big directories", where="web", extra={"gone": clean, "have": have},
+            say=(f"I also looked for you in the big directories, and you're not on any of them. Not on {_join(clean[:4], 'or')}." if not have else f"I also looked for you in the big directories. You're not on {_join(clean[:4], 'or')}.") if gone and len(have) < .7 * n else "")
+    spots = [p for p in w.get("addresses") or [] if p.get("sites")]
+    seen = [x for x in w.get("listings") or [] if x.get("address")]
+    if seen:
+        two = len(spots) > 1
+        first, second = (spots[0], spots[1]) if two else ({}, {})
+        put("dir_address", "web", "bad" if two else "good", "The same address everywhere", f"{_join(first['sites'][:3])} {'say' if len(first['sites'][:3]) > 1 else 'says'} {first['t']}. {_join(second['sites'][:3])} {'say' if len(second['sites'][:3]) > 1 else 'says'} {second['t']}." if two else "Every place shows the same one.",
+            why="When the address differs, Google is not sure which one is right and trusts both less.", fix="Decide which one is right and correct the others.", weight=8, note=f"{len(spots)} different addresses", where="web", extra={"one": [first["sites"][0], first["t"]], "two": [second["sites"][0], second["t"]]} if two else {},
+            say=f"And your address isn't the same everywhere. {first['sites'][0].replace(' page', '')} says {_street(first['t'])}, {second['sites'][0].replace(' page', '')} says {_street(second['t'])}. Google can't know which one is right." if two and first["sites"][0] != second["sites"][0] else
+                f"And {second['sites'][0].replace(' page', '')} has you twice, with two different addresses. {_street(first['t'])} and {_street(second['t'])}." if two else "")
+    tel = [x for x in w.get("listings") or [] if x.get("phone_ok") is not None]
+    if tel:
+        bad = [x for x in tel if x["phone_ok"] is False]
+        put("dir_phone", "web", "bad" if bad else "good", "The same phone number everywhere", f"{bad[0]['site']} shows {bad[0]['phone']}." if bad else "Every place shows the number from Google.", why="People call the wrong number, and Google gets unsure.", fix=f"Correct it on {_join([x['site'] for x in bad])}." if bad else "", weight=8, note="wrong phone number out there", where="web",
+            say=f"{bad[0]['site']} still shows another phone number. Those calls never reach you." if bad else "")
+    twice = [d for d in w.get("duplicates") or []]
+    if seen or tel:
+        put("dir_twice", "web", "weak" if twice else "good", "One page per directory", f"{_join([d['site'] for d in twice])} {'has' if len(twice) == 1 else 'have'} two pages for you." if twice else "No doubles found.", why="Reviews and trust get split over two pages.", fix=f"Report the old one on {_join([d['site'] for d in twice])} and keep the right one." if twice else "", weight=5,
+            note=f"two pages on {twice[0]['site']}" if twice else "", where="web")
+
+
+def _street(t: str) -> str:
+    """"3126 Madison Elm St" the way you say it: "Madison Elm Street" """
+    t = re.sub(r"^\s*[\d-]+[A-Za-z]?\s+", "", t.split(",")[0])
+    for a, b in (("St", "Street"), ("Rd", "Road"), ("Ave", "Avenue"), ("Blvd", "Boulevard"), ("Dr", "Drive"), ("Ln", "Lane"), ("Hwy", "Highway"), ("Pkwy", "Parkway"), ("Ct", "Court"), ("Pl", "Place"), ("Sq", "Square")):
+        t = re.sub(rf"\b{a}\b\.?$", b, t)
+    return re.sub(r"\s*#.*$", "", t).strip()
 
 
 # ── SEO basics ──────────────────────────────────────────────────────
@@ -278,6 +332,30 @@ def search_part(f, data, site, today, put) -> None:
         put("news", "search", "good" if old <= 240 else "weak", "Last news on the site", f"{d2:%B %Y}.", why="An old last post makes people wonder if you're still open.", fix="One short post a month about a real job, or take the dates off.", weight=4, note=f"last post {d2:%B %Y}", say=f"The newest post on your blog is from {d2:%B %Y}." if old > 330 else "", where=p["key"], box=x["box"])
     put("share", "search", bool(h["og"]) or "weak", "Picture when someone shares the link", "There is one." if h["og"] else "There is none.", why="When a customer sends your link on WhatsApp or Facebook, it shows up without a picture.", fix="Set a share picture (og:image).", weight=2, note="no picture when shared", where="source")
     put("icon", "search", bool(h["icon"]) or "weak", "Small icon on Google", "It is there." if h["icon"] else "It is missing.", why="Google shows it next to your name in the results.", fix="Add a favicon with your logo.", weight=2, note="no icon", where="google")
+
+
+def no_site_part(f, data, put) -> None:
+    """No website at all: what the businesses above have on theirs, counted."""
+    rivals = [r for r in data.get("rivals") or [] if r.get("count") and r.get("flags")][:5]
+    n = len(rivals)
+    if n < 3:
+        return
+    top, noun = rivals[:3], f["noun"]
+    put("pages", "search", "bad", "Size of the website", f"You have no pages. The three above you have {_join([_n(r['count']['pages']) for r in top])}.", why="Every good page is one more search you can be found for.", fix="A homepage, one page for each service, then the towns.", weight=7, note="no pages for Google", where="sheet")
+    who = max(top, key=lambda r: r["count"]["service"])
+    if who["count"]["service"] >= 3:
+        put("service_pages", "search", "bad", "A page for each service", f"You have none. {who['short']} has {who['count']['service']}.", why="A page of its own for each service is the number one thing for Google's normal results, and strong on Maps too.", fix="Start with the five jobs you earn the most with.", weight=9, note="no service pages", where="sheet")
+    far = max(top, key=lambda r: r["count"]["town"])
+    if far["count"]["town"] >= 2:
+        put("town_pages", "search", "bad", "Pages for the towns around you", f"You have none. {far['short']} has {far['count']['town']}.", why="People search with their town's name.", fix=f"Start with {_join(f['towns'][1:4]) or 'the three towns you work in most'}.", weight=8, note="no town pages", where="sheet")
+    ld = sum(1 for r in rivals if r.get("schema"))
+    put("schema", "search", "bad", "Business card for Google (schema)", "There is no website to put it on." + (f" {ld} of the {n} above you have one." if ld >= 2 else ""), why="It tells Google and the AI assistants in their own language who you are, where you work and when you're open.", fix="Comes with the website.", weight=7, note="no business card for Google", where="sheet")
+    for key, flag, title, why, w in (("booking", "online_booking", "Book a time online", "In surveys, most homeowners say they like to pick a time online, also in the evening.", 6), ("site_reviews", "reviews", "Your reviews on a site", "People look for proof before they call.", 6),
+                                     ("prices", "prices", "Any idea of the price", "In a 2025 survey 7 of 10 homeowners said they are more likely to call when they see prices.", 6), ("areas", "service_areas", "The towns you cover", "People check first if you come to them at all.", 6), ("licence", "licensed_insured", "Licensed and insured", "People let you into their home. They want to know.", 5),
+                                     ("faq", "faq", "Answers to common questions", "It saves calls, and AI assistants quote from it.", 4), ("guarantee", "guarantee", "A guarantee", "It takes away the last doubt.", 4), ("estimate", "free_estimate", "What an estimate costs", "It is the first question on the phone.", 4)):
+        c = sum(1 for r in rivals if flag in r["flags"])
+        if c >= 2:
+            put(key, "site", "weak", title, f"{c} of the {n} above you show it on their website. Nobody can see it for you.", why=why, fix=f"Part of the new website for {'an' if noun[0].lower() in 'aeiou' else 'a'} {noun}.", weight=w, note="no website", where="sheet")
 
 
 def nap(f, site, put) -> None:

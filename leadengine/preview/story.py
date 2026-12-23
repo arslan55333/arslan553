@@ -12,7 +12,7 @@ from typing import Any
 
 from leadengine.preview.stage import BAR, CH, CW, Line, circle, underline
 
-TARGET = {"full": 172.0, "short": 88.0}               # seconds; the least important lines go first
+TARGET = {"full": 178.0, "short": 94.0}               # seconds; the least important lines go first
 
 
 def plural(noun: str) -> str:
@@ -76,8 +76,12 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
         if not c or key in said or not t:
             return False
         said.add(key)
-        add(Line(t, win, found=c.get("note") or c["title"].lower(), prio=prio if prio is not None else 100 + 40 * sev(c), **kw))
+        add(Line(t, win, found=c.get("note") or c["title"].lower(), prio=max(prio or 0, keep.get(key, 0)) or 100 + 40 * sev(c), **kw))
         return True
+
+    # the walk through the website is the heart of it: its three or four worst points always stay in
+    own = sorted((c for c in open_.values() if c["key"] not in ("main_part", "psi") and (str(c.get("where", "")) in ("home", "phone") or re.match(r"(p|broken)\d", str(c.get("where", "")))) and c.get("say")), key=lambda c: -sev(c))
+    keep = {c["key"]: p for c, p in zip(own, (795, 745, 705, 605, 505), strict=False)}
 
     who = f"{f['sender'].split()[0]} here" if f.get("sender") else ""
     hello = f"{f['greeting']}, {who}." if who else f"{f['greeting']}."
@@ -142,6 +146,25 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
         if c and chip:
             point("mentions", "reviews", zoom=1.45, at=(290, chip["box"]["y"]), click=True, cursor=(chip["box"]["x"] + chip["box"]["w"] + 20, chip["box"]["y"] + 24), marks=[circle(chip["box"], 5, (9, 7), 0.3)], prio=760)
         point("replies", "reviews" if chips else "listing", cursor=(330, 420), prio=150)
+    # ── Yelp, Facebook, BBB ... ──
+    if f.get("places"):
+        rows = f["places"]["rows"]
+        gone, odd = [r for r in rows if not r["found"]], [r for r in rows if r.get("bad_address")]
+        show = [(r["id"], .3 + .2 * k) for k, r in enumerate(rows)]
+        n0 = len(lines)
+        point("dir_found", "web", click=True, cursor=(700, 60), show=show, marks=[circle(f"#{gone[0]['id']} .no", 5, (22, 9), .5)] if gone else [], chapter="Other places on the web", prio=735)
+        c = open_.get("dir_address")
+        if c and c.get("say"):
+            text, alone = c["say"], "I also looked for you on Yelp, Facebook and the other big ones. " + c["say"][4:5].upper() + c["say"][5:]
+            x = c.get("extra") or {}
+            at = lambda pair: next((r for r in rows if pair and r.get("address") and r["name"].split(",")[0] == pair[0] and r["address"].split(",")[0] == pair[1].split(",")[0]), None)      # noqa: E731
+            right = at(x.get("one")) or next((r for r in rows[1:] if r.get("address") and not r.get("bad_address")), rows[0])
+            odd = [at(x.get("two"))] if at(x.get("two")) else odd
+            point("dir_address", "web", text, click=len(lines) == n0, show=[] if len(lines) > n0 else show, cursor=(760, 330), marks=[underline(f"#{right['id']} .ad", 4, .3, dy=2)] * bool(right.get("address")) + [underline(f"#{r['id']} .ad", 6 + k, .5, dy=2) for k, r in enumerate(odd[:1])],
+                  chapter="" if len(lines) > n0 else "Other places on the web", prio=765, alone=alone)
+        wrong = next((r for r in rows if r.get("bad_phone")), None)
+        if wrong:
+            point("dir_phone", "web", click=len(lines) == n0, show=[] if len(lines) > n0 else show, cursor=(980, 330), marks=[circle(f"#{wrong['id']} .te", 7, (16, 9), .35)], chapter="" if len(lines) > n0 else "Other places on the web", prio=745)
     # ── the website ──
     if site:
         h = site["home"].get("shot_h") or 1200
@@ -167,7 +190,7 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
                 sc = scr(x["box"])
                 c = open_["broken"]
                 said.add("broken")
-                p = 100 + 40 * sev(c) + 60
+                p = max(keep.get("broken", 0), 100 + 40 * sev(c) + 60)
                 add(Line(f"Now I click {dot(short(x['link'], 26))}", "site", scroll=sc, zoom=1.15, at=(x["box"]["x"] + x["box"]["w"] / 2, x["box"]["y"] - sc), cursor=(x["box"]["x"] + x["box"]["w"] / 2, x["box"]["y"] + x["box"]["h"] / 2 - sc), pause=.2, flicks=2, prio=p, group="click"))
                 add(Line("And I get an error page. A customer who sees that goes back to Google.", x["shot"].split(".")[0], click=True, cursor=(x["box"]["x"] + x["box"]["w"] / 2, x["box"]["y"] + x["box"]["h"] / 2 - sc), found=c.get("note", ""), prio=p, group="click"))
             else:
@@ -234,6 +257,9 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
     # ── all of it ──
     if tot["checked"] >= 15:
         add(Line(f"This is the whole list. {tot['good']} are fine, {tot['fix']} need work. You find all of it under this video, with how to fix each one.", "list", click=True, cursor=(1160, 60), prio=960, chapter="The whole list"))
+        if not f["has_site"]:
+            add(Line("Most of that comes from one thing. There's no website yet.", "list", cursor=(700, 420), prio=590))
+            open_ = {}                                          # the rest of the list is the same point again
         more = sorted((c for k, c in open_.items() if k in QUICK and k not in said and c["group"] in ("site", "phone")), key=lambda c: -sev(c))[:4]
         more += sorted((c for k, c in open_.items() if k in QUICK and k not in said and c not in more), key=lambda c: -sev(c))[: max(0, 3 - len(more))]
         if len(more) >= 2:
@@ -243,6 +269,7 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
                      marks=[underline(f"#c-{c['key']} b", 5 + k, round(.12 + .74 * k / len(more), 2), dy=1) for k, c in enumerate(more)], prio=590))
     # ── the new website ──
     new = f.get("new")
+    brief = length == "short"                                   # the short one keeps more problems and shows less of the new website
     if new:
         nb, nh = new["boxes"], new["height"]
         y = lambda key, off=60: max(0.0, min(nh - CH, (nb.get(key) or {"y": 0})["y"] - off))      # noqa: E731
@@ -255,12 +282,12 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
             b = nb["book"]
             sc = max(0.0, min(nh - CH, b["y"] - 40)) if b["y"] + b["h"] > CH else 0.0
             c1 = nb.get("time") or b
-            add(Line("People see your number right away. Or they pick a day and a time, also at eleven at night." + (f" {none} has that." if gap.get("time_slots") else ""), "new", scroll=sc, zoom=1.0, cursor=(c1["x"] + c1["w"] / 2, c1["y"] + c1["h"] / 2 - sc), marks=[circle(b, 12, (8, 8), .3)] if b["w"] < 700 else [], flicks=1, prio=890))
+            add(Line("People see your number right away. Or they pick a day and a time, also at eleven at night." + (f" {none} has that." if gap.get("time_slots") else ""), "new", scroll=sc, zoom=1.0, cursor=(c1["x"] + c1["w"] / 2, c1["y"] + c1["h"] / 2 - sc), marks=[circle(b, 12, (8, 8), .3)] if b["w"] < 700 else [], flicks=1, prio=742 if brief else 890))
             if new.get("picked"):
                 nx = nb.get("next") or b
                 add(Line("One click, and you get the request on your phone.", "new2", scroll=sc, click=True, cursor=(nx["x"] + nx["w"] / 2, nx["y"] + nx["h"] / 2 - sc), prio=420))
         if nb.get("prices") and f.get("prices"):
-            add(Line("Here's what jobs usually cost. Most people want to see that before they call." + (f" {none} shows a price." if gap.get("prices") else ""), "new", scroll=y("prices", 30), cursor=(700, 330), flicks=3, prio=860))
+            add(Line("Here's what jobs usually cost. Most people want to see that before they call." + (f" {none} shows a price." if gap.get("prices") else ""), "new", scroll=y("prices", 30), cursor=(700, 330), flicks=3, prio=690 if brief else 860))
         if nb.get("signs"):
             add(Line("They click on what's wrong, and get a price, and what to do until you're there.", "new", scroll=y("signs", 30), cursor=(330, 330), flicks=3, prio=430))
         if nb.get("reviews") and mine:
@@ -273,7 +300,7 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
             add(Line("They type their ZIP code and see right away that you come to them." if f.get("country") == "US" else "They type their postcode and see right away that you come to them.", "newzip", scroll=sc, cursor=(b["x"] + 330, b["y"] + 60 - sc), marks=[circle({**b, "h": b["h"] - 6}, 9, (14, 10), .45)], flicks=3, prio=560))
         if new.get("svc"):
             n_s, n_t = f.get("new_services") or 0, f.get("new_towns") or 0
-            add(Line(f"And every service has its own page now. {n_s} of them" + (f", and {n_t} more for the towns around {city}." if n_t >= 2 else "."), "newsvc", click=True, scroll=0, cursor=(700, 380), prio=830))
+            add(Line(f"And every service has its own page now. {n_s} of them" + (f", and {n_t} more for the towns around {city}." if n_t >= 2 else "."), "newsvc", click=True, scroll=0, cursor=(700, 380), prio=715 if brief else 830))
         if new.get("phone_height"):
             add(Line("On a phone, call, text and book stay on the screen." if f.get("country") in ("US", "CA") else "On a phone, call and book stay on the screen.", "newphone", cursor=(822, 596), marks=[circle({"x": 499, "y": 588 + BAR, "w": 282, "h": 44}, 11, (10, 6), .4, "screen")] if new.get("bar") else [], prio=640))
     end = ("That's what I saw. If you'd like a hand with any of it, just reply to my email." if not new else
@@ -306,6 +333,9 @@ def fit(lines: list[Line], limit: float) -> list[Line]:
                 nxt.show = [s for s in x.show if s[0] not in {k for k, _ in nxt.show}] + nxt.show
                 nxt.typed = nxt.typed or x.typed
             keep.remove(x)
+    for i, x in enumerate(keep):
+        if x.alone and not any(q.win == x.win for q in keep[:i]):
+            x.text = x.alone
     return keep
 
 

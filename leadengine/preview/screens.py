@@ -28,7 +28,7 @@ CARDS_JS = r"""() => {
     const txt = card.innerText || '';
     rows.push({href: a.href, name: a.getAttribute('aria-label') || '', stars: star ? star.getAttribute('aria-label') : null,
       sponsored: /(^|\n)\s*Sponsored\s*(\n|$)/.test(txt) || !!card.querySelector('[aria-label="Sponsored"]'),
-      box: rel(card), starBox: rel(star ? star.parentElement : null), siteBox: rel(site), site: !!site, url: site ? site.href : null,
+      box: rel(card), starBox: rel(star ? star.parentElement : null), siteBox: rel(site), site: !!site, url: site ? site.href : null, book: /(^|\n)\s*(Book online|Schedule|Reserve a time|Request a quote)\s*(\n|$)/i.test(txt),
       cat: (() => { for (const l of txt.split('\n').map(s => s.trim()).filter(Boolean)) { const m = l.split('·').map(s => s.trim()); if (m.length > 1 && /^[A-Za-z][A-Za-z &'\/-]{2,40}$/.test(m[0]) && !/^(open|clos|temporar|permanent|sponsored)/i.test(m[0])) return m[0]; } return null; })(),
       side: rel([...card.querySelectorAll('a[data-value="Directions"], button[data-value="Directions"], button[aria-label*="irections"]')][0])});
   }
@@ -44,6 +44,7 @@ LISTING_JS = r"""() => {
   const act = [...main.querySelectorAll('button[data-value="Directions"], button[aria-label^="Directions"]')][0];
   return {name: box(q('h1')), stars: box(q('div.F7nice')), claim: box(claim), site: box(q('a[data-item-id="authority"]')), has_site: !!q('a[data-item-id="authority"]'),
           tabs: [...main.querySelectorAll('button[role="tab"]')].map(t => (t.innerText || '').trim()),
+          posts: /(^|\n)From the owner(\n|$)/.test(main.innerText || ''), book: /(^|\n)\s*(Book online|Schedule|Reserve a time)\s*(\n|$)/i.test((main.innerText || '').slice(0, 1500)),
           hours: !!q('[aria-label*="open hours" i], [data-item-id="oh"]'), cover: box(cover && cover.i), street: !!(cover && /streetview/.test(cover.i.src || '')),
           actions: box(act && act.parentElement && act.parentElement.parentElement), scroll: main.scrollHeight};
 }"""
@@ -115,7 +116,11 @@ async def maps_list(provider, b, keyword: str, out: Path, *, most: int = 45) -> 
         await provider._accept_consent(page)
         await page.wait_for_selector('div[role="feed"] a[href*="/maps/place/"]', timeout=20000)
         await _calm(page)
-        await _tiles(page)
+        if not await _tiles(page):                       # the map stayed empty (slow line): once more from the start
+            await page.reload(wait_until="domcontentloaded")
+            await page.wait_for_selector('div[role="feed"] a[href*="/maps/place/"]', timeout=20000)
+            await _calm(page)
+            await _tiles(page, 16)
         await page.screenshot(path=str(out / "maps.jpg"), type="jpeg", quality=86)
         found, data = None, None
         for _ in range(16):
@@ -154,7 +159,7 @@ async def maps_list(provider, b, keyword: str, out: Path, *, most: int = 45) -> 
             r = real[i]
             m = re.search(r"([\d.]+)\s*stars?\s*([\d,]+)?", r["stars"] or "", re.I)
             return {"rank": i + 1, "name": r["name"], "cat": r.get("cat"), "href": r["href"], "url": r["url"], "box": r["box"], "stars_box": r["starBox"], "site_box": r["siteBox"], "side": r["side"],
-                    "site": r["site"], "rating": float(m.group(1)) if m else None, "reviews": int((m.group(2) or "0").replace(",", "")) if m else None}
+                    "site": r["site"], "book": bool(r.get("book")), "rating": float(m.group(1)) if m else None, "reviews": int((m.group(2) or "0").replace(",", "")) if m else None}
         others = [{"name": r["name"], "url": r["url"], "rank": i + 1} for i, r in enumerate(real[:14]) if i != found and r["url"]]
         return {"query": query, "keyword": keyword, "others": others, "where": where, "feed": feed, "search": data["search"], "height": sheet.height, "seen": len(real),
                 "rank": found + 1 if found is not None else None, "lead": card(found) if found is not None else None,
@@ -179,7 +184,11 @@ async def listing(provider, b, out: Path) -> dict[str, Any] | None:
         await provider._accept_consent(page)
         await page.wait_for_function("() => [...document.querySelectorAll('h1')].some(h => (h.innerText || '').trim().length > 1)", timeout=12000)
         await _calm(page)
-        await _tiles(page)
+        if not await _tiles(page):
+            await page.reload(wait_until="domcontentloaded")
+            await page.wait_for_function("() => [...document.querySelectorAll('h1')].some(h => (h.innerText || '').trim().length > 1)", timeout=12000)
+            await _calm(page)
+            await _tiles(page, 16)
         info = await page.evaluate(LISTING_JS)
         info["no_reviews"] = bool(info["tabs"]) and not info["stars"] and not any(t.lower().startswith("review") for t in info["tabs"])
         await page.screenshot(path=str(out / "listing.jpg"), type="jpeg", quality=86)
@@ -201,6 +210,13 @@ async def listing(provider, b, out: Path) -> dict[str, Any] | None:
                 await page.screenshot(path=str(out / "reviews.jpg"), type="jpeg", quality=86)
             except Exception as exc:               # noqa: BLE001 - some listings have no such tab
                 log.debug("reviews tab not opened", extra={"data": {"error": str(exc)[:100]}})
+        if any(t.lower().startswith("about") for t in info["tabs"]):        # the details the owner has filled in
+            try:
+                await page.get_by_role("tab", name=re.compile(r"^About", re.I)).first.click(timeout=5000)
+                await page.wait_for_timeout(1200)
+                info["about"] = await page.evaluate("""() => { const m = document.querySelector('div[role="main"]') || document.body; return [...new Set([...m.querySelectorAll('li')].map(l => { const s = l.querySelector('[aria-label]'); const t = (l.innerText || '').replace(/[^\\x20-\\x7E\\u00C0-\\u024F]/g, ' ').trim(); return /^(no |doesn)/i.test(s ? s.getAttribute('aria-label') : '') ? '' : t; }).filter(t => t.length > 2 && t.length < 60))].slice(0, 40); }""")
+            except Exception as exc:               # noqa: BLE001
+                log.debug("about tab not opened", extra={"data": {"error": str(exc)[:100]}})
         return info
     except Exception as exc:                       # noqa: BLE001
         log.warning("listing screen failed", extra={"data": {"name": b.name, "error": str(exc)[:200]}})

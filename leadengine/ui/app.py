@@ -161,7 +161,7 @@ def create_app(settings: Settings | None = None, *, start_runner: bool = True, h
             "hunt": (f"Lead Hunter: {p.get('keyword', '')}", (f"{p.get('county')} County, " if p.get("county") else "")
                      + f"{p.get('state') or ''} · {len(p.get('zips') or [])} ZIPs", 0, ""),
             "radar_contacts": ("Find new companies online", f"{n_ids} compan{'y' if n_ids == 1 else 'ies'}", 0, ""),
-        }.get(job.kind, (job.kind, "", 0, ""))
+        }.get(job.kind) or (templates.env.globals.get("JOB_WORDS", {}).get(job.kind, job.kind.replace("_", " ").capitalize()), f"{n_ids} lead(s)" if n_ids else "", 0, "")
         return {"title": info[0], "detail": info[1], "total": info[2], "unit": info[3],
                 "done": len(job.done_steps or [])}
 

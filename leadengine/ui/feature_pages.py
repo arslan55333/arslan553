@@ -255,13 +255,13 @@ def register(app, ctx: dict[str, Any]) -> None:
                                   rank_line: str = Form("true"), voice_rate: int = Form(0),
                                   style: str = Form("v3"), fps: int = Form(20), talk: str = Form("am_michael"),
                                   talk_speed: float = Form(1.0), face: UploadFile | None = File(None),
-                                  remove_face: bool = Form(False)):
+                                  remove_face: bool = Form(False), length: str = Form("full")):
         from leadengine import settings_store as store
 
         vals: dict[str, Any] = {"voice": voice == "true", "title_card": title_card == "true",
                                 "rank_line": rank_line == "true", "voice_rate": max(-5, min(5, voice_rate)),
                                 "style": style if style in ("phone", "v2-old") else "v3", "fps": 15 if fps <= 15 else 20,
-                                "talk": talk != "off", "talk_speed": max(0.8, min(1.2, talk_speed))}
+                                "talk": talk != "off", "talk_speed": max(0.8, min(1.2, talk_speed)), "length": "short" if length == "short" else "full"}
         if talk != "off":
             vals["talk_voice"] = talk
         if remove_face:

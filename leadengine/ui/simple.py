@@ -216,8 +216,31 @@ def lead_jobs(session, bid: int) -> list[Job]:
 JOB_WORDS = {"preview": "Making the website design", "outreach": "Writing the emails",
              "enrich": "Checking the lead (emails, website, Google Ads)", "send": "Sending emails",
              "discover": "Finding businesses", "replies": "Checking for replies", "mailwizz": "Talking to MailWizz",
-             "audit": "Building the audit report", "video": "Making the video", "personal": "Building the personal page", "owner_more": "Looking for the owner's name",
+             "audit": "Building the audit report", "video": "Making the video", "full_audit": "Checking the website, Google and the businesses above them", "personal": "Building the personal page", "owner_more": "Looking for the owner's name",
              "rank_matrix": "Searching Google Maps for the Rank Matrix", "stars_check": "Checking star ratings again"}
+
+
+def all_designs() -> list[Any]:
+    """The full websites first, then the one-page designs."""
+    from leadengine.sitebuild.designs import DESIGNS
+    from leadengine.sitebuild.site import LOOKS
+
+    return [*LOOKS.values(), *DESIGNS.values()]
+
+
+def check_card(settings: Any, bid: int, a: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The full check for the lead page: the five points to start with, then everything by group."""
+    if not a or not a.get("checks"):
+        return None
+    from leadengine.audit import lead as audit_lead
+    from leadengine.audit.report import top_points
+    from leadengine.audit.rules import GROUPS
+
+    folder = audit_lead.folder(settings, bid)
+    rows = [{**c, "pic": str(folder / c["proof"]) if c.get("proof") and (folder / c["proof"]).is_file() else None} for c in a["checks"] if c["state"] != "unknown"]
+    groups = [{"name": name, "rows": sorted((c for c in rows if c["group"] == g), key=lambda c: (c["state"] == "good", -c.get("weight", 5)))} for g, name in GROUPS.items()]
+    home = next((str(folder / n) for n in ("home.jpg", "home.png") if (folder / n).is_file()), None)
+    return {**a, "home": home, "top": top_points(rows), "groups": [{**g, "bad": sum(c["state"] != "good" for c in g["rows"])} for g in groups if g["rows"]], "day": str(a.get("at") or "")[:10]}
 
 
 def register(app, ctx: dict[str, Any]) -> None:
@@ -464,7 +487,7 @@ def register(app, ctx: dict[str, Any]) -> None:
             repo = Repository(s)
             enr = {k: (e.payload if (e := repo.latest_enrichment(bid, k, fresh_only=False)) else None)
                    for k in ("website", "ads", "preview", "outreach", "landing", "owners", "video", "personal", "night_check", "owner_sources", "ai_visibility", "rival_sections",
-                             "citations")}
+                             "citations", "full_audit")}
             status = crm.current_status(s, bid)
             replies = list(s.scalars(select(InboundReply).where(InboundReply.business_id == bid)
                                      .order_by(InboundReply.id.desc()).limit(5)))
@@ -502,9 +525,7 @@ def register(app, ctx: dict[str, Any]) -> None:
         drafts = enr["outreach"] or {}
         variants = drafts.get("variants") or []
         best = next((v for v in variants if v.get("angle") == drafts.get("recommended")), variants[0] if variants else None)
-        from leadengine.sitebuild.designs import DESIGNS
-
-        return render(request, "simple_lead.html", designs=list(DESIGNS.values()), ai_ready=ai_name(settings), b=b, c=c, enr=enr, status=status, replies=replies, emails=emails,
+        return render(request, "simple_lead.html", designs=all_designs(), full=check_card(settings, bid, enr["full_audit"]), vid_length=str(settings.section("video").get("length", "full")), ai_ready=ai_name(settings), b=b, c=c, enr=enr, status=status, replies=replies, emails=emails,
                       running=running, seen=seen, views=views, best=best, drafts=drafts, ok=ok, error=error,
                       checks=checks, team_users=team_users, money=money,
                       reasons=SKIP_REASONS, reply_words=REPLY_WORDS, matrix=matrix, matrix_kws=matrix_kws,
@@ -562,15 +583,22 @@ def register(app, ctx: dict[str, Any]) -> None:
 
     @app.post("/my-leads/{bid}/preview")
     def lead_simple_preview(bid: int, style: str = Form(""), ai: str = Form("")):
-        from leadengine.sitebuild.designs import DESIGNS
-
-        jobs.enqueue(sf, "preview", {"ids": [bid], "style": style if style in DESIGNS else None, "deploy": True,
+        known = {d.key for d in all_designs()}
+        jobs.enqueue(sf, "preview", {"ids": [bid], "style": style if style in known else None, "deploy": True,
                                      "ai": True if ai else None})
         return RedirectResponse(f"/my-leads/{bid}", status_code=303)
 
     @app.post("/my-leads/{bid}/video")
-    def lead_simple_video(bid: int):
-        jobs.enqueue(sf, "video", {"ids": [bid]})
+    def lead_simple_video(bid: int, length: str = Form("")):
+        jobs.enqueue(sf, "video", {"ids": [bid], "length": length if length in ("full", "short") else None})
+        return RedirectResponse(f"/my-leads/{bid}", status_code=303)
+
+    @app.post("/my-leads/{bid}/check")
+    def lead_full_check(bid: int):
+        with sf() as s:
+            if s.get(Business, bid) is None:
+                return RedirectResponse("/my-leads", status_code=303)
+        jobs.enqueue(sf, "full_audit", {"ids": [bid], "refresh": True})
         return RedirectResponse(f"/my-leads/{bid}", status_code=303)
 
     @app.post("/my-leads/{bid}/owner")

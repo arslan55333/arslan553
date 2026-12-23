@@ -210,6 +210,7 @@ def material(a: dict[str, Any], folder: Path, f: dict[str, Any], new: dict[str, 
             slowest = max(r["end"] for r in runs)
             f["race"] = {"p": runs, "speed": 1 if slowest <= 6.5 else math.ceil(slowest / 5.5)}
             f["race"]["secs"] = slowest / f["race"]["speed"] + 1.5
+    f["places"] = web_table(a.get("web") or {}, f, short_name)
     if rivals:
         top = rivals[:3]
         seen = {x["short"]: x.get("reviews") for x in a.get("near") or []}
@@ -243,6 +244,26 @@ def material(a: dict[str, Any], folder: Path, f: dict[str, Any], new: dict[str, 
         have = {c["key"]: c["count"] for c in study.get("counts") or []}
         f["gaps"], f["rivals_n"] = {k: True for k in ("prices", "time_slots", "zip_check") if not have.get(k)}, n
     return f
+
+
+def web_table(w: dict[str, Any], f: dict[str, Any], name: str) -> dict[str, Any] | None:
+    """Yelp, Facebook, BBB ...: found or not, with the address and the phone number each one shows."""
+    from leadengine.citations import nap
+
+    if not w.get("asked") or not (w.get("listings") or w.get("missing_core")):
+        return None
+    cc = f.get("country") or "US"
+    spots = w.get("addresses") or []
+    main = nap.street_key(f.get("address")) or (nap.street_key(spots[0]["t"]) if spots else "")
+    rows = [{"id": "w_google", "name": "Google", "found": True, "address": (f.get("address") or "").split(",")[0] if nap.street_key(f.get("address")) else "", "phone": nap.nice_phone(f.get("phone"), cc), "me": True}]
+    twice = {d["key"]: d for d in w.get("duplicates") or []}
+    for x in sorted(w.get("listings") or [], key=lambda x: (not x["issues"] and x["key"] not in twice, not x["core"]))[:5]:
+        rows.append({"id": f"w_{x['key']}", "name": x["site"], "found": True, "address": x.get("address"), "phone": x.get("phone"), "bad_address": bool(x.get("address")) and nap.street_key(x["address"]) != main, "bad_phone": x.get("phone_ok") is False})
+        extra = [t for t in (twice.get(x["key"]) or {}).get("addresses") or [] if nap.street_key(t) != nap.street_key(x.get("address"))]
+        if x["key"] in twice and len(rows) < 7:
+            rows.append({"id": f"w_{x['key']}2", "name": f"{x['site']}, second page", "found": True, "address": extra[0] if extra else x.get("address"), "phone": "", "bad_address": bool(extra) and nap.street_key(extra[0]) != main})
+    rows += [{"id": f"w_no{i}", "name": n, "found": False} for i, n in enumerate((w.get("missing_core") or [])[: max(2, 8 - len(rows))])]
+    return {"title": f"{name}: where else you are listed", "rows": rows[:9]}
 
 
 async def make_film(browser, a: dict[str, Any], folder: Path, out: Path, f: dict[str, Any], *, preview: dict[str, Any] | None, preview_url: str | None, voice: Callable[[str, Path], Path] | None, length: str = "full",
@@ -284,7 +305,7 @@ async def make_film(browser, a: dict[str, Any], folder: Path, out: Path, f: dict
     page_file = out / "stage.html"
     page_file.write_text(stage.build(f, lines, talks, levels, faces), encoding="utf-8")
     show = next((ln for ln in lines if ln.marks and ln.win in ("site", "listing")), next((ln for ln in lines if ln.marks), lines[min(1, len(lines) - 1)]))
-    say(f"    filming {total / 60:.0f} min {total % 60:.0f} s")
+    say(f"    filming {int(total // 60)} min {total % 60:.0f} s")
     main = out / ("main.mp4" if intro_clip else "audit.mp4")
     res = await film(browser, page_file, main, fps=fps, track=track, poster_at=show.t1 - 0.4)
     mp4, offset = main, 0.0

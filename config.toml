@@ -364,9 +364,12 @@ max_site_checks = 100
 max_age_days = 30         # warn on a lead page when its data is older than this (re-check before emailing)
 
 [video]
-style = "v3"              # v3 = looks and sounds like a person recorded it: the real Google Maps search, their listing,
-                          # the websites above them, their own site with the problems circled, the new design
-                          # (60-110 s) | v2-old = the silent walk-through | phone = the first phone recording
+style = "v3"              # v3 = looks and sounds like a person recorded it: Google Maps, their listing, Yelp and the other
+                          # directories, a walk through their website with the problems circled, the SEO basics, the
+                          # table with the businesses above them, the whole check list, the new website
+                          # | v2-old = the silent walk-through | phone = the first phone recording
+length = "full"           # full = everything, about 2.5 minutes | short = the strongest points, about 1.5 minutes
+audit_days = 7            # use the full check again when it is not older than this
 talk = true               # v3: a natural free voice explains it (Kokoro, runs on this computer; ~350 MB once)
 talk_voice = "am_michael" # am_michael | am_fenrir | am_puck (men) | af_heart | af_bella (women) | bm_george | bf_emma (UK)
 talk_speed = 1.0          # 0.9 slower ... 1.1 faster

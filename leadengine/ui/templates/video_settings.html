@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block title %}Video settings{% endblock %}{% block body %}
 <p class="small"><a href="/settings">← Settings</a></p>
 <h1>🎬 Video settings</h1>
-<p class="sub">The video searches Google Maps like a customer, opens their listing and the websites above them, shows the problems on their own site, then your new design. Everything is free and made on this computer.</p>
+<p class="sub">The video searches Google Maps like a customer, opens their listing, looks for them on Yelp and the other directories, walks through their website with every problem circled, compares them with the businesses above, shows the whole check list, then your new website. Everything is free and made on this computer.</p>
 {% if ok %}<p class="ok">✓ {{ ok }}</p>{% endif %}{% if error %}<p class="error">{{ error }}</p>{% endif %}
 <form method="post" action="/settings/video" enctype="multipart/form-data"><div class="grid g2" style="gap:16px">
 <div class="card"><h2>Voice</h2>
@@ -19,6 +19,7 @@
  <input type="file" name="intro" accept="video/*">
  {% if not ffmpeg %}<p class="warn small">ffmpeg is missing. Run setup.bat again.</p>{% endif %}</div>
 <div class="card"><h2>Style</h2>
+ <label>Length <select name="length"><option value="full" {{ 'selected' if cfg.length != 'short' }}>Long: everything, about 2.5 minutes</option><option value="short" {{ 'selected' if cfg.length == 'short' }}>Short: the strongest points, about 1.5 minutes</option></select></label>
  <label>Video <select name="style"><option value="v3" {{ 'selected' if style == 'v3' }}>Walk-through with voice (best)</option><option value="v2-old" {{ 'selected' if style == 'v2' }}>Older: short, silent walk-through</option><option value="phone" {{ 'selected' if style == 'phone' }}>Oldest: phone recording</option></select></label>
  <label>Smoothness <select name="fps"><option value="20" {{ 'selected' if (cfg.fps or 20) == 20 }}>Smooth</option><option value="15" {{ 'selected' if cfg.fps == 15 }}>Faster to make, for slow laptops</option></select></label>
  <input type="hidden" name="voice" value="{{ 'true' if cfg.voice else 'false' }}"><input type="hidden" name="voice_rate" value="{{ cfg.voice_rate or 0 }}"><input type="hidden" name="title_card" value="{{ 'false' if cfg.title_card is defined and not cfg.title_card else 'true' }}"><input type="hidden" name="rank_line" value="{{ 'false' if cfg.rank_line is defined and not cfg.rank_line else 'true' }}"></div></div>

@@ -118,7 +118,7 @@ def make_extra_handlers(settings: Settings, sf: sessionmaker[Session]) -> dict[s
                 finally:
                     await service.aclose()
             ctx.log("Step 3 of 3: the video")
-        return await build_videos(settings, sf, ids, say=ctx.log)
+        return await build_videos(settings, sf, ids, say=ctx.log, length=ctx.params.get("length"))
 
     async def full_audit(ctx: JobContext) -> dict[str, Any]:
         from leadengine.service import LeadService

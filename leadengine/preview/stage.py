@@ -33,6 +33,7 @@ class Line:
     typed: str = ""                        # typed into the search box / the find box of this window
     prio: float = 1000                     # 1000 = always said; lower ones are dropped first when the video gets too long
     group: str = ""                        # lines that only make sense together
+    alone: str = ""                        # said instead of ``text`` when it is the first line about this window
     least: float = 0                       # at least this many seconds (something on the screen needs the time)
     chapter: str = ""                      # a chapter on the page under the video starts here
     t0: float = 0
@@ -73,10 +74,12 @@ CSS = """
 .find{position:absolute;right:26px;top:14px;width:480px;height:52px;background:#fff;border:1px solid #c6ccd2;border-radius:9px;box-shadow:0 8px 26px rgba(10,22,34,.22);display:flex;align-items:center;padding:0 16px;font:19px Arial,sans-serif;color:#202124}.find span:first-child{flex:1}.find .no{color:#c5221f;font-weight:700}.find .yes{color:#188038}
 /* the table */
 .sh{position:absolute;inset:0;background:#fff;font-family:Arial,sans-serif}.sh .bar{height:44px;border-bottom:1px solid #dfe3e7;display:flex;align-items:center;padding:0 18px;font-size:17px;color:#202124;gap:14px}.sh .bar i{width:22px;height:28px;background:#188038;border-radius:3px}.sh table{border-collapse:collapse;margin-top:0}.sh td,.sh th{border:1px solid #dfe3e7;height:50px;padding:0 15px;font-size:20px;color:#202124;font-weight:400;text-align:left;white-space:nowrap}.sh th{background:#f8f9fa;height:26px;font-size:14px;color:#5f6368;text-align:center}.sh td:first-child{background:#f8f9fa;width:44px;text-align:center;font-size:14px;color:#5f6368;padding:0}.sh .hd td{font-weight:700;background:#eef4ff}.sh .hd td:first-child{background:#f8f9fa;font-weight:400}.sh .bad{background:#fde7e5;color:#a50e0e;font-weight:700}.sh .ok{background:#e6f4ea}
+/* where else they are listed */
+.wb td{height:54px}.wb td:nth-child(2){width:300px}.wb td:nth-child(3){width:150px}.wb td:nth-child(4){width:400px}.wb td:nth-child(5){width:290px}.wb .yes{color:#188038;font-weight:700}.wb .no{color:#c5221f;font-weight:700}.wb .q{color:#80868b}.wb .dif{background:#fde7e5;color:#a50e0e;font-weight:700}.wb .me td{background:#f6f9ff}
 /* two phones on a slow connection */
 .race{position:absolute;inset:0;background:#e6eaee}.race .p{position:absolute;top:22px;width:262px;height:520px;border-radius:38px;background:#10181f;padding:10px;box-shadow:0 14px 36px rgba(10,22,34,.28)}.race .p>div{width:242px;height:500px;border-radius:29px;overflow:hidden;background:#fff}.race .p img{width:242px}.race .c{position:absolute;top:46px;width:270px}.race .c h4{font-size:23px;line-height:1.2;color:#1d2730}.race .c b{display:block;font-size:66px;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:#1d2730;margin-top:8px}.race .c span{font-size:17px;color:#4b5864;display:block;line-height:1.35}.race .foot{position:absolute;left:0;right:0;bottom:84px;text-align:center;font-size:15px;color:#5a6772}
 /* the check list */
-.cl{position:absolute;inset:0;padding:20px 34px 0;background:#fff}.cl h3{font-size:25px;color:#17212b;margin-bottom:12px}.cl .cols{column-count:3;column-gap:26px;height:512px;column-fill:auto}.cl .c4{column-count:4;column-gap:18px}.cl h4{font-size:14.5px;color:#53606c;margin:0 0 3px;break-after:avoid}.cl li+h4{margin-top:9px}.cl li{list-style:none;display:flex;gap:8px;align-items:center;font-size:14.5px;line-height:22px;color:#1d2730;white-space:nowrap;overflow:hidden;break-inside:avoid}.cl li i{flex:none;width:17px;height:17px;border-radius:4px;display:grid;place-items:center;font:700 12px Arial;color:#fff;background:#1e8e3e}.cl li.x i{background:#d93025}.cl li b{font-weight:400}.cl li.x b{font-weight:600}
+.cl{position:absolute;inset:0;padding:20px 34px 0;background:#fff}.cl h3{font-size:25px;color:#17212b;margin-bottom:12px}.cl .cols{column-count:3;column-gap:26px;height:512px;column-fill:auto}.cl .c4{column-count:4;column-gap:18px}.cl .few{column-count:2;column-gap:60px;height:530px}.cl .few li{font-size:19px;line-height:30px}.cl .few li i{width:21px;height:21px;font-size:14px}.cl .few h4{font-size:17px;margin-top:2px}.cl h4{font-size:14.5px;color:#53606c;margin:0 0 3px;break-after:avoid}.cl li+h4{margin-top:9px}.cl li{list-style:none;display:flex;gap:8px;align-items:center;font-size:14.5px;line-height:22px;color:#1d2730;white-space:nowrap;overflow:hidden;break-inside:avoid}.cl li i{flex:none;width:17px;height:17px;border-radius:4px;display:grid;place-items:center;font:700 12px Arial;color:#fff;background:#1e8e3e}.cl li.x i{background:#d93025}.cl li b{font-weight:400}.cl li.x b{font-weight:600}
 """
 
 JS = r"""
@@ -211,6 +214,14 @@ def sheet_html(title: str, head: list[str], rows: list[dict[str, Any]], a: dict[
     return f"<div class='sh'><div class='bar'><i></i>{e(title)}</div><table><tr><th></th>{letters}</tr><tr class='hd'><td>1</td>{''.join(f'<td>{e(h)}</td>' for h in head)}</tr>{body}{empty}</table></div>"
 
 
+def places_html(title: str, rows: list[dict[str, Any]], a: dict[str, float]) -> str:
+    """``rows``: {"id", "name", "found": bool, "address", "phone", "bad_address", "bad_phone", "me"}"""
+    body = "".join(f"<tr id='{r['id']}'{' class=me' if r.get('me') else ''}><td>{k + 2}</td>" + "".join(f"<td{f' class={c}' if c else ''}><span class='{sp}'{app(r['id'], {r['id']: a[r['id']] + .09 * j} if r['id'] in a else {})}>{e(t)}</span></td>" for j, (t, sp, c) in enumerate((
+        (r["name"], "nm", ""), ("yes" if r["found"] else "not found", "yes" if r["found"] else "no", ""), (r.get("address") or ("" if not r["found"] else "not shown"), "ad" if r.get("address") else "ad q", "dif" if r.get("bad_address") else ""), (r.get("phone") or ("" if not r["found"] else "not shown"), "te" if r.get("phone") else "te q", "dif" if r.get("bad_phone") else "")))) + "</tr>" for k, r in enumerate(rows))
+    empty = "".join(f"<tr><td>{len(rows) + 2 + k}</td><td></td><td></td><td></td><td></td></tr>" for k in range(max(0, 9 - len(rows))))
+    return f"<div class='sh wb'><div class='bar'><i></i>{e(title)}</div><table><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr><tr class='hd'><td>1</td><td>Place</td><td>Listed</td><td>Address there</td><td>Phone there</td></tr>{body}{empty}</table></div>"
+
+
 def checklist_html(groups: list[tuple[str, list[dict[str, Any]]]], good: int, fix: int, t0: float | None) -> str:
     out, k = [], 0
     for name, rows in groups:
@@ -219,7 +230,7 @@ def checklist_html(groups: list[tuple[str, list[dict[str, Any]]]], good: int, fi
             ok = c["state"] == "good"
             out.append(f"<li id='c-{e(c.get('key', ''))}' class='{'' if ok else 'x'}'{f' data-a={t0 + .35 + k * .045:.2f}' if t0 is not None else ''}><i>{'&#10003;' if ok else '!'}</i><b>{e(c['title'])}</b></li>")
             k += 1
-    return f"<div class='cl'><h3>What I checked: {good + fix} points, {good} are fine, {fix} need work</h3><div class='cols{' c4' if k + len(groups) > 62 else ''}'>{''.join(out)}</div></div>"
+    return f"<div class='cl'><h3>What I checked: {good + fix} points, {good} are fine, {fix} need work</h3><div class='cols{' c4' if k + len(groups) > 62 else ' few' if k + len(groups) <= 30 else ''}'>{''.join(out)}</div></div>"
 
 
 def race_html(names: list[str], ends: list[float], speed: float) -> str:
@@ -267,6 +278,8 @@ def build(f: dict[str, Any], lines: list[Line], talks: list[float], levels: list
             add(key, "view-source", "view-source:" + f["source"]["url"], source_html(f["source"]["lines"], f["source"]["term"], f["source"]["hits"]))
         elif key == "sheet" and f.get("sheet"):
             add(key, "Compare - table", "table: you and the ones above you", sheet_html(f["sheet"]["title"], f["sheet"]["head"], f["sheet"]["rows"], a))
+        elif key == "web" and f.get("places"):
+            add(key, "Where else you are listed", "table: where else you are listed", places_html(f["places"]["title"], f["places"]["rows"], a))
         elif key == "list" and f.get("checks"):
             add(key, "Check list", "check list", checklist_html(f["checks"], f["totals"]["good"], f["totals"]["fix"], first["list"]))
         elif key == "race" and f.get("race"):

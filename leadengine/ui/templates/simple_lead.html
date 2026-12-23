@@ -11,20 +11,22 @@
 <div class="tags">{% for cls, t in c.tags %}<span class="tag {{ cls }}">{{ t }}</span>{% endfor %}</div></div>
 <div class="row" style="gap:6px"><a class="btn ghost" href="/leads/{{ b.id }}">All details (advanced)</a></div></div>
 {% if ok %}<p class="ok">✓ {{ ok }}</p>{% endif %}{% if error %}<p class="error">{{ error }}</p>{% endif %}
-<div class="actbar" id="actions"><div class="acts3">
+<div class="actbar" id="actions"><div class="acts4">
+ <div class="act"><b>🔍 Full check</b><span class="st">{% if full %}<b class="bad">{{ full.totals.fix }} to fix</b> of {{ full.totals.checked }} points · score {{ full.score }}{% else %}Website, SEO basics, Google, directories{% endif %}</span>
+  <div class="row"><form method="post" action="/my-leads/{{ b.id }}/check"><button class="btn small">{{ 'Check again' if full else 'Check it' }}</button></form>{% if full %}<a class="btn ghost small" href="#check">See the list</a>{% endif %}</div></div>
  <div class="act"><b>🎨 Website design</b><span class="st">{% if prev %}{{ prev.design or 'Made' }}{% if prev.url %} · online{% endif %}{% else %}Not made yet{% endif %}</span>
   <div class="row"><form method="post" action="/my-leads/{{ b.id }}/preview"><button class="btn small">{{ 'Make again' if prev else 'Make it' }}</button></form>
   <button type="button" class="btn ghost small" onclick="var d=document.getElementById('designs');d.hidden=!d.hidden">Choose design</button>
   {% if prev.url or media_url(prev.path) %}<a class="btn ghost small" href="{{ prev.url or media_url(prev.path) }}" target="_blank" rel="noopener">Open ↗</a>{% endif %}</div></div>
  {% set vid = enr.video or {} %}<div class="act"><b>🎬 Video</b><span class="st">{% if vid %}{{ (vid.seconds or 0)|round|int }} seconds{% if vid.voice %} · with voice{% endif %}{% if vid.shows and prev.style and vid.shows != prev.style %} · <b class="warn">shows the old design</b>{% endif %}{% else %}Not made yet{% endif %}</span>
-  <div class="row"><form method="post" action="/my-leads/{{ b.id }}/video"><button class="btn small">{{ 'Make again' if vid else 'Make it' }}</button></form>
+  <div class="row"><form method="post" action="/my-leads/{{ b.id }}/video" class="row" style="gap:6px"><button class="btn small" title="Makes the check and the website first when they are missing">{{ 'Make again' if vid else 'Make it' }}</button><select name="length" class="mini" title="Long = everything (about 2.5 minutes). Short = the strongest points (about 1.5 minutes), best for a first email."><option value="full" {{ 'selected' if vid_length != 'short' }}>Long</option><option value="short" {{ 'selected' if vid_length == 'short' }}>Short</option></select></form>
   {% if vid.url or media_url(vid.page) %}<a class="btn ghost small" href="{{ vid.url or media_url(vid.page) }}" target="_blank">Watch ▶</a>{% endif %}</div></div>
  {% set per = enr.personal or {} %}<div class="act"><b>🧾 Personal page</b><span class="st">{% if per %}Ready{% else %}Video + design + rank on one link{% endif %}</span>
   <div class="row"><form method="post" action="/my-leads/{{ b.id }}/personal"><button class="btn small">{{ 'Make again' if per else 'Make it' }}</button></form>
   {% if per.url or media_url(per.path) %}<a class="btn ghost small" href="{{ per.url or media_url(per.path) }}" target="_blank">Open ↗</a>{% endif %}{% if per.letter %}<a class="btn ghost small" href="/my-leads/{{ b.id }}/letter.pdf">Letter (PDF)</a>{% endif %}</div></div></div>
  {% if running %}<div class="busy" hx-get="/x/lead/{{ b.id }}/running" hx-trigger="every 3s" hx-swap="innerHTML">{% include "_simple_running.html" %}</div>{% endif %}
  <form method="post" action="/my-leads/{{ b.id }}/preview" id="designs" class="designs" hidden>
-  <p class="small">Click a design to make the page in it.{% if ai_ready %} <label><input type="checkbox" name="ai" value="1"> Let AI rewrite the text for this business (uses your {{ ai_ready }} key)</label>{% endif %}</p>
+  <p class="small">Click a design to make the website in it. The first five are full websites: a home page, a page per service and a page per town, with prices, booking and a ZIP check. The others are one-page designs.{% if ai_ready %} <label><input type="checkbox" name="ai" value="1"> Let AI rewrite the text for this business (uses your {{ ai_ready }} key)</label>{% endif %}</p>
   <div class="dgrid">{% for d in designs %}<button name="style" value="{{ d.key }}" class="dcard {{ 'on' if prev.style == d.key }}" title="{{ d.about }}"><img src="/static/designs/{{ d.key }}.jpg?v={{ ASSET_V }}" alt="" loading="lazy"><b>{{ d.label }}</b></button>{% endfor %}</div></form></div>
 
 
@@ -35,7 +37,7 @@
   {% if seen %} · seen in {{ seen[0] }} of {{ seen[1] }} Google checks <span class="help" title="We searched Google several times. Ads rotate, so a business may not show every time. More checks = more sure.">?</span>{% endif %}
   {% if land.score is not none and land.score is defined %}<div>Their ad goes to a page scoring <b>{{ land.score }}/100</b></div>{% endif %}</div></div>
  <div class="p"><h4>② Their website today</h4>
-  {% set shot = b.screenshot_path or web.screenshot %}
+  {% set shot = b.screenshot_path or web.screenshot or (full.home if full) %}
   {% if media_url(shot) %}<a href="{{ media_url(shot) }}" target="_blank"><img src="{{ media_url(shot) }}" alt="their website"></a>{% elif c.no_site %}<p class="badge Hot">No website - just a Google listing</p>{% endif %}
   <div class="small">{% if b.website %}<a href="{{ b.website }}" target="_blank" rel="noopener">{{ b.website[:45] }}</a>{% endif %}
   {% if b.website_score is not none %} · score <b>{{ b.website_score }}/100</b>{% endif %}
@@ -52,6 +54,11 @@
   {% if vid.url %}{% set snip = '<a href="' ~ vid.url ~ '"><img src="' ~ vid.url ~ 'thumb.gif" width="480" alt="A short video for ' ~ b.name ~ '"></a>' %}<details><summary>Email code for this video (GIF + link)</summary><textarea readonly rows="3" style="width:100%;font-size:12px" onclick="this.select()">{{ snip }}</textarea><div class="muted">Paste it into an HTML email (for example in MailWizz). Most email apps show the moving picture; a click opens the video page.</div></details>{% endif %}{% endif %}</div>
  </div>
 </div>
+
+{% if full %}<div class="card checkcard" id="check" style="margin-bottom:16px"><h2>🔍 Full check: {{ full.totals.fix }} of {{ full.totals.checked }} points need work <span class="help" title="We opened their pages on a computer and on a phone, once on a slow connection, read the page source, searched Google Maps like a customer, and looked for them on Yelp, Facebook and the other directories. The same list is under the video the owner gets.">?</span></h2>
+<p class="small muted">Score {{ full.score }} of 100 · checked {{ full.day }}{% if full.why %} · their website could not be checked: it {{ full.why }}{% endif %}</p>
+<h3>Start with these</h3><ol class="topfive">{% for c in full.top %}<li>{% if media_url(c.pic) %}<a href="{{ media_url(c.pic) }}" target="_blank"><img src="{{ media_url(c.pic) }}" alt="where we saw it" loading="lazy"></a>{% endif %}<div><b>{{ c.title }}</b><div>{{ c.detail }}</div>{% if c.fix %}<div class="small muted">Fix: {{ c.fix }}</div>{% endif %}</div></li>{% endfor %}</ol>
+{% for g in full.groups %}<details><summary><b>{{ g.name }}</b> <span class="small {{ 'bad' if g.bad else 'okc' }}">{{ g.bad ~ ' to fix' if g.bad else 'all fine' }}</span></summary><table class="small chk">{% for c in g.rows %}<tr class="{{ c.state }}"><td class="ic">{{ '✓' if c.state == 'good' else '!' }}</td><td><b>{{ c.title }}</b></td><td>{{ c.detail }}{% if c.state != 'good' and c.fix %}<div class="muted">Fix: {{ c.fix }}</div>{% endif %}</td></tr>{% endfor %}</table></details>{% endfor %}</div>{% endif %}
 
 {% if money %}<div class="card" style="margin-bottom:16px;border-left:4px solid #16a34a"><h2>💰 Money on the table <span class="help" title="Searches from Keyword Planner/DataForSEO; ranking from the Rank map; ad price = Google's top-of-page bid. The jobs/revenue line uses your own assumptions (More tools → Keyword numbers).">?</span></h2>
 <ul class="clean">

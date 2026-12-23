@@ -64,6 +64,34 @@ def _known_categories(session, hrefs: list[str]) -> dict[str, list[str]]:
     return {ids[x.data_id.lower()]: list(x.categories or []) for x in rows if x.data_id and x.data_id.lower() in ids}
 
 
+async def _places(settings, sf, maps, bid: int, f: dict[str, Any]) -> dict[str, Any] | None:
+    """Where else the business is listed, and whether every place says the same (free; None when Google stops us)."""
+    from leadengine.citations import finder
+    from leadengine.db import Repository
+    from leadengine.db.models import Business
+
+    try:
+        with sf() as s:
+            b = s.get(Business, bid)
+            known = Repository(s).latest_enrichment(bid, "citations", fresh_only=False)
+            biz = finder.facts(b, places=[p for p in f["places"]], trade=finder.directories.trade_of(f.get("niche"), " ".join(b.categories or [])))
+        old = (known.payload if known else None) or {}
+        if old.get("v") == 2 and old.get("listings") is not None and (datetime.now() - datetime.fromisoformat(old.get("at", "2000-01-01"))).days < 14:
+            return old
+        async with finder.Browser(maps, country=biz["cc"], city=biz["city"], state=biz["state"]) as engine:
+            got = await asyncio.wait_for(finder.find(engine, biz), timeout=170)
+        if got is None:
+            return None
+        got["at"] = rules.now_iso()
+        with sf() as s:
+            Repository(s).set_enrichment(bid, "citations", got, source="browser", ttl_days=30)
+            s.commit()
+        return got
+    except Exception as exc:                        # noqa: BLE001 - the check goes on without this part
+        log.info("directories not checked", extra={"data": {"error": str(exc)[:160]}})
+        return None
+
+
 async def full_audit(settings, sf, bid: int, *, browser, http, maps=None, say: Callable[[str], None] = lambda m: None, race: bool = True, most_rivals: int = 5) -> dict[str, Any]:
     from leadengine.db import Repository
     from leadengine.db.models import Business
@@ -105,6 +133,7 @@ async def full_audit(settings, sf, bid: int, *, browser, http, maps=None, say: C
         data["near"] = [{**x, "short": short_name(x["name"], 30)} for x in f["near"][:4]]
     if (data["listing"] or {}).get("no_reviews"):
         f["reviews"], f["rating"] = 0, None
+    looking = asyncio.create_task(_places(settings, sf, maps, bid, f)) if maps is not None else None      # Yelp, BBB, Facebook ... while we read the websites
     # the businesses above it: their homepage, their pages, and one of them on a slow phone
     pick, seen = [], {(f.get("domain") or "").lower()}
     for r in m.get("others") or [{"name": x["name"], "url": x["url"]} for x in f["near"]]:
@@ -134,6 +163,10 @@ async def full_audit(settings, sf, bid: int, *, browser, http, maps=None, say: C
                 if r["slow"]:
                     break
     data["site"] = site
+    if looking is not None:
+        if not looking.done():
+            say("    looking for them on Yelp, Facebook and the other big directories")
+        data["places_web"] = await looking
     checks = rules.run(f, data)
     if len(data["rivals"]) >= 3:                    # the page we make later uses the same count
         from leadengine.sitebuild.study import compare
@@ -161,7 +194,7 @@ def pack(f: dict[str, Any], data: dict[str, Any], checks: list[rules.Check]) -> 
     keep = lambda p: {k: p.get(k) for k in PAGE_KEEP if p.get(k) not in (None, "")}           # noqa: E731
     out: dict[str, Any] = {"at": rules.now_iso(), "facts": {k: v for k, v in f.items() if k not in ("study", "own_flags", "rival_sites")}, "maps": data.get("maps"), "listing": data.get("listing"), "near": data.get("near"),
                            "rivals": [{k: v for k, v in r.items() if k in ("name", "short", "url", "domain", "img", "flags", "title", "h1", "count", "schema", "towns", "services", "slow", "rank")} for r in data.get("rivals") or []],
-                           "study": data.get("study"), "checks": [c.as_dict() for c in checks], "totals": rules.totals(checks), "score": rules.score(checks), "own_flags": data.get("own_flags"),
+                           "study": data.get("study"), "web": data.get("places_web"), "checks": [c.as_dict() for c in checks], "totals": rules.totals(checks), "score": rules.score(checks), "own_flags": data.get("own_flags"),
                            "site": {"ok": bool(site.get("ok")), "why": site.get("why")}}
     if site.get("ok"):
         h, p = site["home"], site.get("phone")
