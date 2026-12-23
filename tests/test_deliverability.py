@@ -89,7 +89,9 @@ def test_one_click_unsubscribe_endpoint(settings, session_factory):
         s.commit()
     token = dv.unsubscribe_token(settings, "bob@bobseptic.com")
     assert dv.email_from_token(settings, token) == "bob@bobseptic.com"
-    assert dv.email_from_token(settings, token[:-2] + "xx") is None
+    assert dv.email_from_token(settings, token[:-2] + "xx") is None and dv.email_from_token(settings, "") is None and dv.email_from_token(settings, "abc") is None
+    for i in range(400):                                                    # a signature is random bytes: every link has to work, not 95 of 100
+        assert dv.email_from_token(settings, dv.unsubscribe_token(settings, f"Owner{i}@Example.com")) == f"owner{i}@example.com"
     with TestClient(create_app(settings, start_runner=False)) as c:
         assert c.get(f"/u/{token}").status_code == 200
         r = c.post(f"/u/{token}", content="List-Unsubscribe=One-Click",

@@ -201,8 +201,10 @@ def unsubscribe_token(settings: Settings, email: str) -> str:
 def email_from_token(settings: Settings, token: str) -> str | None:
     try:
         data = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
-        raw, sig = data.rsplit(b"|", 1)
     except Exception:
+        return None
+    raw, bar, sig = data[:-13], data[-13:-12], data[-12:]            # by length: the signature may hold a "|" itself (1 link in 21)
+    if not raw or bar != b"|":
         return None
     good = hmac.new(_secret(settings), raw, hashlib.sha256).digest()[:12]
     return raw.decode() if hmac.compare_digest(sig, good) else None

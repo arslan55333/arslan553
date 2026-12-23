@@ -188,7 +188,7 @@ def undo(root: Path) -> None:
     names = json.loads((old / "replaced.json").read_text("utf-8"))
     back(root, old, names)
     shutil.rmtree(old, ignore_errors=True)
-    run(root, "-m", "pip", "install", "-q", "-e", ".[dev]")
+    run(root, "-m", "pip", "install", "-qq", "--disable-pip-version-check", "-e", ".[dev]")
     say("[OK] The version from before the last update is back. Start it with start.bat.")
 
 
@@ -218,10 +218,9 @@ def update(root: Path, zip_file: Path | None, branch: str, *, packages: bool = T
         moved = own_words(safe / "config.toml", root / "config.toml", root / "data" / "settings.json")
         if packages:
             say("[4/5] Packages and browser..." if not same_packages else "[4/5] Browser...")
-            if not same_packages and not run(root, "-m", "pip", "install", "-q", "-e", ".[dev]"):
+            if not same_packages and not run(root, "-m", "pip", "install", "-qq", "--disable-pip-version-check", "-e", ".[dev]"):
                 raise Stop("The packages could not be installed. Is the internet working?")
-            if not run(root, "-c", "import kokoro_onnx", quiet=True):
-                run(root, "-m", "pip", "install", "-q", "kokoro-onnx>=0.4.9", quiet=True)        # only the voice of the videos
+            run(root, "-m", "leadengine", "voice-setup")                  # the voice of the videos; the tool also works without it
             run(root, "-m", "playwright", "install", "chromium", "ffmpeg")
         else:
             say("[4/5] Packages: skipped")

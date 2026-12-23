@@ -489,6 +489,24 @@ def ui(
     uvicorn.run(create_app(settings), host=host, port=port, log_level="warning")
 
 
+@app.command("voice-setup")
+def voice_setup(test: bool = typer.Option(False, "--test", help="Also fetch the model and speak one sentence into data/voices/test.wav")) -> None:
+    """Get the natural voice of the videos ready (setup.bat and update.bat do this)."""
+    from leadengine.media import kokoro
+
+    if not kokoro.installed():
+        print("      This takes about 3 minutes, only once...", flush=True)
+        kokoro.install(print, again=True)
+    ok = kokoro.installed()
+    print("      Voice: ready." if ok else "      Voice: not possible right now. The videos get captions only, and LeadEngine tries it again later.", flush=True)
+    if test and ok:
+        root = Settings.load().root
+        size = kokoro.pick_size(root, "small" if not kokoro.ready(root, "full") else "full")
+        kokoro.download(root, size, print)
+        out = kokoro.speak(root, "Hi Bob. This is number 1 of 58 things I checked for A&E Plumbing, LLC.", root / "data" / "voices" / "test.wav", size=size)
+        print(f"      Spoken into {out} ({out.stat().st_size:,} bytes)")
+
+
 @app.command()
 def worker(once: bool = typer.Option(False, "--once", help="Process the queue once and exit"),
            lane: str = typer.Option("both", "--lane", help="both | browser (Google-facing) | network (email, sync)")) -> None:

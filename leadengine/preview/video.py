@@ -299,8 +299,10 @@ def natural_voice(settings: Settings, say: Callable[[str], None] = lambda m: Non
     if not cfg.get("talk", True):
         return None
     if not kokoro.installed():
-        say("  the natural voice is not installed - run setup.bat again (this video gets captions only)")
-        return None
+        say("    getting the voice ready (only once, about 3 minutes)")
+        if not kokoro.install(say):
+            say("  this video gets captions only; the tool tries the voice again later")
+            return None
     size = kokoro.pick_size(settings.root, cfg.get("talk_model"))
     if not kokoro.ready(settings.root, size):
         try:

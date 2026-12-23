@@ -107,7 +107,7 @@ def script(f: dict[str, Any], length: str = "full") -> list[Line]:
             add(Line(f"For {noun} in {city} you're number {me['rank']}. That's a good spot, so this is about what happens after the click.", "maps", scroll=max(0.0, me["box"]["y"] - 60), zoom=1.3, at=(290, 260), cursor=(fx + 320, fy + 150),
                      marks=[circle(name_box(me), 5, (14, 10), 0.35, "list")]))
         elif maps["seen"] >= 10:
-            add(Line(one(f"This is {noun} in {city} on Google Maps. I went through {maps['seen']} results, and you're not one of them.", f"First, Google Maps. I scrolled through {maps['seen']} results for {noun} in {city}, and I didn't find you."),
+            add(Line(one(f"This is Google Maps, a search for {noun} in {city}. I went through {maps['seen']} results, and you're not one of them.", f"First, Google Maps. I scrolled through {maps['seen']} results for {noun} in {city}, and I didn't find you."),
                      "maps", scroll=max(0.0, maps["height"] - 531), zoom=1.3, at=(290, 330), cursor=(fx + 340, fy + 260), flicks=6, found="not found on Maps"))
         said.add("rank")
         top = [t for t in maps["top"] if t.get("reviews") is not None and t.get("stars_box")][:3]
